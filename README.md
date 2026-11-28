@@ -30,7 +30,7 @@ _Huge thanks to col.panic for his work and support_
 
 **OUI-APEX has two parts:**
 1. The **firmware** you flash on an [OUI-SPY](https://colonelpanic.tech) or other small ESP32 boards. Performs the scan tasks.
-2. An **app** on your phone. It controls everything, shows what your devices find, and connects to WiGLE and WDGWars. The phone can also scan by itself, with less detail. **Android.iOS.macOS**
+2. An **app** on your phone. It controls everything, shows what your devices find, and connects to WiGLE and WDGWars. The phone can also scan by itself, with less detail.
 
 ## Contents
 
@@ -43,7 +43,7 @@ _Huge thanks to col.panic for his work and support_
 7. [Captures and special receivers](#captures-and-special-receivers)
 8. [Hardware](#hardware)
 9. [Mesh](#mesh)
-10. [Connect to other tools](#connect-to-other-tools)
+10. [ATAK and Meshtastic](#connect-to-other-tools)
 11. [Updates](#updates)
 12. [Privacy](#privacy)
 13. [Internet services](#internet-services)
