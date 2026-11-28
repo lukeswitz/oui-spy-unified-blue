@@ -43,7 +43,7 @@ _Huge thanks to col.panic for his work and support_
 7. [Captures and special receivers](#captures-and-special-receivers)
 8. [Hardware](#hardware)
 9. [Mesh](#mesh)
-10. [ATAK and Meshtastic](#connect-to-other-tools)
+10. [Integrations & Data](#connect-to-other-tools)
 11. [Updates](#updates)
 12. [Privacy](#privacy)
 13. [Internet services](#internet-services)
