@@ -211,15 +211,24 @@ const gattFindMyInfoService = '87290102-3C51-43B1-A1A9-11B9DC38478B';
 const gattFindMyNameChar = '6AA50003-6352-4D57-A7B4-003A416FBB0B';
 const gattAncsService = '7905F431-B5CE-4E99-A40F-4B1E122D00D0';
 const gattAmsService = '89D3502B-0F36-433A-8EF4-C502AD55F8DC';
+const gattDeviceInfoService = '180A';
+const gattModelNumberChar = '2A24';
+
+final _appleModelId = RegExp(r'^(iPhone|iPad|Watch|Mac[A-Za-z]*)\d+,\d+$');
 
 bool advertEmpty(Observation o) =>
     o.name.isEmpty && o.serviceUuids.isEmpty && o.serviceData.isEmpty && o.mfgRecords.isEmpty;
 
 String? gattClassId(Observation o) {
   bool has(String u) => o.gattServices.any((g) => uuidAliases(g).contains(u));
+  final apple = _appleModelId.firstMatch(o.gattModel.trim())?.group(1);
+  if (apple == 'Watch') return 'fleet-apple-watch';
+  if (apple != null) return 'fleet-apple-device';
   final m = o.gattModel.toLowerCase();
-  if (m.startsWith('watch')) return 'fleet-apple-watch';
-  if (RegExp(r'airpods|beats|^left$|^right$').hasMatch(m)) return 'fleet-apple-audio';
+  if (has(gattFindMyInfoService)) {
+    if (m.startsWith('watch')) return 'fleet-apple-watch';
+    if (RegExp(r'airpods|beats|^left$|^right$').hasMatch(m)) return 'fleet-apple-audio';
+  }
   if (has(gattAirTagService) || has(gattFindMyService) || has(gattFindMyInfoService)) return 'fleet-airtag';
   if (has(gattAncsService) || has(gattAmsService)) return 'fleet-apple-device';
   return null;

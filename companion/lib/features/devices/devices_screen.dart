@@ -1278,6 +1278,7 @@ class DeviceDetailSheet extends ConsumerWidget {
                     if (o.mac.isEmpty) kv('Phone ID', o.key.substring(4), mono: true),
                     if (vendor != null) kv('Vendor', vendor!),
                     if (o.name.isNotEmpty) kv('Name', o.name),
+                    if (o.gattModel.isNotEmpty) kv('Model', o.gattModel, mono: true),
                     kv('Address type', DeviceExplain.addressExplain(o)),
                     kv('Signal', '${DeviceExplain.rssiExplain(o.rssi)} (${o.rssiMin} to ${o.rssiMax})'),
                     kv('Heard by', device.sources.join(', ')),

@@ -738,17 +738,35 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
     _probeDev = dev;
     final services = <String>[];
     var model = '';
+    var disModel = '';
+    Future<String> readText(BluetoothCharacteristic c) async =>
+        utf8.decode(await c.read(timeout: 3), allowMalformed: true).replaceAll('\u0000', '').trim();
     try {
       await dev.connect(timeout: probeConnectTimeout, mtu: null);
       final list = await dev.discoverServices(subscribeToServicesChanged: false, timeout: 8);
       services.addAll([for (final s in list) s.serviceUuid.str128.toUpperCase()]);
       for (final s in list) {
-        if (!uuidAliases(s.serviceUuid.str128).contains(gattFindMyInfoService)) continue;
+        final su = uuidAliases(s.serviceUuid.str128);
+        final want = su.contains(gattFindMyInfoService)
+            ? gattFindMyNameChar
+            : su.contains(gattDeviceInfoService)
+                ? gattModelNumberChar
+                : null;
+        if (want == null) continue;
         for (final c in s.characteristics) {
-          if (!uuidAliases(c.characteristicUuid.str128).contains(gattFindMyNameChar) || !c.properties.read) continue;
-          model = utf8.decode(await c.read(timeout: 3), allowMalformed: true).replaceAll('\u0000', '').trim();
+          if (!uuidAliases(c.characteristicUuid.str128).contains(want) || !c.properties.read) continue;
+          try {
+            if (want == gattFindMyNameChar) {
+              model = await readText(c);
+            } else {
+              disModel = await readText(c);
+            }
+          } on Exception catch (e) {
+            DebugLog.log('CLASSIFY: gatt probe $id read $want failed: $e');
+          }
         }
       }
+      if (model.isEmpty) model = disModel;
     } on Exception catch (e) {
       DebugLog.log('CLASSIFY: gatt probe $id failed: $e');
     } finally {

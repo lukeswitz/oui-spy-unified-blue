@@ -156,6 +156,16 @@ void main() {
     expect(ids(probed(['00001800-0000-1000-8000-00805F9B34FB', gattAncsService])), ['fleet-apple-device']);
     expect(ids(probed(['00001800-0000-1000-8000-00805F9B34FB'])), isEmpty);
     expect(probed([gattAmsService]).iosConnectable, isTrue);
+    const dis = '0000180A-0000-1000-8000-00805F9B34FB';
+    expect(ids(probed([dis], 'Watch6,1')), ['fleet-apple-watch']);
+    expect(engine.match(probed([dis], 'Watch7,1')).first.kind, SignatureClass.wearable);
+    expect(ids(probed([dis], 'iPhone14,2')), ['fleet-apple-device']);
+    expect(ids(probed([dis], 'iPad13,1')), ['fleet-apple-device']);
+    expect(ids(probed([dis], 'MacBookPro10,2')), ['fleet-apple-device']);
+    expect(ids(probed([dis], 'Mac14,2')), ['fleet-apple-device']);
+    expect(ids(probed([dis], 'Watchdog 3')), isEmpty);
+    expect(ids(probed([dis], 'MAC-100')), isEmpty);
+    expect(ids(probed([dis], 'nRF52 DK')), isEmpty);
   });
 
   test('phone-scanned watch name classifies as wearable', () {
