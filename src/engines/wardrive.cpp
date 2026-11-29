@@ -16,6 +16,7 @@ extern volatile uint32_t g_flockCorroborated;
 #include "flock_auth_cache.h"
 #include "wifi_auth.h"
 #include "dedup_ring.h"
+#include "apple_model.h"
 #include "detector.h"
 #include "flock_wifi.h"
 #include "flock_ble.h"
@@ -534,6 +535,7 @@ class WardriveAdvCallbacks : public NimBLEAdvertisedDeviceCallbacks {
         bleAddrToMac(dev->getAddress().getNative(), mac);
         if (wdDetectorActive) detectorCheckBleSignatures(dev, mac, dev->getRSSI());
         if (wardriveDedupRef().check(mac)) return;
+        appleModelConsider(dev, mac);
 
         int rssi = dev->getRSSI();
         uint32_t now = millis();

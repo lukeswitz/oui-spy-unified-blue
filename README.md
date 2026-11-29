@@ -983,7 +983,7 @@ A Wi-Fi probe request is a short message that asks every nearby network to answe
 - **iPhone:** the phone scan pauses, because iOS sends scan requests whenever an app scans.
 - **Turned off:** connections to nearby devices and **Make it play a sound**.
 
-When the switch is off, boards send Bluetooth scan requests, and they send Wi-Fi probe requests from a random address while wardriving. The app keeps the switch and writes it to each board when the board connects, so every board and mesh node uses the app's setting.
+When the switch is off, boards send Bluetooth scan requests, and they send Wi-Fi probe requests from a random address while wardriving. While scanning, boards also connect for a moment to each nearby Apple device to read its model, such as `Watch6,1`, so an Apple Watch shows as an Apple Watch. The app keeps the switch and writes it to each board when the board connects, so every board and mesh node uses the app's setting.
 
 ### Other privacy settings
 

@@ -181,6 +181,8 @@ class BleManager {
   Stream<WdLogFrame> get wdLogFrames => _wdLogFrames.stream;
   final _nodeFilterFrames = StreamController<NodeFilterFrame>.broadcast();
   Stream<NodeFilterFrame> get nodeFilterFrames => _nodeFilterFrames.stream;
+  final _deviceModels = StreamController<({String mac, String model})>.broadcast();
+  Stream<({String mac, String model})> get deviceModels => _deviceModels.stream;
 
   // Fleet (mesh byte-relay) OTA progress: opcode 0x08, phase[1], pct[1], done[1], seen[1]
   final _fleetOtaStream =
@@ -1386,6 +1388,12 @@ class BleManager {
           } else if (data[0] == BleProtocol.sysOpNodeFilters) {
             final frame = BleProtocol.decodeNodeFilterFrame(data);
             if (frame != null) _nodeFilterFrames.add(frame);
+          } else if (data[0] == BleProtocol.sysOpDeviceModel) {
+            final m = BleProtocol.decodeDeviceModel(data);
+            if (m != null) {
+              DebugLog.log('BLE: board read model ${m.model}');
+              _deviceModels.add(m);
+            }
           } else if (data[0] == BleProtocol.blePinCmd && data.length >= 2) {
             _blePinStream.add(data[1] == 0);
           } else if (data[0] == 0x08 && data.length >= 5) {
@@ -2375,6 +2383,7 @@ class BleManager {
     _wifiOtaStream.close();
     _wdLogFrames.close();
     _nodeFilterFrames.close();
+    _deviceModels.close();
     _fleetOtaStream.close();
     _meshFwStream.close();
     _pcapStatsStream.close();

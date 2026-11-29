@@ -400,6 +400,9 @@ class _RxOnlyEffects extends StatelessWidget {
       (Icons.bluetooth, on
           ? 'Boards send no Bluetooth scan requests, so some devices show no name.'
           : 'Boards send Bluetooth scan requests. A scan request asks a device for more about itself, such as its name.'),
+      (Icons.watch, on
+          ? 'Boards do not connect to nearby Apple devices, so an Apple Watch can show as an Apple device.'
+          : 'Boards connect for a moment to each nearby Apple device to read its model, such as Watch6,1 for an Apple Watch.'),
       if (Platform.isIOS)
         (Icons.phone_iphone, on
             ? 'This iPhone stops scanning, because iOS always sends scan requests.'

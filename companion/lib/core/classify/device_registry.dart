@@ -976,7 +976,34 @@ class DeviceRegistry extends ChangeNotifier {
     if (_path.length > 500) _path.removeRange(0, _path.length - 500);
   }
 
+  final _pendingModels = <String, String>{};
+
+  static Observation _withModel(Observation o, String model) => o.merge(Observation(
+        key: o.key,
+        kind: o.kind,
+        mac: o.mac,
+        rssi: o.rssi,
+        firstSeenMs: o.firstSeenMs,
+        lastSeenMs: o.lastSeenMs,
+        hiddenSsid: o.hiddenSsid,
+        gattModel: model,
+      ));
+
+  void applyModel(String mac, String model) {
+    final key = 'BLE:${MacUtil.normalize(mac)}';
+    final prev = _devices[key];
+    if (prev == null) {
+      if (_pendingModels.length >= 64) _pendingModels.remove(_pendingModels.keys.first);
+      _pendingModels[key] = model;
+      return;
+    }
+    if (prev.obs.gattModel == model) return;
+    ingest(_withModel(prev.obs, model), source: 'esp32');
+  }
+
   void ingest(Observation o, {String source = ''}) {
+    final pending = _pendingModels.remove(o.key);
+    if (pending != null && o.gattModel.isEmpty) o = _withModel(o, pending);
     final now = o.lastSeenMs;
     final prev = _devices[o.key];
     pairingFlood.consider(o, now);
@@ -1019,6 +1046,7 @@ class DeviceRegistry extends ChangeNotifier {
         prev.obs.mfgRecords.length != merged.mfgRecords.length ||
         prev.obs.serviceUuids.length != merged.serviceUuids.length ||
         prev.obs.gattServices.length != merged.gattServices.length ||
+        prev.obs.gattModel != merged.gattModel ||
         prev.obs.detectorMethod != merged.detectorMethod) {
       onClassified?.call(dev);
     }
@@ -1272,6 +1300,8 @@ final deviceRegistryProvider = ChangeNotifierProvider<DeviceRegistry>((ref) {
   reg.loadCatalog();
   reg.attach(EspDetectionSource(ref.read(bleManagerProvider).detections));
   reg.attach(ref.read(phoneBleSourceProvider));
+  final modelSub = ref.read(bleManagerProvider).deviceModels.listen((m) => reg.applyModel(m.mac, m.model));
+  ref.onDispose(modelSub.cancel);
   final gps = ref.read(gpsProvider);
   final sub = gps.positionStream.listen((p) {
     final now = DateTime.now().millisecondsSinceEpoch;

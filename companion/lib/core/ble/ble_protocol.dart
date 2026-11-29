@@ -534,6 +534,18 @@ class BleProtocol {
   /// Notify op on the system control characteristic carrying a node's filter list.
   static const sysOpNodeFilters = 0x16;
 
+  static const sysOpDeviceModel = 0x17;
+
+  static ({String mac, String model})? decodeDeviceModel(List<int> d) {
+    if (d.length < 9 || d[0] != sysOpDeviceModel) return null;
+    final n = d[7];
+    if (n == 0 || d.length != 8 + n) return null;
+    final model = String.fromCharCodes(d.sublist(8).where((c) => c >= 0x20 && c < 0x7F)).trim();
+    if (model.isEmpty) return null;
+    final mac = [for (final b in d.sublist(1, 7)) b.toRadixString(16).padLeft(2, '0')].join(':').toUpperCase();
+    return (mac: mac, model: model);
+  }
+
   /// Bytes of record data one filter edit carries; larger edits go out as several.
   static const filterOpDataMax = 100;
 

@@ -8,6 +8,7 @@
 #include "engines/pcap.h"
 #include "engines/fpv.h"
 #include "engines/detector.h"
+#include "engines/apple_model.h"
 #include "engines/flock_wifi.h"
 #include "engines/flock_ble.h"
 #include "engines/wardrive.h"
@@ -2799,9 +2800,35 @@ void bleGattDispatchMeshNotify(uint8_t kind, const char source_node_id[5],
                 notifyChr(chrFoxhunterRssi, payload + 1, (uint16_t)(len - 1));
             }
             break;
+        case RAW_NOTIFY_DEVICE_MODEL:
+            if (len >= 9 && payload[7] > 0 && payload[7] <= APPLE_MODEL_MAX && len == 8u + payload[7] &&
+                phoneConnected && chrSystemControl) {
+                uint8_t frame[8 + APPLE_MODEL_MAX];
+                frame[0] = SYS_OP_DEVICE_MODEL;
+                memcpy(frame + 1, payload + 1, len - 1);
+                notifyChrExact(chrSystemControl, frame, len);
+            }
+            break;
         default:
             break;
     }
+}
+
+void bleGattReportDeviceModel(const uint8_t mac[6], const char* model) {
+    size_t n = model ? strnlen(model, APPLE_MODEL_MAX) : 0;
+    if (n == 0) return;
+    uint8_t frame[8 + APPLE_MODEL_MAX];
+    frame[0] = SYS_OP_DEVICE_MODEL;
+    memcpy(frame + 1, mac, 6);
+    frame[7] = (uint8_t)n;
+    memcpy(frame + 8, model, n);
+    if (phoneConnected && chrSystemControl) {
+        notifyChrExact(chrSystemControl, frame, 8 + n);
+        return;
+    }
+#ifndef OUISPY_ROLE_MANAGER
+    if (meshIsEnabled()) meshForwardNotify(RAW_NOTIFY_DEVICE_MODEL, frame + 1, 7 + n);
+#endif
 }
 
 #ifndef OUISPY_ROLE_MANAGER

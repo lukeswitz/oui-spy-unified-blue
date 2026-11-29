@@ -612,6 +612,7 @@ typedef struct __attribute__((packed)) {
 #define MESH_FILTEROP_MAX      100
 #define MESH_FILTERREPORT_MAX  100
 #define SYS_OP_NODE_FILTERS    0x16  // manager -> phone notify: [0x16][id:2][op seq][page][pages][records]
+#define SYS_OP_DEVICE_MODEL    0x17  // board -> phone notify: [0x17][mac:6][len][model], Device Information model number
 
 typedef struct __attribute__((packed)) {
     uint8_t  pkt_type;              // MESH_PKT_FILTER_OP (manager -> nodes)
@@ -786,6 +787,7 @@ enum MeshRawNotifyKind : uint8_t {
     RAW_NOTIFY_FOXHUNTER_RSSI    = 0x03,
     RAW_NOTIFY_SKYSPY_TELEMETRY  = 0x04,
     RAW_NOTIFY_UNIPWN_DEVICES    = 0x05,
+    RAW_NOTIFY_DEVICE_MODEL      = 0x06,  // node -> manager: [0x80][mac:6][len][model]
 };
 
 #define MESH_RAW_PAYLOAD_MAX 200
