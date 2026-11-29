@@ -718,8 +718,6 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
   static bool _hiddenAdvert(ScanResult r) {
     final a = r.advertisementData;
     return a.connectable &&
-        a.advName.isEmpty &&
-        r.device.platformName.isEmpty &&
         a.serviceUuids.isEmpty &&
         a.serviceData.isEmpty &&
         a.manufacturerData.isEmpty;
@@ -767,6 +765,7 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
         }
       }
       if (model.isEmpty) model = disModel;
+      DebugLog.log('CLASSIFY: gatt probe $id services=${services.length} model=${model.isEmpty ? '-' : model}');
     } on Exception catch (e) {
       DebugLog.log('CLASSIFY: gatt probe $id failed: $e');
     } finally {

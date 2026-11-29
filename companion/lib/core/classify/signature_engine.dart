@@ -433,7 +433,11 @@ class SignatureEngine {
       hits.remove('fleet-airtag');
     }
     final gattId = gattClassId(o);
-    if (gattId != null && !hits.contains(gattId) && byId.containsKey(gattId)) hits.add(gattId);
+    if (gattId != null && byId.containsKey(gattId)) {
+      hits
+        ..remove(gattId)
+        ..insert(0, gattId);
+    }
     if (hits.isEmpty && o.iosConnectable && advertEmpty(o) && o.gattServices.isEmpty) {
       return const [iosHiddenAppleSignature];
     }

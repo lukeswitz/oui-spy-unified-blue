@@ -147,7 +147,7 @@ void main() {
     await db.close();
   });
 
-  test('iOS probe only targets blank connectable adverts that are not our board', () {
+  test('iOS probe targets connectable adverts with no data, named or not, that are not our board', () {
     ScanResult r({bool connectable = true, String name = '', Map<int, List<int>> mfg = const {}, int rssi = -60}) =>
         ScanResult(
           device: BluetoothDevice.fromId('00000000-0000-0000-0000-000000000001'),
@@ -166,7 +166,7 @@ void main() {
     expect(PhoneBleSource.probeCandidate(r(), ownBoard: false), isTrue);
     expect(PhoneBleSource.probeCandidate(r(), ownBoard: true), isFalse);
     expect(PhoneBleSource.probeCandidate(r(connectable: false), ownBoard: false), isFalse);
-    expect(PhoneBleSource.probeCandidate(r(name: 'Thing'), ownBoard: false), isFalse);
+    expect(PhoneBleSource.probeCandidate(r(name: 'Thing'), ownBoard: false), isTrue);
     expect(PhoneBleSource.probeCandidate(r(mfg: {0x0075: [1]}), ownBoard: false), isFalse);
     expect(PhoneBleSource.probeCandidate(r(rssi: PhoneBleSource.probeRssiFloor - 1), ownBoard: false), isFalse);
   });

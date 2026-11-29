@@ -166,10 +166,13 @@ void main() {
     expect(ids(probed([dis], 'Watchdog 3')), isEmpty);
     expect(ids(probed([dis], 'MAC-100')), isEmpty);
     expect(ids(probed([dis], 'nRF52 DK')), isEmpty);
+    final renamed = Observation(key: 'BLE:U4', kind: RadioKind.ble, mac: '', iosConnectable: true, name: 'Test’s Samsung Watch')
+        .merge(const Observation(key: 'BLE:U4', kind: RadioKind.ble, mac: '', gattServices: [dis], gattModel: 'Watch6,6'));
+    expect(ids(renamed).first, 'fleet-apple-watch');
   });
 
   test('phone-scanned watch name classifies as wearable', () {
-    const o = Observation(key: 'BLE:A967F874', kind: RadioKind.ble, mac: '', name: 'Brian’s Samsung Watch');
+    const o = Observation(key: 'BLE:A967F874', kind: RadioKind.ble, mac: '', name: 'Test’s Samsung Watch');
     final hits = engine.match(o);
     expect(hits.map((s) => s.id), contains('fleet-smartwatch'));
     expect(hits.first.kind, SignatureClass.wearable);
