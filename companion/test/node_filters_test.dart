@@ -11,6 +11,7 @@ import 'package:oui_spy/core/ble/ble_protocol.dart';
 import 'package:oui_spy/core/detector_rules.dart';
 import 'package:oui_spy/core/node_filters.dart';
 import 'package:oui_spy/core/watchlist_state.dart';
+import 'package:oui_spy/features/engines/detection_rules.dart';
 import 'package:oui_spy/features/engines/presets_panel.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -238,21 +239,33 @@ void main() {
           child: MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: SingleChildScrollView(child: child))),
         );
 
-    testWidgets('lists the ten presets', (tester) async {
-      await tester.pumpWidget(host(const PresetsPanel()));
+    Future<void> openPresets(WidgetTester tester) async {
+      await tester.pumpWidget(host(const WatchlistPanel()));
+      await tester.tap(find.text('Add a preset set'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pick(WidgetTester tester, String name) async {
+      await tester.scrollUntilVisible(find.text(name), 200, scrollable: find.byType(Scrollable).last);
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Add a preset set lists the ten presets', (tester) async {
+      await openPresets(tester);
       for (final n in ['Axon', 'Meta glasses', 'i-PRO', 'Verkada', 'Trackers', 'Drones', 'Vehicles', 'Wearables', 'Flipper', 'Police']) {
+        await tester.scrollUntilVisible(find.text(n), 200, scrollable: find.byType(Scrollable).last);
         expect(find.text(n), findsOneWidget, reason: n);
       }
     });
 
     testWidgets('watching a preset adds its rows once', (tester) async {
-      await tester.pumpWidget(host(const PresetsPanel()));
-      await tester.tap(find.text('Verkada'));
-      await tester.pumpAndSettle();
+      await openPresets(tester);
+      await pick(tester, 'Verkada');
       expect(find.text('INSTALL ON NODES'), findsOneWidget);
       await tester.tap(find.text('WATCH ON PHONE'));
       await tester.pumpAndSettle();
-      final wl = ProviderScope.containerOf(tester.element(find.byType(PresetsPanel))).read(watchlistProvider);
+      final wl = ProviderScope.containerOf(tester.element(find.byType(WatchlistPanel))).read(watchlistProvider);
       expect(wl.entries.map((e) => e.matchType), [WatchlistMatchType.wifiProbe, WatchlistMatchType.wifiBeacon]);
       final again = await watchPreset(wl, detectorPresets[3]);
       expect((again.added, again.skipped), (0, 2));
@@ -260,9 +273,8 @@ void main() {
     });
 
     testWidgets('installing needs a manager', (tester) async {
-      await tester.pumpWidget(host(const PresetsPanel()));
-      await tester.tap(find.text('Axon'));
-      await tester.pumpAndSettle();
+      await openPresets(tester);
+      await pick(tester, 'Axon');
       await tester.tap(find.text('INSTALL ON NODES'));
       await tester.pumpAndSettle();
       expect(find.text('Connect to a manager to install on nodes.'), findsOneWidget);

@@ -10,8 +10,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:oui_spy/core/detector_rules.dart';
 import 'package:oui_spy/core/detector_signatures.dart';
+import 'package:oui_spy/core/node_filters.dart';
 import 'package:oui_spy/core/watchlist_state.dart';
+import 'package:oui_spy/features/config/widgets/config_widgets.dart';
+import 'package:oui_spy/features/engines/presets_panel.dart';
 import 'package:oui_spy/theme/app_theme.dart';
+import 'package:oui_spy/widgets/command_bar.dart';
 
 class WatchlistPanel extends ConsumerStatefulWidget {
   const WatchlistPanel({super.key});
@@ -25,47 +29,113 @@ class _WatchlistPanelState extends ConsumerState<WatchlistPanel> {
   Widget build(BuildContext context) {
     final t = AppTheme.of(context);
     final watchlist = ref.watch(watchlistProvider);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
-      color: t.surface,
+    final n = watchlist.entries.length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Text(
-                'WATCHLIST',
-                style: TextStyle(color: AppTheme.detector, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 2),
-              ),
-              const Spacer(),
-              IconButton(icon: const Icon(Icons.add), tooltip: 'Add target', onPressed: _showEditDialog),
-              IconButton(icon: const Icon(Icons.playlist_add), tooltip: 'Import list (JSON/CSV)', onPressed: _import),
-              IconButton(
-                icon: const Icon(Icons.ios_share),
-                tooltip: 'Export (JSON)',
-                onPressed: watchlist.entries.isEmpty ? null : _export,
-              ),
-            ],
+          const ConfigSectionHeader(label: 'Watchlist', info: [
+            'What to Watch For turns on detection built into the board and the app. The watchlist adds your own rules on top: an exact MAC, a vendor prefix, a name, a Bluetooth service or a company ID.',
+            'A preset set adds ready-made rules for one kind of gear, such as Axon or Flipper. Use it to watch for gear that What to Watch For has off, or to send the rules to mesh nodes.',
+            'A connected board or manager gets the whole list each time it changes.',
+          ]),
+          ConfigActionRow(
+            icon: Icons.add,
+            label: 'New rule',
+            subtitle: 'Match a MAC, vendor prefix, name, service or company ID',
+            onTap: _showEditDialog,
           ),
-          if (watchlist.entries.isEmpty)
-            Text('No targets. Add one or import a list.', style: TextStyle(color: t.textDim, fontSize: 12))
+          ConfigActionRow(
+            icon: Icons.library_add_outlined,
+            label: 'Add a preset set',
+            subtitle: 'Ready-made rules for Axon, Meta glasses, trackers, police gear and more',
+            onTap: _pickPreset,
+          ),
+          ConfigActionRow(
+            icon: Icons.playlist_add,
+            label: 'Import a list',
+            subtitle: 'JSON or CSV file',
+            onTap: _import,
+          ),
+          ConfigActionRow(
+            icon: Icons.ios_share,
+            label: 'Export the list',
+            subtitle: 'JSON file',
+            onTap: n == 0 ? null : _export,
+          ),
+          ConfigActionRow(
+            icon: Icons.delete_sweep,
+            label: 'Clear list',
+            subtitle: 'Remove every rule',
+            destructive: true,
+            trailing: const SizedBox.shrink(),
+            onTap: n == 0 ? null : _confirmClear,
+          ),
+          const SizedBox(height: 16),
+          ConfigSectionHeader(label: n == 0 ? 'Rules' : '$n rule${n == 1 ? '' : 's'}'),
+          if (n == 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('No rules yet. Add one, add a preset set or import a list.',
+                  style: TextStyle(color: t.textDim, fontSize: 14)),
+            )
           else
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final e in watchlist.entries)
-                  _WatchlistChip(
-                    entry: e,
-                    onTap: () => _showEditDialog(e),
-                    onDelete: () => ref.read(watchlistProvider).remove(e),
-                  ),
-              ],
-            ),
+            for (final e in watchlist.entries)
+              _WatchlistRow(
+                entry: e,
+                onTap: () => _showEditDialog(e),
+                onDelete: () => ref.read(watchlistProvider).remove(e),
+              ),
         ],
       ),
     );
+  }
+
+  Future<void> _pickPreset() async {
+    final p = await showCommandSheet<DetectorPreset>(
+      context: context,
+      builder: (ctx) => CommandSheet(
+        title: 'PRESET SETS',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final p in detectorPresets)
+              CommandSheetTile(
+                icon: Icons.library_add_outlined,
+                label: p.name,
+                subtitle: '${p.about} · ${p.rows.length} rules',
+                onTap: () => Navigator.pop(ctx, p),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (p == null || !mounted) return;
+    await showDialog<void>(context: context, builder: (_) => PresetDialog(preset: p));
+  }
+
+  Future<void> _confirmClear() async {
+    final wl = ref.read(watchlistProvider);
+    final n = wl.entries.length;
+    final t = AppTheme.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text('Clear the watchlist?', style: TextStyle(color: t.textPrimary)),
+        content: Text('Removes all $n rule${n == 1 ? '' : 's'}. Export the list first to keep a copy.',
+            style: TextStyle(color: t.textSecondary, fontSize: 14)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('CLEAR', style: TextStyle(color: AppTheme.error)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await wl.clear();
   }
 
   Future<void> _import() async {
@@ -304,7 +374,6 @@ class SignaturesPanel extends ConsumerWidget {
   }
 }
 
-const _plainKinds = {WatchlistMatchType.oui, WatchlistMatchType.fullMac, WatchlistMatchType.serviceUuid};
 
 IconData _ruleIcon(WatchlistMatchType t) => switch (t) {
       WatchlistMatchType.fullMac => Icons.fingerprint,
@@ -319,8 +388,8 @@ IconData _ruleIcon(WatchlistMatchType t) => switch (t) {
       WatchlistMatchType.serviceUuid || WatchlistMatchType.oui => Icons.radar,
     };
 
-class _WatchlistChip extends StatelessWidget {
-  const _WatchlistChip({required this.entry, required this.onTap, required this.onDelete});
+class _WatchlistRow extends StatelessWidget {
+  const _WatchlistRow({required this.entry, required this.onTap, required this.onDelete});
   final WatchlistEntry entry;
   final VoidCallback onTap;
   final VoidCallback onDelete;
@@ -328,36 +397,46 @@ class _WatchlistChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppTheme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Opacity(
-        opacity: entry.enabled ? 1 : 0.4,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppTheme.detector.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            border: Border.all(color: AppTheme.detector.withValues(alpha: 0.3)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(_ruleIcon(entry.matchType), color: AppTheme.detector, size: 12),
-              const SizedBox(width: 4),
-              Text(
-                entry.matchType.isExtRule || entry.matchType == WatchlistMatchType.name || entry.isUuid128
-                    ? entry.identifier
-                    : entry.identifier.toUpperCase(),
-                style: TextStyle(color: AppTheme.detector, fontSize: 11, fontFamily: AppTheme.mono),
-              ),
-              if (entry.description.isNotEmpty || !_plainKinds.contains(entry.matchType)) ...[
-                const SizedBox(width: 4),
-                Text(entry.description.isNotEmpty ? entry.description : entry.matchType.title,
-                    style: TextStyle(color: t.textDim, fontSize: 9)),
+    final id = entry.matchType.isExtRule || entry.matchType == WatchlistMatchType.name || entry.isUuid128
+        ? entry.identifier
+        : entry.identifier.toUpperCase();
+    final sub = [
+      if (entry.description.isNotEmpty) entry.description,
+      entry.matchType.title,
+      if (!entry.enabled) 'Off',
+    ].join(' · ');
+    return Opacity(
+      opacity: entry.enabled ? 1 : 0.5,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.border))),
+            child: Row(
+              children: [
+                Icon(_ruleIcon(entry.matchType), size: 22, color: t.textSecondary),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(id,
+                          style: TextStyle(
+                              color: t.textPrimary, fontSize: 16, fontWeight: FontWeight.w600, fontFamily: AppTheme.mono)),
+                      const SizedBox(height: 2),
+                      Text(sub, style: TextStyle(color: t.textDim, fontSize: 13)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.delete_outline, color: t.textSecondary),
+                  tooltip: 'Remove $id',
+                  onPressed: onDelete,
+                ),
               ],
-              const SizedBox(width: 4),
-              GestureDetector(onTap: onDelete, child: Icon(Icons.close, size: 12, color: t.textDim)),
-            ],
+            ),
           ),
         ),
       ),

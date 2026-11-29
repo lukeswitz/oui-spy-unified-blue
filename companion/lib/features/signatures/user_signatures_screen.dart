@@ -52,7 +52,7 @@ class UserSignaturesScreen extends ConsumerWidget {
             icon: const Icon(Icons.info_outline),
             tooltip: 'About my signatures',
             onPressed: () => showInfoSheet(context, t, 'My signatures', const [
-              'Signatures you saved from suggested groups. The app checks every radio from the node and this phone against them.',
+              'Signatures you made from a device or saved from a suggested group. The app checks every radio from the node and this phone against them.',
               'Alert on: a new match sends a notification and goes in the Alerts list. Alert off: matches are only labeled.',
               'They stay on this phone.',
             ]),
@@ -64,7 +64,8 @@ class UserSignaturesScreen extends ConsumerWidget {
             ? const CommandEmptyState(
                 icon: Icons.fingerprint,
                 title: 'No signatures yet',
-                message: 'Save one from DEVICES → More → SUGGESTED SIGNATURES.',
+                message: 'Open a device in DEVICES and tap Make a signature from this device. '
+                    'DEVICES → More → SUGGESTED SIGNATURES offers groups of look-alike radios.',
               )
             : ListView.separated(
                 itemCount: sigs.items.length,

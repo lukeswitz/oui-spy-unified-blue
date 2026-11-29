@@ -33,7 +33,7 @@ void main() {
   group('rule builder', () {
     testWidgets('lists every rule kind but the old phone-only name pattern', (tester) async {
       await tester.pumpWidget(_host(const WatchlistPanel()));
-      await tester.tap(find.byTooltip('Add target'));
+      await tester.tap(find.text('New rule'));
       await tester.pumpAndSettle();
       expect(find.text('Add a rule'), findsOneWidget);
       await tester.tap(find.byType(DropdownButtonFormField<WatchlistMatchType>));
@@ -45,7 +45,7 @@ void main() {
 
     testWidgets('saves company data and refuses a bad one', (tester) async {
       await tester.pumpWidget(_host(const WatchlistPanel()));
-      await tester.tap(find.byTooltip('Add target'));
+      await tester.tap(find.text('New rule'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<WatchlistMatchType>));
       await tester.pumpAndSettle();
@@ -61,7 +61,7 @@ void main() {
 
     testWidgets('shows what is wrong with a malformed rule', (tester) async {
       await tester.pumpWidget(_host(const WatchlistPanel()));
-      await tester.tap(find.byTooltip('Add target'));
+      await tester.tap(find.text('New rule'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<WatchlistMatchType>));
       await tester.pumpAndSettle();
@@ -75,7 +75,7 @@ void main() {
 
     testWidgets('a name rule keeps its trailing space', (tester) async {
       await tester.pumpWidget(_host(const WatchlistPanel()));
-      await tester.tap(find.byTooltip('Add target'));
+      await tester.tap(find.text('New rule'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<WatchlistMatchType>));
       await tester.pumpAndSettle();

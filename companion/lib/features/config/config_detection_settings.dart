@@ -98,11 +98,12 @@ enum _DetPart { watch, lists, phone, privacy }
 
 enum _ScanPart { relog, channels, adapters }
 
-enum _HwPart { sound, gps, flock, radio, offline }
+enum _HwPart { sound, gps, flock, offline }
 
 class _DetectionSettingsTab extends ConsumerStatefulWidget {
-  const _DetectionSettingsTab({required this.part});
+  const _DetectionSettingsTab({required this.part, this.boardRadio = const []});
   final _DetPart part;
+  final List<Widget> boardRadio;
 
   @override
   ConsumerState<_DetectionSettingsTab> createState() => _DetectionSettingsTabState();
@@ -265,11 +266,15 @@ class _DetectionSettingsTabState extends ConsumerState<_DetectionSettingsTab> {
         ConfigToggleRow(
           icon: Icons.hearing,
           label: 'Receive only',
-          subtitle: 'Nothing transmits while scanning: boards, mesh nodes and this phone only listen',
+          subtitle: (ref.watch(rxOnlyProvider) ?? false)
+              ? 'On: boards, mesh nodes and this phone only listen'
+              : 'Off: scans may send requests to find more devices',
           color: AppTheme.detector,
           value: ref.watch(rxOnlyProvider) ?? false,
           onChanged: (v) => ref.read(rxOnlyProvider.notifier).set(v),
         ),
+        _RxOnlyEffects(on: ref.watch(rxOnlyProvider) ?? false),
+        ...widget.boardRadio,
         const SizedBox(height: 20),
         _InfoHeader(
           label: 'Privacy screen',
@@ -295,18 +300,14 @@ class _DetectionSettingsTabState extends ConsumerState<_DetectionSettingsTab> {
               ? 'Specific devices to alert on · add or import'
               : '$targets device${targets == 1 ? '' : 's'} · add or import',
           color: AppTheme.detector,
-          onTap: () => _pushPage(
-              context,
-              'Watchlist',
-              const SingleChildScrollView(
-                  child: Column(children: [WatchlistPanel(), SizedBox(height: 12), PresetsPanel()]))),
+          onTap: () => _pushPage(context, 'Watchlist', const SingleChildScrollView(child: WatchlistPanel())),
         ),
         ConfigActionRow(
           icon: Icons.fingerprint,
           label: 'My signatures',
           subtitle: userSigCount == 0
-              ? 'Saved from suggested groups in DEVICES'
-              : '$userSigCount saved · from DEVICES suggestions',
+              ? 'Made from devices in DEVICES'
+              : '$userSigCount saved · made from devices in DEVICES',
           color: AppTheme.detector,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UserSignaturesScreen())),
         ),
@@ -383,6 +384,55 @@ class _DetectionSettingsTabState extends ConsumerState<_DetectionSettingsTab> {
         ],
         const SizedBox(height: 20),
       ],
+    );
+  }
+}
+
+class _RxOnlyEffects extends StatelessWidget {
+  const _RxOnlyEffects({required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTheme.of(context);
+    final lines = <(IconData, String)>[
+      (Icons.memory, on
+          ? 'Boards and mesh nodes stop sending Wi-Fi probe requests and Bluetooth scan requests'
+          : 'Boards and mesh nodes use their own Board scanning settings below'),
+      if (Platform.isIOS)
+        (Icons.phone_iphone, on
+            ? 'This iPhone stops scanning, because iOS always sends scan requests'
+            : 'This iPhone scans with Bluetooth when Also scan with this phone is on')
+      else
+        (Icons.phone_android, on
+            ? 'This phone only hears scans other apps run, so it finds far fewer devices'
+            : 'This phone runs its own Bluetooth and Wi-Fi scans when phone scanning is on'),
+      (Icons.volume_off, on
+          ? 'Make it play a sound on a tracker is turned off, because it connects to the tracker'
+          : 'Make it play a sound connects to a tracker to ring it'),
+      (Icons.cell_tower, 'Boards always keep advertising so this phone can reach them, and mesh nodes keep talking'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(on ? 'While on' : 'While off',
+              style: TextStyle(color: t.textSecondary, fontSize: 14, fontWeight: FontWeight.w600)),
+          for (final (icon, s) in lines)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, size: 18, color: t.textDim),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(s, style: TextStyle(color: t.textSecondary, fontSize: 14, height: 1.3))),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

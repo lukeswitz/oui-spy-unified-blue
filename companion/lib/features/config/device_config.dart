@@ -73,7 +73,6 @@ import 'package:oui_spy/widgets/command_bar.dart';
 import 'package:oui_spy/features/config/ota_progress_stepper.dart';
 import 'package:oui_spy/features/config/alert_sounds_screen.dart';
 import 'package:oui_spy/features/engines/detection_rules.dart';
-import 'package:oui_spy/features/engines/presets_panel.dart';
 import 'package:oui_spy/features/pcap/pcap_library_screen.dart';
 import 'package:oui_spy/features/notifications/notification_settings_screen.dart';
 import 'package:path_provider/path_provider.dart';
@@ -410,13 +409,13 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
                 )),
             ('Your Lists', 'Watchlist, signatures, trusted networks, ignore list', Icons.list_alt, () => const _DetectionSettingsTab(part: _DetPart.lists)),
             ('This Phone', PhoneWatch.supported ? 'Phone Bluetooth scan, cell and GPS watch' : 'Phone Bluetooth scan', Icons.smartphone, () => const _DetectionSettingsTab(part: _DetPart.phone)),
-            ('Privacy', 'Receive only, mask identifiers on screen', Icons.privacy_tip_outlined, () => const _DetectionSettingsTab(part: _DetPart.privacy)),
+            ('Privacy', 'Receive only, quiet board scanning, mask identifiers on screen', Icons.privacy_tip_outlined,
+                () => _DetectionSettingsTab(part: _DetPart.privacy, boardRadio: _boardRadioRows())),
           ],
         3 => [
             ('Sound & Lights', 'Buzzer, alert sounds, status LED, NeoPixel', Icons.volume_up, () => _buildHardwareTab(_HwPart.sound)),
             ('GPS Source', 'Phone or on-board GPS module', Icons.satellite_alt, () => _buildHardwareTab(_HwPart.gps)),
             ('Flock Detection', 'Extended OUI set, OUI-only Wi-Fi hits', Icons.camera_outdoor, () => _buildHardwareTab(_HwPart.flock)),
-            ('Radio Privacy', 'Quiet Wi-Fi and Bluetooth scanning', Icons.cell_tower, () => _buildHardwareTab(_HwPart.radio)),
             ('Offline Scan', 'Keep scanning while disconnected', Icons.cloud_off, () => _buildHardwareTab(_HwPart.offline)),
             ('Mesh', 'Mode, status, key, nodes with board and temperature', Icons.hub, _buildMeshTab),
             ('Firmware', 'Device info, Wi-Fi network, Bluetooth PIN, updates', Icons.system_update, _buildFirmwareTab),
@@ -832,13 +831,78 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
     );
   }
 
+  List<Widget> _boardRadioRows() {
+    final t = AppTheme.of(context);
+    final connected = ref.watch(appStateProvider).isConnected;
+    final rxOnly = ref.watch(rxOnlyProvider) == true;
+    final raw = _radioPolicy;
+    Widget note(String s) => Padding(
+          padding: const EdgeInsets.fromLTRB(2, 10, 2, 4),
+          child: Text(s, style: TextStyle(color: t.textDim, fontSize: 13)),
+        );
+    return [
+      const SizedBox(height: 20),
+      const ConfigSectionHeader(label: 'Board scanning', info: [
+        "Each switch keeps the connected board quiet while it is on.",
+        'Quiet Wi-Fi scanning is on by default. Turned off, the board sends probe requests from a random MAC.',
+        'Quiet Bluetooth scanning stops scan requests, so the board no longer asks devices for their names.',
+        'Receive only turns both on and locks them. Turning it off puts the board back to these settings.',
+        "The board's Wi-Fi and Bluetooth addresses are randomized.",
+      ]),
+      if (!connected)
+        note('Connect an OUI-SPY board to set how it scans.')
+      else if (raw == null)
+        note("This board's firmware does not report its scanning settings.")
+      else ...[
+        if (rxOnly) note('Receive only is on, so both stay quiet.'),
+        Builder(builder: (_) {
+          final policy = rxOnly ? BleManager.rxOnlyPolicy(raw) : raw;
+          return Column(children: [
+            ConfigToggleRow(
+              icon: Icons.wifi_off,
+              label: 'Quiet Wi-Fi scanning',
+              subtitle: (policy & BleProtocol.radioPolicyActiveProbe) == 0
+                  ? 'On: the board only listens for Wi-Fi'
+                  : 'Off: the board sends probe requests from a random MAC',
+              color: AppTheme.detector,
+              value: (policy & BleProtocol.radioPolicyActiveProbe) == 0,
+              onChanged: rxOnly
+                  ? null
+                  : (v) {
+                      setState(() => _radioPolicy = v
+                          ? (_radioPolicy! & ~BleProtocol.radioPolicyActiveProbe)
+                          : (_radioPolicy! | BleProtocol.radioPolicyActiveProbe));
+                      _writeHardwareConfig();
+                    },
+            ),
+            ConfigToggleRow(
+              icon: Icons.bluetooth_disabled,
+              label: 'Quiet Bluetooth scanning',
+              subtitle: (policy & BleProtocol.radioPolicyPassiveBle) != 0
+                  ? 'On: the board only listens for Bluetooth'
+                  : 'Off: the board asks nearby devices for their names',
+              color: AppTheme.detector,
+              value: (policy & BleProtocol.radioPolicyPassiveBle) != 0,
+              onChanged: rxOnly
+                  ? null
+                  : (v) {
+                      setState(() => _radioPolicy = v
+                          ? (_radioPolicy! | BleProtocol.radioPolicyPassiveBle)
+                          : (_radioPolicy! & ~BleProtocol.radioPolicyPassiveBle));
+                      _writeHardwareConfig();
+                    },
+            ),
+          ]);
+        }),
+      ],
+    ];
+  }
+
   Widget _buildHardwareTab(_HwPart part) {
     final appState = ref.watch(appStateProvider);
     if (!appState.isConnected) return _buildDisconnectedPlaceholder();
     final buzzerCap = ref.watch(boardCapsProvider).buzzer;
     final hasBuzzer = buzzerCap.enabled;
-    final rxOnly = ref.watch(rxOnlyProvider) == true;
-    final policy = _radioPolicy == null ? 0 : (rxOnly ? BleManager.rxOnlyPolicy(_radioPolicy!) : _radioPolicy!);
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -967,58 +1031,6 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
             _writeHardwareConfig();
           },
         ),
-        ],
-
-        if (part == _HwPart.radio && _radioPolicy == null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-            child: Text("This board's firmware does not report radio privacy settings.",
-                style: TextStyle(color: AppTheme.of(context).textDim, fontSize: 14)),
-          ),
-        if (part == _HwPart.radio && _radioPolicy != null) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-            child: Text(
-                'On = the board only listens.',
-                style: TextStyle(color: AppTheme.of(context).textDim, fontSize: 13)),
-          ),
-          if (rxOnly)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text('Set by Receive only (SETTINGS → Detection & Alerts → Privacy).',
-                  style: TextStyle(color: AppTheme.of(context).textDim, fontSize: 13)),
-            ),
-          ConfigToggleRow(
-            icon: Icons.wifi_off,
-            label: 'Quiet Wi-Fi scanning',
-            subtitle: 'Never sends Wi-Fi probes.',
-            color: AppTheme.accent,
-            value: (policy & BleProtocol.radioPolicyActiveProbe) == 0,
-            onChanged: rxOnly ? null : (v) {
-              setState(() => _radioPolicy = v
-                  ? (_radioPolicy! & ~BleProtocol.radioPolicyActiveProbe)
-                  : (_radioPolicy! | BleProtocol.radioPolicyActiveProbe));
-              _writeHardwareConfig();
-            },
-          ),
-          ConfigToggleRow(
-            icon: Icons.bluetooth_disabled,
-            label: 'Quiet Bluetooth scanning',
-            subtitle: 'Never asks devices for names.',
-            color: AppTheme.accent,
-            value: (policy & BleProtocol.radioPolicyPassiveBle) != 0,
-            onChanged: rxOnly ? null : (v) {
-              setState(() => _radioPolicy = v
-                  ? (_radioPolicy! | BleProtocol.radioPolicyPassiveBle)
-                  : (_radioPolicy! & ~BleProtocol.radioPolicyPassiveBle));
-              _writeHardwareConfig();
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-            child: Text('The board\'s Wi-Fi and Bluetooth addresses are randomized for privacy.',
-                style: TextStyle(color: AppTheme.of(context).textDim, fontSize: 13)),
-          ),
         ],
 
         if (part == _HwPart.offline) ...[

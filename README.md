@@ -160,7 +160,6 @@ The app has four main screens, reached from the tabs at the bottom.
     - [Sound & Lights](#sounds-and-muting)
     - [GPS Source](#optional-gps-module)
     - [Flock Detection](#what-it-detects)
-    - [Radio Privacy](#other-privacy-settings)
     - [Offline Scan](#offline-scan-and-the-jcmk-node-hub)
     - [Mesh](#mesh)
     - [Firmware](#firmware-updates)
@@ -448,6 +447,7 @@ Every device the app hears gets a class, such as tracker, camera, public safety 
 
 - Class alerts are on by default.
 - A Samsung SmartTag away from its owner keeps its path when its address changes. The **With you** filter still finds it.
+- **Make a signature from this device** (tap a device in Devices) lists what the device sends: its Bluetooth services, company data, name, vendor prefix and address. Check the traits to match, pick **Any trait** or **All traits**, and the sheet counts the radios that match right now. **Save signature** adds it to My signatures.
 - **Suggested signatures** (Devices → More) groups 3+ unclassified radios that share a name, service, vendor prefix or company. **Save** turns a group into your own signature, with an optional alert on new matches.
 - **Signature sets** (Settings → Detection & Alerts → Your Lists) adds the Fieldwatch stock catalog, Home Assistant's Bluetooth device list, or your own set from an https link or file (Fieldwatch JSON). A set adds only what the built-in catalog lacks. **Export** in My signatures shares yours as a set. The first launch of each new app version lists every signature source, with the extended Flock OUI set off, and asks which ones you want.
 
@@ -466,9 +466,11 @@ Beyond single devices, the app can watch for patterns, keep a watchlist of your 
 
 The watchlist holds devices you want the Detector engine to catch. Each rule matches one way of recognizing a device.
 
-- **Add a rule** (**+** on the watchlist): a MAC, maker prefix, name, company ID or data, service UUID, or Wi-Fi probe or beacon prefix. In name patterns, `#` is a hex digit, `?` any character and `*` any run.
+- **New rule** (Watchlist page): a MAC, maker prefix, name, company ID or data, service UUID, or Wi-Fi probe or beacon prefix. In name patterns, `#` is a hex digit, `?` any character and `*` any run.
 - **Alert when a board hears it** (tap a Bluetooth device): adds it to every board's watchlist. **Undo** takes it back.
+- **Add a preset set** (Watchlist page): ready-made rules for one kind of gear. What to Watch For turns on the built-in detection for the same gear. A preset copies its rules into your watchlist or onto mesh nodes.
 - **Import and export:** CSV or JSON in Settings → Detection & Alerts → Your Lists. CSV rows are `identifier,description,kind`.
+- **Remove and clear:** the bin on a rule removes it. **Clear list** removes every rule after you confirm.
 - **Rule limits:** a board holds 50 MAC and prefix rules, 50 service UUIDs and 32 other rules.
 - **Watched devices** alert with their own label and sound, even when muted.
 
@@ -815,7 +817,7 @@ With a manager connected, Settings → Node → Mesh → **Nodes** lists every n
 
 ### Node watchlists
 
-- **Presets** (Settings → Detection & Alerts → Your Lists → Watchlist → **Presets**) are ten signature sets: Axon, Meta glasses, i-PRO, Verkada, Trackers, Drones, Vehicles, Wearables, Flipper and Police. Tap one for **Watch on phone** or **Install on nodes**. A node takes the rules it can hold, and the message counts the rest as skipped.
+- **Presets** (Settings → Detection & Alerts → Your Lists → Watchlist → **Add a preset set**) are ten signature sets: Axon, Meta glasses, i-PRO, Verkada, Trackers, Drones, Vehicles, Wearables, Flipper and Police. Tap one for **Watch on phone** or **Install on nodes**. A node takes the rules it can hold, and the message counts the rest as skipped.
 - **A node's filters** (a node in **Nodes** → **Filters**, through a manager) shows what one node watches for, and adds, removes, replaces or clears its rules. An edited node keeps its own list until the phone sends a new watchlist.
 - **Watchlist results:** each node reports whether it took the watchlist, such as "On 3 of 4 nodes; NODE2 refused (list too long for it)".
 
@@ -966,7 +968,7 @@ These settings limit what the boards and the phone send over the air and what th
 
 ### Receive only
 
-One switch in Settings → Detection & Alerts → Privacy stops every scan from transmitting.
+One switch in Settings → Detection & Alerts → Privacy stops every scan from transmitting. Under the switch, the page lists what changes while it is on and while it is off.
 
 <p align="center"><img width="360" src="docs/screenshots/tour/19-privacy.png" alt="Privacy settings: Receive only and Mask identifiers on screen" /></p>
 <ol>
@@ -984,7 +986,7 @@ Turning it off puts each board back to its own setting.
 
 ### Other privacy settings
 
-- **Board radio privacy** (Settings → Node → Radio Privacy): each switch keeps the board quiet while it is on. **Quiet Wi-Fi scanning** is on by default. When you turn it off, the board sends probe requests from a random MAC. **Quiet Bluetooth scanning** stops scan requests.
+- **Board radio privacy** (Settings → Detection & Alerts → Privacy → **Board scanning**): each switch keeps the board quiet while it is on. **Quiet Wi-Fi scanning** is on by default. When you turn it off, the board sends probe requests from a random MAC. **Quiet Bluetooth scanning** stops scan requests.
 - **Private Bluetooth link:** the board's address rotates, and after pairing it hides its name. See [Connect your hardware](#connect-your-hardware).
 - **Random MAC each boot** for the board's Wi-Fi and mesh.
 - **Mesh encryption** (AES-256-GCM) is off by default. See [Mesh](#mesh).

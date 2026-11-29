@@ -80,7 +80,7 @@ class SignatureSuggest {
 
   static String _hex4(int v) => v.toRadixString(16).padLeft(4, '0').toUpperCase();
 
-  static String? _uuidKey(String raw) {
+  static String? uuidKey(String raw) {
     final u16 = uuid16(raw);
     if (u16 != null) return u16 >= 0x1800 && u16 <= 0x18FF ? null : _hex4(u16);
     final h = hexOnly(raw).toUpperCase();
@@ -100,7 +100,7 @@ class SignatureSuggest {
         add(SuggestionKind.oui, MacUtil.prefixBytes(o.mac).toUpperCase(), d);
       }
       if (o.kind != RadioKind.ble) continue;
-      for (final u in {for (final s in [...o.serviceUuids, ...o.serviceData.map((x) => x.uuid)]) ?_uuidKey(s)}) {
+      for (final u in {for (final s in [...o.serviceUuids, ...o.serviceData.map((x) => x.uuid)]) ?uuidKey(s)}) {
         add(SuggestionKind.uuid, u, d);
       }
       for (final c in {for (final m in o.mfgRecords) m.companyId}) {
@@ -139,10 +139,17 @@ class SignatureSuggest {
       };
 }
 
-String ruleSummary(MatchRule r, {bool masked = false}) => switch (r.kind) {
-      RuleKind.nameGlob || RuleKind.nameContains => 'Name ${maskName(r.text, masked)}',
-      RuleKind.serviceUuid => 'Service ${r.text}',
-      RuleKind.macPrefix || RuleKind.oui => 'Prefix ${masked && r.text.length >= 5 ? '${r.text.substring(0, 5)}:XX' : r.text}',
-      RuleKind.manufacturerId => 'Company 0x${r.companyId.toRadixString(16).padLeft(4, '0').toUpperCase()}',
-      _ => r.kind.name,
-    };
+String ruleSummary(MatchRule r, {bool masked = false}) {
+  String co() => '0x${r.companyId.toRadixString(16).padLeft(4, '0').toUpperCase()}';
+  return switch (r.kind) {
+    RuleKind.nameGlob || RuleKind.nameContains => 'Name ${maskName(r.text, masked)}',
+    RuleKind.serviceUuid => 'Service ${r.text}',
+    RuleKind.macPrefix || RuleKind.oui => 'Prefix ${masked && r.text.length >= 5 ? '${r.text.substring(0, 5)}:XX' : r.text}',
+    RuleKind.manufacturerId => 'Company ${co()}',
+    RuleKind.manufacturerData => 'Company ${co()} data ${r.dataPrefixHex}',
+    RuleKind.serviceData => 'Service ${r.text} data ${r.dataPrefixHex}',
+    RuleKind.vendorIeOui => 'Wi-Fi vendor ${r.text}',
+    RuleKind.hiddenSsid => 'Hidden network',
+    RuleKind.radioKind => r.radio == RadioKind.wifi ? 'Wi-Fi' : 'Bluetooth',
+  };
+}

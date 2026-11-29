@@ -108,9 +108,10 @@ void main() {
 
     await tester.tap(find.text('Node'));
     await tester.pumpAndSettle();
-    for (final sub in ['Sound & Lights', 'GPS Source', 'Flock Detection', 'Radio Privacy', 'Offline Scan', 'Mesh', 'Firmware', 'JCMK Node Hub']) {
+    for (final sub in ['Sound & Lights', 'GPS Source', 'Flock Detection', 'Offline Scan', 'Mesh', 'Firmware', 'JCMK Node Hub']) {
       await tester.scrollUntilVisible(find.text(sub), 200);
       expect(find.text(sub), findsOneWidget, reason: sub);
     }
+    expect(find.text('Radio Privacy'), findsNothing);
   });
 }

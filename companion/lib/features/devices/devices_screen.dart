@@ -25,6 +25,7 @@ import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/command_bar.dart';
 import 'package:oui_spy/core/privacy.dart';
 import 'package:oui_spy/core/trusted_networks.dart';
+import 'package:oui_spy/features/devices/make_signature_sheet.dart';
 import 'package:oui_spy/features/devices/suggestions_sheet.dart';
 import 'package:oui_spy/features/trusted/trusted_networks_screen.dart';
 import 'package:oui_spy/features/wardrive/session_launch.dart';
@@ -1256,6 +1257,22 @@ class DeviceDetailSheet extends ConsumerWidget {
                               color: confidenceColor(g.confidence)),
                         ),
                     ]),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OutlinedButton(
+                      onPressed: () {
+                        final nav = Navigator.of(context);
+                        nav.pop();
+                        showMakeSignatureSheet(nav.context, device);
+                      },
+                      child: const Row(
+                        children: [
+                          Expanded(child: Text('Make a signature from this device')),
+                          Icon(Icons.fingerprint, size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
                   section('IDENTITY', [
                     if (o.mac.isNotEmpty) kv('Address', o.mac, mono: true),
                     if (o.mac.isEmpty) kv('Phone ID', o.key.substring(4), mono: true),

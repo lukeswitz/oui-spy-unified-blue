@@ -85,25 +85,60 @@ void main() {
       child: Column(children: [WatchlistPanel(), SignaturesPanel()]),
     )));
     await tester.pumpAndSettle();
-    expect(find.text('No targets. Add one or import a list.'), findsOneWidget);
+    expect(find.text('No rules yet. Add one, add a preset set or import a list.'), findsOneWidget);
     expect(find.text('SIGNATURES'), findsOneWidget);
 
     final container = ProviderScope.containerOf(tester.element(find.byType(WatchlistPanel)));
     await container.read(watchlistProvider).importText('40:48:6E,Nokia router\nAA:BB:CC:DD:EE:FF,My tag');
     await tester.pumpAndSettle();
     expect(find.text('40:48:6E'), findsOneWidget);
-    expect(find.text('Nokia router'), findsOneWidget);
+    expect(find.text('Nokia router · Maker prefix (OUI)'), findsOneWidget);
+    expect(find.text('2 rules'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    await tester.ensureVisible(find.text('40:48:6E'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('40:48:6E'));
     await tester.pumpAndSettle();
     expect(find.text('Edit rule'), findsOneWidget);
     expect(find.text('Enabled'), findsOneWidget);
   });
 
+  testWidgets('WatchlistPanel remove button deletes one rule; Clear list asks, then empties it', (tester) async {
+    await tester.pumpWidget(_host(const SingleChildScrollView(child: WatchlistPanel())));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(tester.element(find.byType(WatchlistPanel)));
+    final wl = container.read(watchlistProvider);
+    await wl.importText('40:48:6E,Nokia router\nAA:BB:CC:DD:EE:FF,My tag\n00:11:22,Bench cam');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byTooltip('Remove 40:48:6E'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove 40:48:6E'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit rule'), findsNothing);
+    expect(wl.entries.map((e) => e.identifier.toUpperCase()), ['AA:BB:CC:DD:EE:FF', '00:11:22']);
+    expect(find.text('40:48:6E'), findsNothing);
+
+    await tester.tap(find.text('Clear list'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clear the watchlist?'), findsOneWidget);
+    await tester.tap(find.text('CANCEL'));
+    await tester.pumpAndSettle();
+    expect(wl.entries, hasLength(2));
+
+    await tester.tap(find.text('Clear list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CLEAR'));
+    await tester.pumpAndSettle();
+    expect(wl.entries, isEmpty);
+    expect(find.text('No rules yet. Add one, add a preset set or import a list.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Add Target dismissed by tapping outside closes without errors', (tester) async {
-    await tester.pumpWidget(_host(const WatchlistPanel()));
-    await tester.tap(find.byTooltip('Add target'));
+    await tester.pumpWidget(_host(const SingleChildScrollView(child: WatchlistPanel())));
+    await tester.tap(find.text('New rule'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '00:11');
     await tester.tapAt(const Offset(5, 5));
@@ -116,8 +151,8 @@ void main() {
   });
 
   testWidgets('Add Target saves an OUI with its description', (tester) async {
-    await tester.pumpWidget(_host(const WatchlistPanel()));
-    await tester.tap(find.byTooltip('Add target'));
+    await tester.pumpWidget(_host(const SingleChildScrollView(child: WatchlistPanel())));
+    await tester.tap(find.text('New rule'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '00:11:22');
     await tester.enterText(find.byType(TextField).at(1), 'Bench cam');

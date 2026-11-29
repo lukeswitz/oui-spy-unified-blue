@@ -26,6 +26,8 @@ import 'package:oui_spy/features/config/device_config.dart';
 import 'package:oui_spy/core/classify/signature_engine.dart';
 import 'package:oui_spy/core/classify/user_signatures.dart';
 import 'package:oui_spy/features/detections/detections_screen.dart';
+import 'package:oui_spy/features/devices/devices_screen.dart';
+import 'package:oui_spy/widgets/command_bar.dart';
 import 'package:oui_spy/features/devices/suggestions_sheet.dart';
 import 'package:oui_spy/features/signatures/user_signatures_screen.dart';
 import 'package:oui_spy/features/signatures/signature_sets_screen.dart';
@@ -187,6 +189,8 @@ void main() {
     await tester.tap(find.text('Privacy'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('About Radio privacy'), findsOneWidget);
+    expect(find.text('Board scanning'), findsOneWidget);
+    expect(find.text('Connect an OUI-SPY board to set how it scans.'), findsOneWidget);
     final row = find.ancestor(of: find.text('Receive only'), matching: find.byType(ConfigToggleRow));
     expect(row, findsOneWidget);
     expect(c.read(rxOnlyProvider), isFalse);
@@ -357,6 +361,83 @@ void main() {
     expect(reg.devices.where((d) => d.signatures.any((s) => s.name == 'Qrs sensors')), hasLength(3));
     await tester.pumpWidget(const SizedBox());
     c.dispose();
+  });
+
+  testWidgets('Make a signature: traits from one device, live count, All saves a narrower signature', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final reg = DeviceRegistry(engine: SignatureEngine(const []));
+    for (var n = 1; n <= 3; n++) {
+      reg.ingest(Observation(
+        key: 'BLE:02:00:00:00:00:0$n',
+        kind: RadioKind.ble,
+        mac: '02:00:00:00:00:0$n',
+        name: 'Zyx-0$n',
+        serviceUuids: const ['FFE0'],
+        lastSeenMs: n,
+      ));
+    }
+    reg.ingest(const Observation(key: 'BLE:02:00:00:00:01:01', kind: RadioKind.ble, mac: '02:00:00:00:01:01', name: 'Qrs-01', lastSeenMs: 1));
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final c = ProviderContainer(overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      databaseProvider.overrideWithValue(db),
+      phoneBleSourceProvider.overrideWith((ref) => _FakePhoneSource()),
+      deviceRegistryProvider.overrideWith((ref) {
+        ref.listen(userSignaturesProvider, (_, next) => reg.setExtraSignatures(next.items));
+        return reg;
+      }),
+    ]);
+    final device = reg.devices.firstWhere((d) => d.obs.name == 'Zyx-01');
+    await _pump(
+        tester,
+        c,
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showCommandSheet<void>(context: context, builder: (_) => DeviceDetailSheet(device: device)),
+              child: const Text('OPEN'),
+            ),
+          ),
+        ));
+    tester.view.physicalSize = const Size(430, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.binding.setSurfaceSize(const Size(430, 900));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OPEN'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Make a signature from this device'));
+    await tester.tap(find.text('Make a signature from this device'));
+    await tester.pumpAndSettle();
+    expect(find.text('MAKE A SIGNATURE'), findsOneWidget);
+    expect(find.text('Bluetooth service'), findsOneWidget);
+    expect(find.text('Name starts with'), findsOneWidget);
+    expect(find.text('Name is'), findsOneWidget);
+    expect(find.text('Exact address'), findsNothing);
+    expect(find.text('Matches 3 radios heard now.'), findsOneWidget);
+
+    await tester.tap(find.text('Name is'));
+    await tester.pumpAndSettle();
+    expect(find.text('Matches 3 radios heard now.'), findsOneWidget);
+    await tester.ensureVisible(find.text('All traits'));
+    await tester.tap(find.text('All traits'));
+    await tester.pumpAndSettle();
+    expect(find.text('Matches 1 radio heard now.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Zyx one');
+    await tester.ensureVisible(find.text('SAVE SIGNATURE'));
+    await tester.tap(find.text('SAVE SIGNATURE'));
+    await tester.pumpAndSettle();
+    expect(find.text('SAVE SIGNATURE'), findsNothing);
+    expect(find.textContaining('Saved Zyx one.'), findsOneWidget);
+    final sig = c.read(userSignaturesProvider).items.single;
+    expect((sig.name, sig.matchAny), ('Zyx one', false));
+    expect(sig.rules.map((r) => r.kind), [RuleKind.serviceUuid, RuleKind.nameGlob]);
+    expect(reg.devices.where((d) => d.signatures.any((s) => s.name == 'Zyx one')).map((d) => d.obs.name), ['Zyx-01']);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    await db.close();
   });
 
   testWidgets('Signature sets: turning on Home Assistant downloads it once and shows what it adds', (tester) async {
