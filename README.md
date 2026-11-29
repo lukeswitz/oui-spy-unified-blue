@@ -8,10 +8,15 @@
 
 # OUI-APEX
 
-<b>OUI-APEX detects surveillance hardware, trackers, drones and other devices and suspicious activity on the 2.4 and 5GHz bands.</b>
-<p>Also a solid wardriving and recon app with support for external USB devices. Meshtastic & ATAK integration.</p>
+<b>OUI-APEX detects surveillance hardware, trackers, drones and other devices and suspicious activity on the 2.4 and 5GHz bands.</b> Wardriving and recon, support for external USB devices. Meshtastic & ATAK integration. 
+
+_Huge thanks to col.panic for his work and support_
 
 <a href="#get-started"><b>Get started</b></a> &middot; <a href="#using-the-app"><b>Using the app</b></a> &middot; <a href="#what-it-detects"><b>What it detects</b></a> &middot; <a href="#hardware"><b>Hardware</b></a> &middot; <a href="#mesh"><b>Mesh</b></a> &middot; <a href="#privacy"><b>Privacy</b></a>
+
+> Runs OUI-SPY ecosystem by [colonelpanichacks](https://colonelpanic.tech) with additional features
+>
+> Beta, possible unexpected behavior. *Not officially affiliated with OUI-SPY*
 
 <table>
   <tr>
@@ -22,11 +27,10 @@
 
 </div>
 
-> Runs the OUI-SPY ecosystem by colonelpanichacks, with additional features.
->
-> Beta, possible unexpected behavior. *Not affiliated with OUI-SPY*
 
-OUI-APEX has two parts. Firmware runs on small ESP32 boards and does the scanning. A phone app for Android, iPhone and macOS controls the boards, shows what they find on a list and a map, and uploads wardrives to WiGLE and WDGWars. The phone can also scan by itself, with less detail.
+**OUI-APEX has two parts:**
+1. The **firmware** you flash on an [OUI-SPY](https://colonelpanic.tech) or other small ESP32 boards. Performs the scan tasks.
+2. An **app** on your phone. It controls everything, shows what your devices find, and connects to WiGLE and WDGWars. The phone can also scan by itself, with less detail.
 
 ## Contents
 
@@ -39,7 +43,7 @@ OUI-APEX has two parts. Firmware runs on small ESP32 boards and does the scannin
 7. [Captures and special receivers](#captures-and-special-receivers)
 8. [Hardware](#hardware)
 9. [Mesh](#mesh)
-10. [Connect to other tools](#connect-to-other-tools)
+10. [Integrations & Data](#connect-to-other-tools)
 11. [Updates](#updates)
 12. [Privacy](#privacy)
 13. [Internet services](#internet-services)
