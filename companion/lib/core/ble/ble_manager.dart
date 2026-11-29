@@ -2109,44 +2109,34 @@ class BleManager {
       DebugLog.log('BLE: hardwareConfig read failed: $e');
       _offlineScanEnabled = false;
     }
-    await applyRxOnly();
+    await applyRadioPolicy();
   }
 
   bool? Function() _rxOnly = () => null;
   void setRxOnlyGetter(bool? Function() getter) => _rxOnly = getter;
   bool get rxOnly => _rxOnly() ?? false;
 
-  static int rxOnlyPolicy(int policy) =>
-      (policy & ~BleProtocol.radioPolicyActiveProbe) | BleProtocol.radioPolicyPassiveBle;
+  static int appPolicy(int boardByte, {required bool rxOnly}) {
+    const bits = BleProtocol.radioPolicyActiveProbe | BleProtocol.radioPolicyPassiveBle;
+    return (boardByte & ~bits) | (rxOnly ? BleProtocol.radioPolicyPassiveBle : BleProtocol.radioPolicyActiveProbe);
+  }
 
-  Future<void> applyRxOnly() async {
-    final on = _rxOnly();
+  int policyFor(int boardByte) => appPolicy(boardByte, rxOnly: rxOnly);
+
+  Future<void> applyRadioPolicy() async {
     final c = _hardwareConfig;
-    final id = _nodeId;
-    if (on == null || c == null || id.isEmpty) return;
+    if (_rxOnly() == null || c == null) return;
     try {
       final v = await c.read();
       if (v.length < 8) {
-        if (on) DebugLog.log('BLE: receive only not supported by this firmware (hw len=${v.length})');
+        DebugLog.log('BLE: radio policy not supported by this firmware (hw len=${v.length})');
         return;
       }
-      final p = await SharedPreferences.getInstance();
-      final key = 'radio_policy_before_$id';
-      final int want;
-      if (on) {
-        want = rxOnlyPolicy(v[7]);
-        if (want != v[7]) await p.setInt(key, v[7]);
-      } else {
-        final before = p.getInt(key);
-        if (before == null) return;
-        want = before;
-        await p.remove(key);
-      }
-      if (want == v[7]) return;
+      final want = policyFor(v[7]);
       await c.write(Uint8List.fromList([...v.sublist(0, 7), want, ...v.sublist(8)]));
-      DebugLog.log('BLE: radio policy ${v[7]} -> $want (receive only ${on ? 'on' : 'off'})');
+      DebugLog.log('BLE: radio policy ${v[7]} -> $want (receive only ${rxOnly ? 'on' : 'off'})');
     } on Exception catch (e) {
-      DebugLog.log('BLE: receive only apply failed: $e');
+      DebugLog.log('BLE: radio policy apply failed: $e');
     }
   }
 
@@ -2784,7 +2774,7 @@ final bleManagerProvider = Provider<BleManager>((ref) {
   });
   manager.setRxOnlyGetter(() => ref.read(rxOnlyProvider));
   ref.listen(rxOnlyProvider, (prev, next) {
-    if (manager.currentConnectionState == NodeConnectionState.ready) manager.applyRxOnly();
+    if (manager.currentConnectionState == NodeConnectionState.ready) manager.applyRadioPolicy();
   });
   ref.onDispose(manager.dispose);
   return manager;

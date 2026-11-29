@@ -171,12 +171,16 @@ void main() {
     expect(PhoneBleSource.probeCandidate(r(rssi: PhoneBleSource.probeRssiFloor - 1), ownBoard: false), isFalse);
   });
 
-  test('receive only clears Wi-Fi probing and forces passive Bluetooth', () {
+  test('the board byte follows the one Receive only switch, whatever the board had', () {
     for (final p in [0, 1, 2, 3, 0x83]) {
-      final r = BleManager.rxOnlyPolicy(p);
-      expect(r & BleProtocol.radioPolicyActiveProbe, 0, reason: '$p');
-      expect(r & BleProtocol.radioPolicyPassiveBle, BleProtocol.radioPolicyPassiveBle, reason: '$p');
-      expect(r & 0x80, p & 0x80, reason: '$p');
+      final on = BleManager.appPolicy(p, rxOnly: true);
+      expect(on & BleProtocol.radioPolicyActiveProbe, 0, reason: '$p');
+      expect(on & BleProtocol.radioPolicyPassiveBle, BleProtocol.radioPolicyPassiveBle, reason: '$p');
+      expect(on & 0x80, p & 0x80, reason: '$p');
+      final off = BleManager.appPolicy(p, rxOnly: false);
+      expect(off & BleProtocol.radioPolicyActiveProbe, BleProtocol.radioPolicyActiveProbe, reason: '$p');
+      expect(off & BleProtocol.radioPolicyPassiveBle, 0, reason: '$p');
+      expect(off & 0x80, p & 0x80, reason: '$p');
     }
   });
 
@@ -189,8 +193,10 @@ void main() {
     await tester.tap(find.text('Privacy'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('About Radio privacy'), findsOneWidget);
-    expect(find.text('Board scanning'), findsOneWidget);
-    expect(find.text('Connect an OUI-SPY board to set how it scans.'), findsOneWidget);
+    expect(find.text('Quiet Wi-Fi scanning'), findsNothing);
+    expect(find.text('Quiet Bluetooth scanning'), findsNothing);
+    expect(find.text('While off'), findsOneWidget);
+    expect(find.textContaining('boards send Wi-Fi probe requests from a random address'), findsOneWidget);
     final row = find.ancestor(of: find.text('Receive only'), matching: find.byType(ConfigToggleRow));
     expect(row, findsOneWidget);
     expect(c.read(rxOnlyProvider), isFalse);
@@ -198,6 +204,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(rxOnlyProvider), isTrue);
     expect((await SharedPreferences.getInstance()).getBool('radio_rx_only'), isTrue);
+    expect(find.text('While on'), findsOneWidget);
+    expect(find.text('Boards send no Wi-Fi probe requests. A probe request asks every nearby network to answer.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await db.close();
   });

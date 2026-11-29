@@ -101,9 +101,8 @@ enum _ScanPart { relog, channels, adapters }
 enum _HwPart { sound, gps, flock, offline }
 
 class _DetectionSettingsTab extends ConsumerStatefulWidget {
-  const _DetectionSettingsTab({required this.part, this.boardRadio = const []});
+  const _DetectionSettingsTab({required this.part});
   final _DetPart part;
-  final List<Widget> boardRadio;
 
   @override
   ConsumerState<_DetectionSettingsTab> createState() => _DetectionSettingsTabState();
@@ -257,10 +256,10 @@ class _DetectionSettingsTabState extends ConsumerState<_DetectionSettingsTab> {
         _InfoHeader(
           label: 'Radio privacy',
           lines: const [
-            'Boards and their mesh nodes stop sending scan requests. They still advertise so this phone can reach them.',
-            'Android only hears scans other apps run, so it finds far fewer devices.',
-            'iPhone scanning pauses, because iOS always sends scan requests.',
-            'This phone never connects to nearby devices. USB adapters and SDR dongles only receive.',
+            'A Wi-Fi probe request is a short message that asks every nearby network to answer.',
+            'A Bluetooth scan request asks a device to send more about itself, such as its name.',
+            'The app keeps this switch and writes it to your board each time the board connects. A manager passes it to its mesh nodes, so every board uses the app setting.',
+            'USB Wi-Fi adapters and SDR dongles only receive, with the switch on or off.',
           ],
         ),
         ConfigToggleRow(
@@ -268,13 +267,12 @@ class _DetectionSettingsTabState extends ConsumerState<_DetectionSettingsTab> {
           label: 'Receive only',
           subtitle: (ref.watch(rxOnlyProvider) ?? false)
               ? 'On: boards, mesh nodes and this phone only listen'
-              : 'Off: scans may send requests to find more devices',
+              : 'Off: boards and this phone send probe and scan requests',
           color: AppTheme.detector,
           value: ref.watch(rxOnlyProvider) ?? false,
           onChanged: (v) => ref.read(rxOnlyProvider.notifier).set(v),
         ),
         _RxOnlyEffects(on: ref.watch(rxOnlyProvider) ?? false),
-        ...widget.boardRadio,
         const SizedBox(height: 20),
         _InfoHeader(
           label: 'Privacy screen',
@@ -396,21 +394,24 @@ class _RxOnlyEffects extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppTheme.of(context);
     final lines = <(IconData, String)>[
-      (Icons.memory, on
-          ? 'Boards and mesh nodes stop sending Wi-Fi probe requests and Bluetooth scan requests'
-          : 'Boards and mesh nodes use their own Board scanning settings below'),
+      (Icons.wifi, on
+          ? 'Boards send no Wi-Fi probe requests. A probe request asks every nearby network to answer.'
+          : 'While wardriving, boards send Wi-Fi probe requests from a random address. A probe request asks every nearby network to answer.'),
+      (Icons.bluetooth, on
+          ? 'Boards send no Bluetooth scan requests, so some devices show no name.'
+          : 'Boards send Bluetooth scan requests. A scan request asks a device for more about itself, such as its name.'),
       if (Platform.isIOS)
         (Icons.phone_iphone, on
-            ? 'This iPhone stops scanning, because iOS always sends scan requests'
-            : 'This iPhone scans with Bluetooth when Also scan with this phone is on')
+            ? 'This iPhone stops scanning, because iOS always sends scan requests.'
+            : 'This iPhone scans with Bluetooth while Also scan with this phone is on.')
       else
         (Icons.phone_android, on
-            ? 'This phone only hears scans other apps run, so it finds far fewer devices'
-            : 'This phone runs its own Bluetooth and Wi-Fi scans when phone scanning is on'),
+            ? 'This phone starts no Wi-Fi or Bluetooth scans. It only sees devices that other apps find.'
+            : 'This phone runs its own Wi-Fi and Bluetooth scans while phone scanning is on.'),
       (Icons.volume_off, on
-          ? 'Make it play a sound on a tracker is turned off, because it connects to the tracker'
-          : 'Make it play a sound connects to a tracker to ring it'),
-      (Icons.cell_tower, 'Boards always keep advertising so this phone can reach them, and mesh nodes keep talking'),
+          ? 'Make it play a sound is off, because it connects to the tracker.'
+          : 'Make it play a sound connects to a tracker to ring it.'),
+      (Icons.hub, 'Your mesh nodes get this setting from the manager.'),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),

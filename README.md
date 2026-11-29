@@ -976,28 +976,22 @@ One switch in Settings → Detection & Alerts → Privacy stops every scan from 
   <li><b>Mask identifiers on screen</b>: hides most of each MAC, name and SSID on screen. Exports keep full values.</li>
 </ol>
 
+A Wi-Fi probe request is a short message that asks every nearby network to answer. A Bluetooth scan request asks a device to send more about itself, such as its name.
+
 - **Boards:** each connected board stops Wi-Fi probe requests and Bluetooth scan requests. A manager passes this to its mesh nodes.
 - **Android phone:** the phone only hears scans that other apps already run, so it finds far fewer devices. Wi-Fi shows the networks Android already knows instead of starting a scan.
 - **iPhone:** the phone scan pauses, because iOS sends scan requests whenever an app scans.
 - **Turned off:** connections to nearby devices and **Make it play a sound**.
-- **Still on:** boards keep advertising so the phone can reach them, and mesh nodes keep talking to each other.
 
-Turning it off puts each board back to its own setting.
+When the switch is off, boards send Bluetooth scan requests, and they send Wi-Fi probe requests from a random address while wardriving. The app keeps the switch and writes it to each board when the board connects, so every board and mesh node uses the app's setting.
 
 ### Other privacy settings
 
-- **Board radio privacy** (Settings → Detection & Alerts → Privacy → **Board scanning**): each switch keeps the board quiet while it is on. **Quiet Wi-Fi scanning** is on by default. When you turn it off, the board sends probe requests from a random MAC. **Quiet Bluetooth scanning** stops scan requests.
 - **Private Bluetooth link:** the board's address rotates, and after pairing it hides its name. See [Connect your hardware](#connect-your-hardware).
 - **Random MAC each boot** for the board's Wi-Fi and mesh.
 - **Mesh encryption** (AES-256-GCM) is off by default. See [Mesh](#mesh).
 - **Mask identifiers on screen** (Settings → Detection & Alerts → Privacy): hides most of each MAC and name on screen. Exports keep full values.
 - **No analytics or crash reporting.** See [Internet services](#internet-services).
-
-<p align="center"><img width="300" src="docs/screenshots/tour/30-radio-privacy.png" alt="Radio privacy settings" /></p>
-<ol>
-  <li><b>Quiet Wi-Fi scanning</b> (on by default): never sends Wi-Fi probes.</li>
-  <li><b>Quiet Bluetooth scanning</b> (off by default): never asks devices for names.</li>
-</ol>
 
 ## Internet services
 
