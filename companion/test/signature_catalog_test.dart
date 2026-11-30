@@ -31,6 +31,19 @@ void main() {
         contains('fleet-ha-aranet'));
   });
 
+  test('a default ESP32 BLE name is a hobby module, not a pentest tool', () {
+    List<Signature> hits(String name) =>
+        engine.match(Observation(key: 'B:$name', kind: RadioKind.ble, mac: '', name: name));
+    for (final name in ['ESP32', 'ESP32-C3', 'HMSoft', 'JDY-31']) {
+      final h = hits(name);
+      expect(h.map((s) => s.id), contains('fleet-hobby-ble'), reason: name);
+      expect(h.any((s) => s.kind == SignatureClass.hacking), isFalse, reason: name);
+    }
+    for (final name in ['Flipper Zero', 'Pineapple_1A2B', 'ESP32 Marauder']) {
+      expect(hits(name).any((s) => s.kind == SignatureClass.hacking), isTrue, reason: name);
+    }
+  });
+
   test('catalog parses with expected stock rows', () {
     expect(sigs.length, 314);
     final ray = byId['fleet-rayneo']!;
