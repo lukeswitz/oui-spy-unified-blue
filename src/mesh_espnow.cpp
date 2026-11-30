@@ -1224,6 +1224,13 @@ static uint8_t otaSendOne(const esp_partition_t* src, uint8_t idx, const char* i
                 lastEv = millis();
                 otaNodeEvent(MESH_FW_EV_NODE_PROGRESS, idx, id, s->status, s->recv, chunks);
             }
+            if ((seq & 1023) == 0) {
+                Serial.printf("[MESH-OTA-MGR] seq=%u stack_free=%u heap=%u heap_min=%u largest=%u\n", seq,
+                              (unsigned)uxTaskGetStackHighWaterMark(NULL),
+                              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+            }
         }
         MeshOtaEndPacket e = {};
         e.pkt_type = MESH_PKT_OTA_END;
@@ -1279,7 +1286,7 @@ uint8_t meshOtaSendTargets(const uint8_t* ids4, uint8_t n, uint32_t size, uint32
     g_otaTargetN = n;
     g_otaStop = false;
     g_otaInitRunning = true;
-    if (xTaskCreatePinnedToCore(otaTargetTaskFn, "mesh_ota_t", 6144, NULL, 1, &g_otaInitTask, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(otaTargetTaskFn, "mesh_ota_t", 3072, NULL, 1, &g_otaInitTask, 0) != pdPASS) {
         g_otaInitRunning = false;
         g_otaTargetN = 0;
         Serial.printf("[MESH-OTA-MGR] task create FAILED (free heap=%u)\n", (unsigned)ESP.getFreeHeap());
