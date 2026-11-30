@@ -792,9 +792,12 @@ class WardriveController extends ChangeNotifier {
     _savePrefs();
   }
 
+  /// With no board, the phone records only the scan target; keep that one on.
   void dropBoardOnlyTargets() {
-    if (!selectedTargets.any((t) => t.needsBoard)) return;
-    selectedTargets.removeWhere((t) => t.needsBoard);
+    if (selectedTargets.length == 1 && selectedTargets.contains(WardriveTarget.wigle)) return;
+    selectedTargets
+      ..removeWhere((t) => t.needsBoard)
+      ..add(WardriveTarget.wigle);
     DebugLog.log('WARDRIVE: no board, session targets -> $activeLabel');
     notifyListeners();
   }

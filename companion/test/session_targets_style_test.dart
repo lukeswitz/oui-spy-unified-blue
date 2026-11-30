@@ -151,6 +151,21 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('with no board and nothing selected, SCAN shows selected and Start gets it', (tester) async {
+    final p = await _pump(tester, AppStyle.paperDark);
+    final container = ProviderScope.containerOf(tester.element(find.byType(SessionTargets)));
+    final wd = container.read(wardriveProvider);
+    wd.selectedTargets.clear();
+    await tester.pump();
+    expect((_chip(tester, WardriveTarget.wigle).decoration! as BoxDecoration).color, p.textPrimary);
+    await tester.tap(find.byKey(const ValueKey('target-chip-wigle')));
+    await tester.pump();
+    expect(wd.selectedTargets, isEmpty);
+    wd.dropBoardOnlyTargets();
+    expect(wd.selectedTargets, {WardriveTarget.wigle});
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the SESSION eyebrow is gone from the widget', (tester) async {
     await _pump(tester, AppStyle.paperDark);
     expect(find.text('SESSION'), findsNothing);
