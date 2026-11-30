@@ -185,6 +185,61 @@ static void mgrNodeRadioLoad(void) {
     p.end();
 }
 
+#define MGR_WD_CFG_BAND_AT 14
+struct MgrChanPlanEntry { char id[MESH_NODE_ID_LEN]; uint8_t cs; uint8_t ce; uint8_t band; };
+static bool mgrChanSplit = false;
+static MgrChanPlanEntry mgrChanPlan[MGR_NODE_RADIO_MAX];
+static uint8_t mgrChanPlanCount = 0;
+
+static const MgrChanPlanEntry* mgrFindChanPlan(const char* id) {
+    for (uint8_t i = 0; i < mgrChanPlanCount; i++)
+        if (memcmp(mgrChanPlan[i].id, id, MESH_NODE_ID_LEN - 1) == 0) return &mgrChanPlan[i];
+    return nullptr;
+}
+
+static void mgrChanPlanSave(void) {
+    Preferences p;
+    p.begin("ouispy-nchan", false);
+    p.putBool("split", mgrChanSplit);
+    p.putUChar("n", mgrChanPlanCount);
+    p.putBytes("plan", mgrChanPlan, (size_t)mgrChanPlanCount * sizeof(mgrChanPlan[0]));
+    p.end();
+}
+
+static void mgrChanPlanLoad(void) {
+    Preferences p;
+    if (!p.begin("ouispy-nchan", true)) return;
+    mgrChanSplit = p.getBool("split", false);
+    uint8_t n = p.getUChar("n", 0);
+    if (n > MGR_NODE_RADIO_MAX) n = MGR_NODE_RADIO_MAX;
+    size_t want = (size_t)n * sizeof(mgrChanPlan[0]);
+    mgrChanPlanCount = (p.getBytes("plan", mgrChanPlan, want) == want) ? n : 0;
+    p.end();
+}
+
+static bool mgrSetChanPlan(const uint8_t* d, size_t len) {
+    if (len < 3 || d[0] != NODE_CHAN_PLAN_TAG) return false;
+    uint8_t count = d[2];
+    if (len != 3u + (size_t)count * 7u) return false;
+    if (count > MGR_NODE_RADIO_MAX) count = MGR_NODE_RADIO_MAX;
+    mgrChanSplit = (d[1] & 0x01) != 0;
+    mgrChanPlanCount = 0;
+    for (uint8_t i = 0; i < count; i++) {
+        const uint8_t* e = d + 3 + (size_t)i * 7;
+        uint8_t cs = e[4], ce = e[5];
+        if (cs < 1 || cs > 14 || ce < cs || ce > 14) continue;
+        MgrChanPlanEntry& m = mgrChanPlan[mgrChanPlanCount++];
+        memcpy(m.id, e, MESH_NODE_ID_LEN - 1);
+        m.id[MESH_NODE_ID_LEN - 1] = 0;
+        m.cs = cs;
+        m.ce = ce;
+        m.band = e[6] & (WIFI_BAND_24 | WIFI_BAND_5);
+    }
+    mgrChanPlanSave();
+    Serial.printf("[NODE-CHAN] split=%d %u entries\n", (int)mgrChanSplit, mgrChanPlanCount);
+    return true;
+}
+
 static const uint8_t kHopperMask = ENGINE_BITMASK(ENGINE_WARDRIVE) | ENGINE_BITMASK(ENGINE_FLOCK_WIFI)
                                  | ENGINE_BITMASK(ENGINE_DETECTOR) | ENGINE_BITMASK(ENGINE_FOXHUNTER);
 
@@ -299,15 +354,20 @@ static void mgrBroadcastWardriveSliced(const uint8_t* cfg, uint8_t len) {
     for (size_t i = 0; i < nn; i++) {
         uint8_t r = radios[i];
         bool isSky = fanout && memcmp(nodes[i].id, skyId, MESH_NODE_ID_LEN - 1) == 0;
-        uint8_t sStart = cs, sEnd = ce;
-        if (!isSky && (r & 0x01) && wifiCount > 1) {
+        uint8_t sStart = cs, sEnd = ce, band = 0;
+        const MgrChanPlanEntry* plan = mgrChanSplit ? mgrFindChanPlan(nodes[i].id) : nullptr;
+        if (plan) {
+            sStart = plan->cs;
+            sEnd = plan->ce;
+            band = plan->band;
+        } else if (mgrChanSplit && !isSky && (r & 0x01) && wifiCount > 1) {
             sStart = (uint8_t)(cs + (span * wifiIdx) / wifiCount);
             sEnd   = (uint8_t)(cs + (span * (wifiIdx + 1)) / wifiCount - 1);
             if (sEnd < sStart) sEnd = sStart;
         }
         if (!isSky && (r & 0x01)) wifiIdx++;
 
-        uint8_t clen = len > 64 ? 64 : len;
+        uint8_t clen = len > 63 ? 63 : len;
         uint8_t out[CFG_TGT_OVERHEAD + 64];
         out[0] = CFG_TGT_PREFIX;
         memcpy(out + 1, nodes[i].id, MESH_NODE_ID_LEN - 1);
@@ -316,9 +376,13 @@ static void mgrBroadcastWardriveSliced(const uint8_t* cfg, uint8_t len) {
         out[CFG_TGT_OVERHEAD + 0]  = (uint8_t)(r | (cfg[0] & WARDRIVE_RADIO_802154));
         out[CFG_TGT_OVERHEAD + 9]  = sStart;
         out[CFG_TGT_OVERHEAD + 10] = sEnd;
+        if (clen >= MGR_WD_CFG_BAND_AT) {
+            out[CFG_TGT_OVERHEAD + MGR_WD_CFG_BAND_AT] = band;
+            if (clen == MGR_WD_CFG_BAND_AT) clen++;
+        }
         meshBroadcastCommand(0x10, ENGINE_WARDRIVE, out, (uint8_t)(CFG_TGT_OVERHEAD + clen));
-        Serial.printf("[MGR-SLICE] node=%.4s radio=0x%02X ch=%u-%u (%u nodes, %u wifi)\n",
-                      nodes[i].id, r, sStart, sEnd, (unsigned)nn, wifiCount);
+        Serial.printf("[MGR-SLICE] node=%.4s radio=0x%02X ch=%u-%u band=0x%02X split=%d (%u nodes, %u wifi)\n",
+                      nodes[i].id, r, sStart, sEnd, band, (int)mgrChanSplit, (unsigned)nn, wifiCount);
     }
 }
 
@@ -1882,7 +1946,13 @@ class NodeRadioCallbacks : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* chr) override {
 #ifdef OUISPY_ROLE_MANAGER
         std::string val = chr->getValue();
-        mgrSetNodeRadioList((const uint8_t*)val.data(), val.length());
+        const uint8_t* d = (const uint8_t*)val.data();
+        if (mgrSetChanPlan(d, val.length())) {
+            if ((mgrCommandedMask & ENGINE_BITMASK(ENGINE_WARDRIVE)) && meshIsEnabled())
+                mgrBroadcastWardriveSliced(mgrWardriveCfg, mgrWardriveCfgLen);
+            return;
+        }
+        mgrSetNodeRadioList(d, val.length());
 #endif
     }
 };
@@ -3010,6 +3080,7 @@ void bleGattInit(void) {
 #ifdef OUISPY_ROLE_MANAGER
     mgrAutoPcapLoad();
     mgrNodeRadioLoad();
+    mgrChanPlanLoad();
     mgrLoadConfigCaches();
     if (!aggMutex) aggMutex = xSemaphoreCreateMutex();
     if (!pcapReasmMutex) pcapReasmMutex = xSemaphoreCreateMutex();

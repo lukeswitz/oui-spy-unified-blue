@@ -32,6 +32,7 @@ import 'package:oui_spy/features/fpv/fpv_state.dart';
 import 'package:oui_spy/features/pcap/pcap_stats.dart';
 import 'package:oui_spy/core/watchlist_state.dart';
 import 'package:oui_spy/core/odid/odid_ble.dart';
+import 'package:oui_spy/core/node_channel_plan.dart';
 
 class SpoolImportProgress {
   final int seen;
@@ -1754,6 +1755,12 @@ class BleManager {
       bytes.add(m == 0 ? 0x03 : m);
     }
     await _nodeRadio!.write(bytes, withoutResponse: false);
+  }
+
+  Future<void> setNodeChannelPlan(bool split, Map<String, NodeChannelPlan> plan) async {
+    if (_nodeRadio == null || !isManagerConnected) return;
+    await _nodeRadio!.write(encodeNodeChannelPlan(split, plan), withoutResponse: false);
+    DebugLog.log('BLE: node channel plan split=$split entries=${plan.length}');
   }
 
   /// Sends an identify, locate or reboot command. A manager relays it over the mesh.

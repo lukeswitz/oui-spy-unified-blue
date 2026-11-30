@@ -13,8 +13,11 @@ import 'package:oui_spy/core/debug_log.dart';
 import 'package:oui_spy/core/feed_counts.dart';
 import 'package:oui_spy/core/models/engine.dart';
 import 'package:oui_spy/core/notifications/notification_service.dart';
+import 'package:oui_spy/core/prefs.dart';
 import 'package:oui_spy/core/watch_alert_log.dart';
 import 'package:oui_spy/theme/app_theme.dart';
+
+const feedCountsCollapsedKey = 'feed_counts_collapsed';
 
 class FeedCountsStrip extends ConsumerStatefulWidget {
   const FeedCountsStrip({super.key, this.refresh = const Duration(seconds: 5)});
@@ -105,15 +108,50 @@ class _FeedCountsStripState extends ConsumerState<FeedCountsStrip> {
                 )),
           ],
         );
+    final prefs = ref.read(sharedPreferencesProvider);
+    final collapsed = prefs.getBool(feedCountsCollapsedKey) ?? false;
+    void toggle() {
+      prefs.setBool(feedCountsCollapsedKey, !collapsed);
+      setState(() {});
+    }
+
+    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(color: t.textSecondary);
+    final header = InkWell(
+      key: const Key('feed-counts-toggle'),
+      onTap: toggle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                collapsed
+                    ? '${c.nodesOnline}/${c.nodesTotal} nodes  ·  ${c.heardNow} heard now  ·  $unread unread'
+                    : 'LIVE COUNTS',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: collapsed
+                    ? TextStyle(color: t.textPrimary, fontSize: 13, fontFamily: AppTheme.mono)
+                    : labelStyle,
+              ),
+            ),
+            Icon(collapsed ? Icons.expand_more : Icons.expand_less, size: 20, color: t.textSecondary,
+                semanticLabel: collapsed ? 'Show live counts' : 'Hide live counts'),
+          ],
+        ),
+      ),
+    );
     return Container(
       key: const Key('feed-counts'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: t.rule), bottom: BorderSide(color: t.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          header,
+          if (!collapsed) ...[
           LayoutBuilder(builder: (context, box) {
             final stats = [
               stat('NODES ONLINE', '${c.nodesOnline}/${c.nodesTotal}'),
@@ -159,6 +197,7 @@ class _FeedCountsStripState extends ConsumerState<FeedCountsStrip> {
                   style: TextStyle(color: t.textPrimary, fontSize: 12, fontFamily: AppTheme.mono)),
             ],
           ),
+          ],
         ],
       ),
     );

@@ -90,6 +90,9 @@ static const bool kEngineTargetable[ENGINE_COUNT] = {
 #define CFG_TGT_PREFIX   0xFE
 #define CFG_TGT_OVERHEAD 6
 
+// Node radio characteristic, channel plan form: [0xC5][split][count] then count x [id4][ch_start][ch_end][band]
+#define NODE_CHAN_PLAN_TAG 0xC5
+
 #define NODE_CTL_IDENTIFY 0x20
 #define NODE_CTL_LOCATE   0x21
 #define NODE_CTL_REBOOT   0x22

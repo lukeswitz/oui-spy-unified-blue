@@ -205,6 +205,36 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('the counts block collapses to one line and remembers it', (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      Widget app() => ProviderScope(
+            overrides: [databaseProvider.overrideWithValue(db), sharedPreferencesProvider.overrideWithValue(prefs)],
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const Scaffold(body: FeedCountsStrip(refresh: Duration(hours: 1))),
+            ),
+          );
+      await tester.pumpWidget(app());
+      await tester.pump();
+      expect(find.text('NODES ONLINE'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('feed-counts-toggle')));
+      await tester.pump();
+      expect(find.text('NODES ONLINE'), findsNothing);
+      expect(find.textContaining('heard now'), findsOneWidget);
+      expect(prefs.getBool(feedCountsCollapsedKey), isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app());
+      await tester.pump();
+      expect(find.text('NODES ONLINE'), findsNothing);
+      await tester.tap(find.byKey(const Key('feed-counts-toggle')));
+      await tester.pump();
+      expect(find.text('NODES ONLINE'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('the results sheet shows area chips and narrows by area', (tester) async {
       final results = searchEntries('axon', [
         _e(SearchArea.devices, 'Axon camera', ['axon']),

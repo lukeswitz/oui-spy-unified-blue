@@ -829,7 +829,7 @@ class _RadioRolePopupState extends State<RadioRolePopup> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
                 'Assign each node WiFi, BLE, or Both for this wardrive. '
-                'WiFi nodes split channels; BLE nodes cover BLE.',
+                'To give nodes their own Wi-Fi channels, use Settings → Scanning → Split Between Nodes.',
                 style: TextStyle(fontSize: 12, color: t.textSecondary),
               ),
             ),

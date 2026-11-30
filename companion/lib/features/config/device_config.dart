@@ -17,6 +17,7 @@ import 'package:oui_spy/features/wardrive/wardrive_screen.dart' show showSession
 import 'package:oui_spy/features/stops/stops_screen.dart';
 import 'package:oui_spy/features/config/ble_pin_flow.dart';
 import 'package:oui_spy/features/config/atak_section.dart';
+import 'package:oui_spy/features/config/mesh_channel_split.dart';
 import 'package:oui_spy/features/assistant/assistant_settings_screen.dart';
 import 'package:oui_spy/features/config/home_dashboard_section.dart';
 import 'package:oui_spy/features/config/meshtastic_alerts_section.dart';
@@ -400,6 +401,7 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
             ('Timing & Re-log', 'Re-log thresholds, scan timing', Icons.timer, () => _buildScanTab(_ScanPart.relog)),
             ('Channels & Band', ref.read(bleManagerProvider).isC5 ? 'Wi-Fi band, channel range' : 'Channel range', Icons.tune, () => _buildScanTab(_ScanPart.channels)),
             ('External Adapters', 'USB Wi-Fi adapters and RTL-SDR', Icons.usb, () => _buildScanTab(_ScanPart.adapters)),
+            ('Split Between Nodes', ref.read(appStateProvider).meshChannelSplit ? 'On: each mesh node scans its own channels' : 'Off: every mesh node scans every channel', Icons.call_split, () => const MeshChannelSplitPage()),
           ],
         2 => [
             ('What to Watch For', 'Surveillance, trackers, attacks, alert threshold', Icons.radar, () => const _DetectionSettingsTab(part: _DetPart.watch)),

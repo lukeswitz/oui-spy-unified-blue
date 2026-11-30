@@ -122,6 +122,24 @@ static TaskHandle_t      retryTaskHandle = NULL;
 static uint8_t           seqCounter = 0;
 static const uint8_t     kBroadcastDst[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
 
+static uint8_t s_meshBand = WIFI_BAND_24 | WIFI_BAND_5;
+static uint8_t s_nodeBand = 0;
+
+static void meshApplyNodeBand(const MeshCommandPacket* cmd) {
+#ifdef OUISPY_DUAL_BAND
+    const uint8_t at = CFG_TGT_OVERHEAD + 14;
+    if (cmd->command != 0x10 || cmd->engine_id != ENGINE_WARDRIVE || cmd->payload_len <= at) return;
+    if (cmd->payload[0] != CFG_TGT_PREFIX || memcmp(cmd->payload + 1, localNodeId, MESH_NODE_ID_LEN - 1) != 0) return;
+    uint8_t band = cmd->payload[at] & (WIFI_BAND_24 | WIFI_BAND_5);
+    if (band == s_nodeBand) return;
+    s_nodeBand = band;
+    Serial.printf("[WARDRIVE] node band 0x%02X (mesh band 0x%02X)\n", band, s_meshBand);
+    engineApplyWifiBand(band ? band : s_meshBand);
+#else
+    (void)cmd;
+#endif
+}
+
 static void sendAckPacket(const MeshCommandPacket* cmd);
 static void nodeStatusIfTargeted(const MeshCommandPacket* cmd);
 static void nodeSendFilterAck(uint8_t seq, const uint8_t* data, size_t n);
@@ -1548,6 +1566,7 @@ static void meshProcessRxPacket(const uint8_t* macAddr, const uint8_t* data, int
             }
         }
         if (targetMatch && !bleGattIsConnected()) {
+            meshApplyNodeBand(&cmd);
             EngineCommand ec = {};
             ec.command = cmd.command;
             ec.engine_id = cmd.engine_id;
@@ -1749,7 +1768,12 @@ static void meshProcessRxPacket(const uint8_t* macAddr, const uint8_t* data, int
         else if (cp.cfg_kind == MESH_CFG_KIND_AUTOPCAP) autoPcapConfigApply(cp.data, n);
         else if (cp.cfg_kind == MESH_CFG_KIND_FOXHUNTER) foxhunterConfigApply(cp.data, n);
         else if (cp.cfg_kind == MESH_CFG_KIND_SIGMASK) { if (n >= 1) detectorSetSigMask(cp.data[0] | (n >= 2 ? ((uint16_t)cp.data[1] << 8) : 0)); }
-        else if (cp.cfg_kind == MESH_CFG_KIND_WIFIBAND) { if (n >= 1) engineApplyWifiBand(cp.data[0]); }
+        else if (cp.cfg_kind == MESH_CFG_KIND_WIFIBAND) {
+            if (n >= 1) {
+                s_meshBand = cp.data[0];
+                engineApplyWifiBand(s_nodeBand ? s_nodeBand : s_meshBand);
+            }
+        }
         else if (cp.cfg_kind == MESH_CFG_KIND_MELODY) {
 #ifndef OUISPY_ROLE_MANAGER
             if (n >= 1 && cp.data[0] == MELODY_OP_PREVIEW) melodyPreview(cp.data + 1, n - 1);

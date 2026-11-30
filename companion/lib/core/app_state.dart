@@ -28,6 +28,7 @@ import 'package:oui_spy/core/radio_classifier.dart';
 import 'package:oui_spy/core/zigbee.dart';
 import 'package:oui_spy/core/notifications/live_activity_service.dart';
 import 'package:oui_spy/core/notifications/notification_service.dart';
+import 'package:oui_spy/core/node_channel_plan.dart';
 
 class AppState extends ChangeNotifier {
   AppState(this._ble, this._gps, this._ignoreList, this._geofenceFilter, this._notificationService, this._liveActivity) {
@@ -552,6 +553,35 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _meshChannelSplit = false;
+  final Map<String, NodeChannelPlan> _nodeChannelPlan = {};
+  bool get meshChannelSplit => _meshChannelSplit;
+  Map<String, NodeChannelPlan> get nodeChannelPlan => Map.unmodifiable(_nodeChannelPlan);
+
+  Future<void> _pushNodeChannelPlan() async {
+    try {
+      await _ble.setNodeChannelPlan(_meshChannelSplit, _nodeChannelPlan);
+    } on Exception catch (e) {
+      DebugLog.log('AppState: setNodeChannelPlan error: $e');
+    }
+  }
+
+  Future<void> setNodeChannelPlan({required bool split, required Map<String, NodeChannelPlan> plan}) async {
+    _meshChannelSplit = split;
+    _nodeChannelPlan
+      ..clear()
+      ..addAll({
+        for (final e in plan.entries)
+          if (canonicalNodeId(e.key).isNotEmpty) canonicalNodeId(e.key): e.value,
+      });
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('meshChannelSplit', split);
+    await p.setStringList('nodeChannelPlan',
+        _nodeChannelPlan.entries.map((e) => '${e.key}=${e.value.encode()}').toList());
+    await _pushNodeChannelPlan();
+    notifyListeners();
+  }
+
   Future<void> applyNodeRadioRoles(Map<String, int> roles) async {
     roles.forEach((id, mask) {
       final canon = canonicalNodeId(id);
@@ -705,6 +735,14 @@ class AppState extends ChangeNotifier {
       final v = int.tryParse(e.substring(i + 1));
       if (v != null) _nodeWardriveRadio[canon] = v;
     }
+    _meshChannelSplit = p.getBool('meshChannelSplit') ?? false;
+    for (final e in p.getStringList('nodeChannelPlan') ?? const []) {
+      final i = e.indexOf('=');
+      if (i <= 0) continue;
+      final canon = canonicalNodeId(e.substring(0, i));
+      final plan = NodeChannelPlan.decode(e.substring(i + 1));
+      if (canon.isNotEmpty && plan != null) _nodeChannelPlan[canon] = plan;
+    }
     if (migrated) {
       p.setStringList('seenNodes', _seenNodes.toList());
       p.setStringList('nodeLabels',
@@ -743,6 +781,7 @@ class AppState extends ChangeNotifier {
           DebugLog.log('AppState: connection ready — pushing saved node radio roles');
           _pushNodeRadioRoles();
         }
+        if (_ble.isManagerConnected) _pushNodeChannelPlan();
       }
       if (state == NodeConnectionState.disconnected ||
           state == NodeConnectionState.reconnecting) {

@@ -149,6 +149,7 @@ The app has four main screens, reached from the tabs at the bottom.
     - [Timing & Re-log](#scan-timing-and-channels)
     - [Channels & Band](#scan-timing-and-channels)
     - [External Adapters](#usb-radios-on-android)
+    - [Split Between Nodes](#split-channels-between-mesh-nodes)
   - **Detection & Alerts**
     - [What to Watch For](#choose-what-alerts-you)
     - [Notifications](#sounds-and-muting)
@@ -205,7 +206,7 @@ Everything the boards and the phone hear shows up here as it comes in. Tap a row
   <tr>
     <td width="50%" valign="top"><img width="300" src="docs/screenshots/tour/06-live.png" alt="Live detections list" />
       <ol>
-        <li><b>Live counts</b>: nodes online, devices heard now and today, live drones, unread alerts, MACs kept, and the last 24 hours.</li>
+        <li><b>Live counts</b>: nodes online, devices heard now and today, live drones, unread alerts, MACs kept, and the last 24 hours. Tap the top line to fold it into one line; the app remembers your choice.</li>
         <li><b>Tools</b>: filter, sort, group Wi-Fi clients under their network, open Alerts, and more.</li>
         <li><b>Top vendors and Flock</b>: tap a vendor to show only its devices.</li>
         <li><b>A drone</b>: its Remote ID, the radio that heard it, and its altitude.</li>
@@ -361,6 +362,12 @@ In Settings → Scanning you set how long the board listens on each Wi-Fi channe
       </ol></td>
   </tr>
 </table>
+
+### Split channels between mesh nodes
+
+With a manager connected, Settings → Scanning → **Split Between Nodes** decides whether your mesh nodes share out the Wi-Fi channels. It is off by default, and then every node scans the whole channel range from Channels & Band.
+
+When you turn on **Split channels between nodes**, the app lists each live node with its board. It starts by dividing the channel range evenly between them, and you can change any node's **From** and **To** 2.4 GHz channel. On a C5 node you also pick its **Band**: the Channels & Band setting, 2.4 GHz only, 5 GHz only, or both. **Split evenly** divides the range again. The manager keeps the plan and sends each node its channels as soon as you change them, also in the middle of a scan.
 
 ### Phone scan
 
