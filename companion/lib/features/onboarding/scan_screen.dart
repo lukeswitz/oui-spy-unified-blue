@@ -51,15 +51,18 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   String? _rememberedMgrId;
   List<({String id, String name})> _paired = const [];
   Map<String, String> _pairedNodes = const {};
+  Set<String> _managerNodes = const {};
 
   Future<void> _loadPaired() async {
     try {
       final paired = await BleManager.pairedBoards();
       final nodes = await BleManager.pairedNodeIds();
+      final managers = await BleManager.managerNodeIds();
       if (mounted) {
         setState(() {
           _paired = paired;
           _pairedNodes = nodes;
+          _managerNodes = managers;
         });
       }
     } on Exception catch (e) {
@@ -482,34 +485,30 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     }
     bool isMgr(ScanResult r) {
       final adv = r.advertisementData.advName.toUpperCase();
-      final plat = r.device.platformName.toUpperCase();
-      if (adv.contains('-MGR') || plat.contains('-MGR')) return true;
+      if (adv.isNotEmpty) return adv.contains('-MGR');
+      if (r.device.platformName.toUpperCase().contains('-MGR')) return true;
       final rem = _rememberedMgrId;
       return rem != null && rem == r.device.remoteId.toString();
     }
-    final hasManager =
-        all.any(isMgr) || ref.read(bleManagerProvider).isManagerConnected;
-    final filtered = hasManager ? all.where(isMgr).toList() : all;
-    final pairedIds = {for (final b in _paired) b.id};
-    final sorted = filtered.where((r) => !pairedIds.contains(r.device.remoteId.toString())).toList()
-      ..sort((a, b) => displayName(a).compareTo(displayName(b)));
     final ble = ref.read(bleManagerProvider);
     final ready = ble.currentConnectionState == NodeConnectionState.ready;
     final usbLive = ready && ble.isUsbLinked;
     final liveId = !ready ? null : usbLive ? (ble.usbDevice?.id ?? _net?.label ?? 'USB') : ble.targetDeviceId;
-    final app = ref.read(appStateProvider);
     bool pairedIsMgr(({String id, String name}) b) {
-      if (b.name.toUpperCase().contains('-MGR') || b.id == _rememberedMgrId) return true;
       final n = _pairedNodes[b.id];
-      if (n != null && app.isManagerNode(n)) return true;
+      if (n != null) return _managerNodes.contains(AppState.canonicalNodeId(n));
       final seen = _pairedSeen[b.id];
-      return seen != null && isMgr(seen);
+      return seen != null && seen.advertisementData.advName.toUpperCase().contains('-MGR');
     }
     final liveIsMgr = liveId != null && !usbLive && ble.isManagerConnected;
+    final pairedIds = {for (final b in _paired) b.id};
     final pairedAll = _paired.where((b) => b.id != liveId).toList();
-    final mgrPresent = hasManager ||
-        liveIsMgr ||
+    final mgrPresent = liveIsMgr ||
+        all.any((r) => !pairedIds.contains(r.device.remoteId.toString()) && isMgr(r)) ||
         pairedAll.any((b) => pairedIsMgr(b) && _pairedSeen.containsKey(b.id));
+    final filtered = mgrPresent ? all.where(isMgr).toList() : all;
+    final sorted = filtered.where((r) => !pairedIds.contains(r.device.remoteId.toString())).toList()
+      ..sort((a, b) => displayName(a).compareTo(displayName(b)));
     final otherPaired = (mgrPresent ? pairedAll.where(pairedIsMgr).toList() : pairedAll)
       ..sort((a, b) => (_pairedSeen[b.id]?.rssi ?? -999).compareTo(_pairedSeen[a.id]?.rssi ?? -999));
     final otherUsb = _usb.where((d) => d.id != liveId).toList();

@@ -33,6 +33,7 @@ import 'package:oui_spy/features/pcap/pcap_stats.dart';
 import 'package:oui_spy/core/watchlist_state.dart';
 import 'package:oui_spy/core/odid/odid_ble.dart';
 import 'package:oui_spy/core/node_channel_plan.dart';
+import 'package:oui_spy/core/app_state.dart' show AppState;
 
 class SpoolImportProgress {
   final int seen;
@@ -750,6 +751,22 @@ class BleManager {
     return {for (final e in parsePairedEntries(p.getStringList(_pairedNodesPref) ?? const [])) e.id: e.name};
   }
 
+  static const _managerNodesPref = 'managerNodeIds';
+
+  static Future<Set<String>> managerNodeIds() async {
+    final p = await SharedPreferences.getInstance();
+    return (p.getStringList(_managerNodesPref) ?? const <String>[]).toSet();
+  }
+
+  static Future<void> _rememberRole(String nodeId, bool manager) async {
+    final id = AppState.canonicalNodeId(nodeId);
+    if (id.isEmpty) return;
+    final p = await SharedPreferences.getInstance();
+    final s = (p.getStringList(_managerNodesPref) ?? const <String>[]).toSet();
+    if (manager ? !s.add(id) : !s.remove(id)) return;
+    await p.setStringList(_managerNodesPref, s.toList());
+  }
+
   Future<void> _bindPairedNode(String id, String nodeId) async {
     if (nodeId.isEmpty) return;
     final p = await SharedPreferences.getInstance();
@@ -1219,6 +1236,7 @@ class BleManager {
     _nodeId = parts.length > 1 ? parts[1] : '';
     _board = parts.length > 2 ? parts[2] : '';
     _role = parts.length > 3 ? parts[3] : '';
+    unawaited(_rememberRole(_nodeId, _role == 'mgr'));
     final kv = deviceInfoKeyed(parts);
     _protoVersion = int.tryParse(kv['proto'] ?? '');
     _bootCount = int.tryParse(kv['boot'] ?? '');
