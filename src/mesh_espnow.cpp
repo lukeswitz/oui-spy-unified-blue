@@ -173,6 +173,7 @@ static MeshChanNode      g_chanNode;
 static MeshChanMgr       g_chanMgr;
 #endif
 static volatile uint32_t g_mgrHeardMs = 0;
+static char g_mgrLastId[MESH_NODE_ID_LEN] = {};
 static volatile uint32_t g_healRefMs = 0;
 static volatile uint32_t g_healWaitMs = MESH_HEAL_FIRST_MS;
 static volatile bool     g_healing = false;
@@ -467,7 +468,12 @@ static void recordLiveNode(const char* id, uint8_t role, uint8_t engines, uint32
     if (!liveMutex) return;
     if (id[0] == 0) return;
     if (memcmp(id, localNodeId, MESH_NODE_ID_LEN) == 0) return;
-    if (role == MESH_ROLE_MANAGER) noteMgrHeard();
+    if (role == MESH_ROLE_MANAGER) {
+        memcpy(g_mgrLastId, id, MESH_NODE_ID_LEN);
+        noteMgrHeard();
+    } else if (g_mgrLastId[0] != 0 && memcmp(id, g_mgrLastId, MESH_NODE_ID_LEN) == 0) {
+        noteMgrHeard();
+    }
     if (xSemaphoreTake(liveMutex, pdMS_TO_TICKS(5)) != pdTRUE) return;
     int freeSlot = -1;
     int oldest = 0;
