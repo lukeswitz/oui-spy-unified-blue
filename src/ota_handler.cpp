@@ -317,9 +317,10 @@ bool handleCommit() {
         return false;
     }
 
-    esp_err_t err = esp_ota_end(g_handle);
+    esp_err_t err = g_stageOnly ? esp_ota_abort(g_handle) : esp_ota_end(g_handle);
     if (err != ESP_OK) {
-        Serial.printf("[OTA] esp_ota_end failed: %s\n", esp_err_to_name(err));
+        Serial.printf("[OTA] %s failed: %s\n", g_stageOnly ? "esp_ota_abort" : "esp_ota_end",
+                      esp_err_to_name(err));
         notifyStatus(0, 0x06);
         resetState();
         return false;
