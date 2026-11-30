@@ -282,7 +282,7 @@ class _Stat extends StatelessWidget {
     final small = Theme.of(context).textTheme.labelSmall?.copyWith(color: labelColor);
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
           value,

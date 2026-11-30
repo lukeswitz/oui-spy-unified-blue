@@ -86,6 +86,27 @@ void main() {
     expect(valueColor('wifi', '12'), isNot(WardriveTarget.flock.color));
   });
 
+  testWidgets('each number sits centered over its name', (tester) async {
+    await _pump(
+        tester,
+        WardriveStats(
+            alertDevices: 3,
+            stats: _stats(wifi: 1204, wifiTotal: 4000, ble: 3, bleTotal: 9, flock: 2, drone: 1, detector: 4)));
+    for (final (key, value, label) in [
+      ('alerts', '3', 'ALERTS'),
+      ('wifi', '1204', 'WIFI'),
+      ('flock', '2', 'FLOCK'),
+      ('drone', '1', 'DRONE'),
+      ('detect', '4', 'DETECT'),
+      ('ble', '3', 'BLE'),
+    ]) {
+      final stat = find.byKey(Key('count-$key'));
+      final n = tester.getCenter(find.descendant(of: stat, matching: find.text(value))).dx;
+      final l = tester.getCenter(find.descendant(of: stat, matching: find.text(label))).dx;
+      expect(n, closeTo(l, 0.5), reason: key);
+    }
+  });
+
   testWidgets('two counts still align and zero counts are hidden', (tester) async {
     await _pump(tester, WardriveStats(stats: _stats(wifi: 5, ble: 2)));
     final card = tester.getRect(find.byKey(const Key('wardrive-stats-card')));
