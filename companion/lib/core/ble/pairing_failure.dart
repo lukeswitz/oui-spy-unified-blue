@@ -7,6 +7,8 @@ import 'package:oui_spy/core/ble/ble_protocol.dart';
 enum PairingFailure {
   refused('This board is not taking new phones. Restart it, then pair within 2 minutes.'),
   wrongPin('Wrong PIN. Try again; a new board uses ${BleProtocol.blePinDefault}.'),
+  staleBond('This iPhone still has an old pairing for this board, and the board no longer has it. '
+      'Open iPhone Settings → Bluetooth, tap ⓘ next to the board, tap Forget This Device, then connect again.'),
   unclear('Pairing failed. Check the PIN (a new board uses ${BleProtocol.blePinDefault}). '
       'If the board is not new, restart it and pair within 2 minutes.');
 
@@ -14,6 +16,7 @@ enum PairingFailure {
   final String message;
 
   static const androidRemoteTerminated = 19;
+  static const applePeerRemovedPairingInformation = 14;
   static const _appleDisconnectCodes = {7, 14, 15};
 
   static PairingFailure? classify({required bool android, required Object error, int? disconnectCode}) {
@@ -30,9 +33,11 @@ enum PairingFailure {
       return terminated && disconnectCode == androidRemoteTerminated ? refused : null;
     }
     if (droppedByBoard) {
+      if (disconnectCode == applePeerRemovedPairingInformation) return staleBond;
       return _appleDisconnectCodes.contains(disconnectCode) ? unclear : null;
     }
     if (error.platform != ErrorPlatform.apple) return null;
+    if (code == applePeerRemovedPairingInformation) return staleBond;
     if (_appleDisconnectCodes.contains(code)) return unclear;
     return error.function == 'readCharacteristic' && code == 5 ? unclear : null;
   }

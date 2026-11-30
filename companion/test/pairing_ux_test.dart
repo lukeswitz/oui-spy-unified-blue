@@ -92,7 +92,9 @@ void main() {
 
     test('iOS pairing-shaped errors give the combined message, other errors none', () {
       final removed = _fbp(ErrorPlatform.apple, 'readCharacteristic', 14, 'Peer removed pairing information');
-      expect(PairingFailure.classify(android: false, error: removed, disconnectCode: null), PairingFailure.unclear);
+      expect(PairingFailure.classify(android: false, error: removed, disconnectCode: null), PairingFailure.staleBond);
+      final removedAtConnect = _fbp(ErrorPlatform.apple, 'connect', 14, 'Peer removed pairing information');
+      expect(PairingFailure.classify(android: false, error: removedAtConnect, disconnectCode: null), PairingFailure.staleBond);
       final auth = _fbp(ErrorPlatform.apple, 'readCharacteristic', 5, 'Authentication is insufficient');
       expect(PairingFailure.classify(android: false, error: auth, disconnectCode: null), PairingFailure.unclear);
       final gone = _fbp(ErrorPlatform.fbp, 'readCharacteristic', FbpErrorCode.deviceIsDisconnected.index, 'Device is disconnected');
