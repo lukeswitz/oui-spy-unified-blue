@@ -7,6 +7,7 @@
 #include "engines/fpv.h"
 #include "mesh_espnow.h"
 #include "radio_coex.h"
+#include "ble_coex.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>
@@ -137,9 +138,8 @@ void engineDisableAll(void) {
     }
     // Force-stop any lingering BLE scan to free the radio for GATT
     if (NimBLEDevice::getInitialized()) {
-        NimBLEScan* scan = NimBLEDevice::getScan();
-        if (scan && scan->isScanning()) {
-            scan->stop();
+        if (NimBLEDevice::getScan()->isScanning()) {
+            bleScanStop(false);
             Serial.println("[ENGINE] Force-stopped BLE scan");
         }
     }

@@ -4,6 +4,71 @@
 #include "ble_coex.h"
 #include "mesh_espnow.h"
 #include <Arduino.h>
+#include <string.h>
+#include <freertos/semphr.h>
+#ifdef USING_NIMBLE_ARDUINO_HEADERS
+#include "nimble/porting/nimble/include/nimble/nimble_port.h"
+#else
+#include "nimble/nimble_port.h"
+#endif
+
+static struct ble_npl_event g_stopEv;
+static SemaphoreHandle_t g_stopLock = nullptr;
+static SemaphoreHandle_t g_stopDone = nullptr;
+static volatile bool g_stopClear = false;
+static bool g_stopQueued = false;
+static portMUX_TYPE g_stopInitMux = portMUX_INITIALIZER_UNLOCKED;
+
+static void scanStopHere(bool clear) {
+    NimBLEScan* s = NimBLEDevice::getScan();
+    if (s->isScanning()) s->stop();
+    if (clear) s->clearResults();
+}
+
+static void scanStopOnHost(struct ble_npl_event*) {
+    scanStopHere(g_stopClear);
+    xSemaphoreGive(g_stopDone);
+}
+
+void bleScanStop(bool clearResults) {
+    if (!NimBLEDevice::getInitialized()) return;
+    if (strcmp(pcTaskGetName(nullptr), "nimble_host") == 0) {
+        scanStopHere(clearResults);
+        return;
+    }
+    if (g_stopLock == nullptr) {
+        SemaphoreHandle_t lock = xSemaphoreCreateMutex();
+        SemaphoreHandle_t done = xSemaphoreCreateBinary();
+        portENTER_CRITICAL(&g_stopInitMux);
+        if (g_stopLock == nullptr && lock && done) {
+            g_stopLock = lock;
+            g_stopDone = done;
+            lock = nullptr;
+            done = nullptr;
+        }
+        portEXIT_CRITICAL(&g_stopInitMux);
+        if (lock) vSemaphoreDelete(lock);
+        if (done) vSemaphoreDelete(done);
+        if (g_stopLock == nullptr) {
+            Serial.println("[BLE-COEX] no memory for scan stop, stopping in place");
+            scanStopHere(clearResults);
+            return;
+        }
+    }
+    xSemaphoreTake(g_stopLock, portMAX_DELAY);
+    if (g_stopQueued) {
+        xSemaphoreTake(g_stopDone, portMAX_DELAY);
+        g_stopQueued = false;
+    }
+    g_stopClear = clearResults;
+    ble_npl_event_init(&g_stopEv, scanStopOnHost, nullptr);
+    ble_npl_eventq_put(nimble_port_get_dflt_eventq(), &g_stopEv);
+    if (xSemaphoreTake(g_stopDone, pdMS_TO_TICKS(1000)) != pdTRUE) {
+        g_stopQueued = true;
+        Serial.println("[BLE-COEX] scan stop still queued on the host after 1 s");
+    }
+    xSemaphoreGive(g_stopLock);
+}
 
 #define BLE_COEX_MAX 8
 
@@ -78,8 +143,7 @@ void bleCoexRegister(NimBLEAdvertisedDeviceCallbacks* cb, bool activeScan) {
 }
 
 void bleCoexPauseForMesh(void) {
-    NimBLEScan* s = NimBLEDevice::getScan();
-    if (s->isScanning()) s->stop();
+    bleScanStop(false);
 }
 
 void bleCoexEnsureScanning(void) {
@@ -90,7 +154,7 @@ void bleCoexEnsureScanning(void) {
     NimBLEScan* s = NimBLEDevice::getScan();
     if (g_passiveRestart) {
         g_passiveRestart = false;
-        if (s->isScanning()) s->stop();
+        bleScanStop(false);
     }
     if (s->isScanning()) return;
     s->setActiveScan(g_wantActive && !g_passiveOnly);
@@ -119,9 +183,8 @@ void bleCoexUnregister(NimBLEAdvertisedDeviceCallbacks* cb) {
 
     if (empty) {
         g_wantActive = false;
-        NimBLEScan* s = NimBLEDevice::getScan();
-        if (s->isScanning()) s->stop();
-        s->setAdvertisedDeviceCallbacks(nullptr, false);
+        bleScanStop(false);
+        NimBLEDevice::getScan()->setAdvertisedDeviceCallbacks(nullptr, false);
         Serial.println("[BLE-COEX] all unregistered, scan stopped");
     }
 }

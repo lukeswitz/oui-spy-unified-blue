@@ -577,11 +577,7 @@ static void pcapStop(void) {
         bleCoexUnregister(&pcapBleCallbacks);
         NimBLEScan* localScan = pPcapScan;
         pPcapScan = nullptr;
-        if (localScan) {
-            if (localScan->isScanning()) localScan->stop();
-            vTaskDelay(pdMS_TO_TICKS(200));
-            localScan->clearResults();
-        }
+        if (localScan) bleScanStop(true);
     }
 
     if (meshIsEnabled()) {

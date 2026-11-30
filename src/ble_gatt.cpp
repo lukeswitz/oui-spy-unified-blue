@@ -1419,10 +1419,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 
     void onConnect(NimBLEServer* server) override {
         phoneLinkUp();
-        NimBLEScan* scan = NimBLEDevice::getScan();
-        if (scan && scan->isScanning()) {
-            scan->stop();
-        }
+        bleScanStop(false);
 
 #if !OUISPY_BLE_SECURE
         uint16_t connHandle = server->getPeerInfo(0).getConnHandle();

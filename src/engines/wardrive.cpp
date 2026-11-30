@@ -696,7 +696,7 @@ static void zbSlotBegin(uint32_t now) {
     zbIdx = 0;
     zbChanStart = now;
     if (zbShared()) {
-        if (pWardriveScan != nullptr && pWardriveScan->isScanning()) pWardriveScan->stop();
+        if (pWardriveScan != nullptr) bleScanStop(false);
         if (wardriveRadio & WARDRIVE_RADIO_WIFI) wifiCoexPause();
     }
     zb154Tune((uint8_t)(ZB154_CH_MIN + zbIdx));
@@ -843,13 +843,7 @@ static void wardriveStop(void) {
 
     if (pWardriveScan != nullptr) {
         bleCoexUnregister(&wardriveBleCallbacks);
-        if (pWardriveScan->isScanning()) pWardriveScan->stop();
-#ifdef OUISPY_NIMBLE2
-        vTaskDelay(pdMS_TO_TICKS(100));
-#else
-        vTaskDelay(pdMS_TO_TICKS(200));
-#endif
-        pWardriveScan->clearResults();
+        bleScanStop(true);
         pWardriveScan = nullptr;
     }
 
@@ -986,7 +980,7 @@ static void wardriveLoop(void) {
                               (unsigned long)now, bleScanDurationMs, bleScanIntervalMs);
 #endif
             } else if (pWardriveScan->isScanning() && (now - lastBleScan >= bleScanDurationMs)) {
-                pWardriveScan->stop();
+                bleScanStop(false);
 #ifdef OUISPY_SWEEPLOG
                 Serial.printf("[BLEDUTY] OFF t=%lu (on for %lums) rawSeen=%lu\n",
                               (unsigned long)now, (unsigned long)(now - lastBleScan),

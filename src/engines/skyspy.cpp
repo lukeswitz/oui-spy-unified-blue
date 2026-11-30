@@ -320,7 +320,7 @@ static void skyspyStart(void) {
 
 static void skyspyStop(void) {
     bleCoexUnregister(&bleCb);
-    if (bleScan && bleScan->isScanning()) bleScan->stop();
+    if (bleScan) bleScanStop(false);
     wifiCoexUnregister(wifiCallback);
     if (meshIsEnabled()) {
         esp_wifi_set_channel(meshChannel(), WIFI_SECOND_CHAN_NONE);
