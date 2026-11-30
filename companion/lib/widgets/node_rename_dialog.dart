@@ -81,15 +81,26 @@ Future<void> showNodeRenameDialog(BuildContext context, AppState appState, Strin
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              controller: controller,
-              autofocus: control == null,
-              maxLength: 32,
-              decoration: InputDecoration(
-                hintText: 'Custom label (blank = reset)',
-                helperText: 'Node $id',
+            ListenableBuilder(
+              listenable: controller,
+              builder: (_, _) => TextField(
+                controller: controller,
+                autofocus: control == null,
+                maxLength: 32,
+                decoration: InputDecoration(
+                  hintText: 'Custom label (blank = reset)',
+                  helperText: 'Node $id',
+                  suffixIcon: controller.text.isEmpty
+                      ? null
+                      : IconButton(
+                          key: const Key('node-label-clear'),
+                          tooltip: 'Clear label',
+                          icon: const Icon(Icons.clear),
+                          onPressed: controller.clear,
+                        ),
+                ),
+                onSubmitted: (v) => Navigator.pop(ctx, v),
               ),
-              onSubmitted: (v) => Navigator.pop(ctx, v),
             ),
             if (ref != null && id != 'LOCAL')
               Consumer(builder: (c, r, _) {
@@ -207,19 +218,22 @@ Future<void> showNodeRenameDialog(BuildContext context, AppState appState, Strin
                 ),
               ],
             ],
+            if (allowForget && id != 'LOCAL' && id != appState.nodeId) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ConfigCompactButton(
+                  key: const Key('node-forget'),
+                  icon: Icons.delete_outline,
+                  label: 'Forget this node',
+                  destructive: true,
+                  onTap: () => Navigator.pop(ctx, '__forget__'),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
-          if (allowForget && id != 'LOCAL' && id != appState.nodeId)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, '__forget__'),
-              child: Text('FORGET', style: TextStyle(color: AppTheme.error)),
-            ),
-          if (appState.nodeLabels.containsKey(id))
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, ''),
-              child: const Text('CLEAR'),
-            ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, null),
             child: const Text('CANCEL'),
