@@ -252,6 +252,8 @@ static uint8_t mgrCommandedExt(void) {
     return ext;
 }
 
+#define MGR_SKYSPY_NODE_MIN_FLEET 3
+
 static bool mgrFanoutSkyspyNode(char* outId) {
     if (!(mgrCommandedMask & ENGINE_BITMASK(ENGINE_SKYSPY))) return false;
     if (!(mgrCommandedMask & kHopperMask) && !(mgrCommandedExt() & kHopperExt)) return false;
@@ -263,7 +265,7 @@ static bool mgrFanoutSkyspyNode(char* outId) {
         if (live[i].role == MESH_ROLE_MANAGER) continue;
         memcpy(ids[nn++], live[i].id, MESH_NODE_ID_LEN);
     }
-    if (nn < 2) return false;
+    if (nn < MGR_SKYSPY_NODE_MIN_FLEET) return false;
     int lo = 0;
     for (int i = 1; i < nn; i++)
         if (memcmp(ids[i], ids[lo], MESH_NODE_ID_LEN - 1) < 0) lo = i;
