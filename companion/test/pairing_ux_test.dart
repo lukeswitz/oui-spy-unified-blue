@@ -109,6 +109,17 @@ void main() {
       expect(PairingFailure.wrongPin.message, 'Wrong PIN. Try again; a new board uses 123456.');
       expect(PairingFailure.unclear.message, contains('123456'));
     });
+
+    test('every pairing failure tells you to forget the board in the phone Bluetooth settings', () {
+      for (final f in PairingFailure.values) {
+        expect(f.messageFor(ios: true), contains('Forget This Device'), reason: f.name);
+        expect(f.messageFor(ios: true), contains('Settings → Bluetooth'), reason: f.name);
+        if (f != PairingFailure.staleBond) {
+          expect(f.messageFor(ios: false), contains('Settings → Connected devices'), reason: f.name);
+          expect(f.messageFor(ios: false), contains('Forget'), reason: f.name);
+        }
+      }
+    });
   });
 
   group('set PIN prompt', () {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
@@ -250,7 +251,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       DebugLog.log('SCAN: connect failed: ${e.description}${failure == null ? '' : ' (${failure.name})'}');
       if (mounted) {
         if (failure != null) {
-          setState(() => _pairError = failure.message);
+          setState(() => _pairError = failure.messageFor(ios: !Platform.isAndroid));
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Connection failed: ${e.description}'), backgroundColor: AppTheme.error),
@@ -358,6 +359,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       VoidCallback? onRename,
       IconData icon = Icons.usb,
       bool active = false,
+      bool manager = false,
       String busyLabel = 'CONNECTING OVER USB...'}) {
     final busy = _connecting && _connectingId == id;
     return GestureDetector(
@@ -394,6 +396,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                     style: TextStyle(color: t.textPrimary, fontSize: 14, fontWeight: FontWeight.w600, fontFamily: AppTheme.mono),
                   ),
                   const SizedBox(height: 2),
+                  if (manager) const Padding(padding: EdgeInsets.only(bottom: 3), child: _ManagerTag()),
                   Text(
                     busy ? busyLabel : subtitle,
                     style: TextStyle(color: busy ? AppTheme.accent : t.textDim, fontSize: 10, fontFamily: AppTheme.mono),
@@ -494,7 +497,20 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     final ready = ble.currentConnectionState == NodeConnectionState.ready;
     final usbLive = ready && ble.isUsbLinked;
     final liveId = !ready ? null : usbLive ? (ble.usbDevice?.id ?? _net?.label ?? 'USB') : ble.targetDeviceId;
-    final otherPaired = _paired.where((b) => b.id != liveId).toList()
+    final app = ref.read(appStateProvider);
+    bool pairedIsMgr(({String id, String name}) b) {
+      if (b.name.toUpperCase().contains('-MGR') || b.id == _rememberedMgrId) return true;
+      final n = _pairedNodes[b.id];
+      if (n != null && app.isManagerNode(n)) return true;
+      final seen = _pairedSeen[b.id];
+      return seen != null && isMgr(seen);
+    }
+    final liveIsMgr = liveId != null && !usbLive && ble.isManagerConnected;
+    final pairedAll = _paired.where((b) => b.id != liveId).toList();
+    final mgrPresent = hasManager ||
+        liveIsMgr ||
+        pairedAll.any((b) => pairedIsMgr(b) && _pairedSeen.containsKey(b.id));
+    final otherPaired = (mgrPresent ? pairedAll.where(pairedIsMgr).toList() : pairedAll)
       ..sort((a, b) => (_pairedSeen[b.id]?.rssi ?? -999).compareTo(_pairedSeen[a.id]?.rssi ?? -999));
     final otherUsb = _usb.where((d) => d.id != liveId).toList();
     final net = _net?.label == liveId ? null : _net;
@@ -547,6 +563,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                       subtitle: '${boardDisplayName(ble.board)} · ${usbLive ? 'USB' : liveId}',
                       icon: usbLive ? Icons.usb : Icons.bluetooth_connected,
                       active: true,
+                      manager: liveIsMgr,
                       onTap: () => context.go('/home'),
                       onLongPress: usbLive
                           ? null
@@ -597,6 +614,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                         ].join(' · '),
                         icon: _pairedSeen.containsKey(b.id) ? Icons.bluetooth_searching : Icons.bluetooth_disabled,
                         active: _pairedSeen.containsKey(b.id),
+                        manager: pairedIsMgr(b),
                         busyLabel: 'CONNECTING...',
                         onTap: () => _connectPaired(b),
                         onLongPress: () => _confirmForget(b),
@@ -725,15 +743,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                               Row(
                                 children: [
                                   if (isMgr(r))
-                                    Container(
-                                      margin: const EdgeInsets.only(right: 6),
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(AppRadius.chip),
-                                        border: Border.all(color: AppTheme.accent),
-                                      ),
-                                      child: Text('MGR', style: TextStyle(color: AppTheme.accent, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.3)),
-                                    ),
+                                    const Padding(padding: EdgeInsets.only(right: 6), child: _ManagerTag()),
                                   Text(
                                     isThisConnecting ? 'CONNECTING...' : id,
                                     style: TextStyle(
@@ -765,6 +775,22 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       ),
     );
   }
+}
+
+class _ManagerTag extends StatelessWidget {
+  const _ManagerTag();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const Key('manager-tag'),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          border: Border.all(color: AppTheme.accent),
+        ),
+        child: Text('MANAGER',
+            style: TextStyle(color: AppTheme.accent, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+      );
 }
 
 class _ScanRadar extends StatefulWidget {

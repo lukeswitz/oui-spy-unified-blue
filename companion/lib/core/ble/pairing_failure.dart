@@ -15,6 +15,12 @@ enum PairingFailure {
   const PairingFailure(this.message);
   final String message;
 
+  static String forgetTip({required bool ios}) => ios
+      ? 'If it still fails, open Settings → Bluetooth, tap ⓘ next to the board, tap Forget This Device, then pair again.'
+      : 'If it still fails, open Settings → Connected devices, tap the gear next to the board, tap Forget, then pair again.';
+
+  String messageFor({required bool ios}) => this == staleBond ? message : '$message ${forgetTip(ios: ios)}';
+
   static const androidRemoteTerminated = 19;
   static const applePeerRemovedPairingInformation = 14;
   static const _appleDisconnectCodes = {7, 14, 15};
