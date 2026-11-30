@@ -403,12 +403,12 @@ struct RssiSlot {
 static RssiSlot g_rssiSlots[MESH_RSSI_SLOTS] = {};
 static portMUX_TYPE g_rssiMux = portMUX_INITIALIZER_UNLOCKED;
 
-static inline bool IRAM_ATTR macEq6(const uint8_t* a, const uint8_t* b) {
+static inline bool WIFI_RX_ATTR macEq6(const uint8_t* a, const uint8_t* b) {
     for (int i = 0; i < 6; i++) if (a[i] != b[i]) return false;
     return true;
 }
 
-void IRAM_ATTR meshNoteRssi(const uint8_t* mac, int rssi) {
+void WIFI_RX_ATTR meshNoteRssi(const uint8_t* mac, int rssi) {
     if (!mac) return;
     if (rssi < -127) rssi = -127;
     if (rssi > 0) rssi = 0;
@@ -449,7 +449,7 @@ static int8_t rssiForMac(const uint8_t* mac) {
 }
 
 #ifndef OUISPY_NIMBLE2
-void IRAM_ATTR meshRxTap(void* buf, int type) {
+void WIFI_RX_ATTR meshRxTap(void* buf, int type) {
     if (type != WIFI_PKT_MGMT || !buf) return;
     const wifi_promiscuous_pkt_t* p = (const wifi_promiscuous_pkt_t*)buf;
     const uint8_t* f = p->payload;

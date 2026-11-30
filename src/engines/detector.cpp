@@ -1184,7 +1184,7 @@ static void detectorJoinFrame(const uint8_t* p, int len, int rssi, uint8_t chann
                  "Join flood at this AP");
 }
 
-static void IRAM_ATTR detectorRulesWifiISR(const uint8_t* p, int len, int rssi, uint8_t channel) {
+static void WIFI_RX_ATTR detectorRulesWifiISR(const uint8_t* p, int len, int rssi, uint8_t channel) {
     if (extEditing) return;
     const ExtRule* r = extMatchWifi(p, len);
     if (!r || wifiSigDedupISR.check(&p[10])) return;

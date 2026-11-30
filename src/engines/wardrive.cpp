@@ -347,12 +347,7 @@ static uint32_t wdWifiFramesAtSweep = 0;
 static uint8_t wdSilentSweeps = 0;
 static bool wdRadioCycled = false;
 
-#ifdef CONFIG_IDF_TARGET_ESP32
-#define WD_WIFI_CB_ATTR
-#else
-#define WD_WIFI_CB_ATTR IRAM_ATTR
-#endif
-static void WD_WIFI_CB_ATTR wardriveWifiCb(void* buf, wifi_promiscuous_pkt_type_t type) {
+static void WIFI_RX_ATTR wardriveWifiCb(void* buf, wifi_promiscuous_pkt_type_t type) {
     g_engRawSeen++;
     wdWifiFrames++;
     if (!wardriveActive) return;

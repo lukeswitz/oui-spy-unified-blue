@@ -33,7 +33,7 @@ __attribute__((weak)) void axeoffBootChime(void) {}
 
 bool axeoffRunning(void) { return g_scanning; }
 
-static void IRAM_ATTR fillEvent(DetectionEvent* evt, const uint8_t* mac, int8_t rssi, uint8_t channel, uint8_t sig,
+static void WIFI_RX_ATTR fillEvent(DetectionEvent* evt, const uint8_t* mac, int8_t rssi, uint8_t channel, uint8_t sig,
                                 uint8_t hits, uint16_t svc) {
     memset(evt, 0, sizeof(*evt));
     evt->engine_id = ENGINE_DETECTOR;
@@ -86,7 +86,7 @@ class AxeoffBleCallbacks : public NimBLEAdvertisedDeviceCallbacks {
 
 static AxeoffBleCallbacks g_bleCb;
 
-static void IRAM_ATTR axeoffWifiCb(void* buf, wifi_promiscuous_pkt_type_t type) {
+static void WIFI_RX_ATTR axeoffWifiCb(void* buf, wifi_promiscuous_pkt_type_t type) {
     if (!g_scanning || type != WIFI_PKT_MGMT) return;
     wifi_promiscuous_pkt_t* pkt = (wifi_promiscuous_pkt_t*)buf;
     uint8_t src[6];

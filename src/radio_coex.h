@@ -4,6 +4,13 @@
 #pragma once
 #include <stdint.h>
 #include "esp_wifi.h"
+#include "esp_attr.h"
+
+#ifdef CONFIG_IDF_TARGET_ESP32
+#define WIFI_RX_ATTR
+#else
+#define WIFI_RX_ATTR IRAM_ATTR
+#endif
 
 typedef void (*WifiRxParser)(void* buf, wifi_promiscuous_pkt_type_t type);
 
