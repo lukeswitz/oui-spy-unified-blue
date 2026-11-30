@@ -33,7 +33,9 @@ def tile(layer, z, x, y):
     # PNG layers are cached and served as JPEG: the Tab5's on-device PNG decoder
     # (lgfx, palette PNGs) hard-crashes its loader task; JPEG decode is proven.
     ext = "jpg" if L["ext"] == "png" else L["ext"]
-    path = os.path.join(CACHE, layer, str(z), str(x), f"{y}.{ext}")
+    path = os.path.normpath(os.path.join(CACHE, layer, str(z), str(x), f"{y}.{ext}"))
+    if not path.startswith(os.path.normpath(CACHE) + os.sep):
+        raise KeyError("tile path outside the cache")
     mime = "image/jpeg" if ext == "jpg" else "image/png"
     if os.path.exists(path):
         with open(path, "rb") as f:

@@ -938,8 +938,13 @@
         const chip = document.createElement('button');
         chip.className = 'ver-chip' + (v === currentVersion ? ' selected' : '');
         chip.onclick = () => setVersion(v);
-        chip.innerHTML = 'v' + v.version +
-          (v === avail[0] ? '<span class="vc-badge">current</span>' : '');
+        chip.textContent = 'v' + v.version;
+        if (v === avail[0]) {
+          const badge = document.createElement('span');
+          badge.className = 'vc-badge';
+          badge.textContent = 'current';
+          chip.appendChild(badge);
+        }
         chips.appendChild(chip);
       });
       if (versionsError) {

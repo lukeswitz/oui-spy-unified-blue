@@ -182,6 +182,7 @@ class TakLink:
                 raise ValueError("TLS files must be inside the TAK certificate folder")
             return os.path.join(TAK_CERT_DIR, name) if name else None
         ctx = ssl.create_default_context(cafile=path(c["ca_file"]))
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         if c["cert_file"]:
             ctx.load_cert_chain(path(c["cert_file"]), path(c["key_file"]))
         return ctx.wrap_socket(raw, server_hostname=c["host"])

@@ -497,7 +497,8 @@ def api_drone_faa(mac):
     try:
         res = drones_mod.faa_lookup(serial)
     except Exception as e:
-        return jsonify({"ok": False, "error": f"FAA lookup failed: {e}"}), 502
+        print(f"[faa] lookup for {serial} failed: {e}")
+        return jsonify({"ok": False, "error": "FAA lookup failed. The dashboard console has the reason."}), 502
     drones.set_meta(mac, faa=res)
     return jsonify({"ok": True, "faa": res})
 
@@ -510,7 +511,8 @@ def tile_proxy(layer, z, x, y):
     except KeyError:
         return ("", 404)
     except Exception as e:
-        return (f"tile fetch failed: {e}", 502)
+        print(f"[tiles] {layer}/{z}/{x}/{y} fetch failed: {e}")
+        return ("tile fetch failed", 502)
     resp = app.response_class(data, mimetype=mime)
     resp.headers["Cache-Control"] = "public, max-age=604800"
     return resp
