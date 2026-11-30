@@ -32,32 +32,32 @@ class NodeFitResult {
 /// one), Other board when the image cannot go on it, Build unknown when the node or the image names no build.
 NodeFitResult nodeFit(FirmwareImage image, {required String? board, required String? fwVersion}) {
   if (image.role == 'mgr') {
-    return const NodeFitResult(NodeFit.otherBoard, 'this is a manager build');
+    return const NodeFitResult(NodeFit.otherBoard, 'This is a manager build');
   }
   final chip = nodeChipId(board);
   if (chip != null && chip != image.chipId) {
-    return NodeFitResult(NodeFit.otherBoard, 'the image is for an ${image.chip}, the node is ${chipName(chip)}');
+    return NodeFitResult(NodeFit.otherBoard, 'The file is for an ${image.chip}, the node is ${chipName(chip)}');
   }
   final imageBoard = image.board;
   if (imageBoard != null && board != null && board.isNotEmpty && imageBoard != board) {
-    return NodeFitResult(NodeFit.otherBoard, 'the image is built for $imageBoard, the node is $board');
+    return NodeFitResult(NodeFit.otherBoard, 'The file is built for $imageBoard, the node is $board');
   }
   final slot = nodeSlotBytes(board);
   if (slot != null && image.size > slot) {
-    return NodeFitResult(NodeFit.otherBoard, '${image.size} bytes is more than its app slot ($slot)');
+    return NodeFitResult(NodeFit.otherBoard, 'The file is ${image.size} bytes, more than its app slot ($slot)');
   }
   if (board == null || board.isEmpty || chip == null) {
-    return const NodeFitResult(NodeFit.unknownBuild, 'the node has not said which board it is');
+    return const NodeFitResult(NodeFit.unknownBuild, 'The node has not said which board it is');
   }
   final have = parseImageVersion(fwVersion);
   final want = image.version;
   if (have == null || want == null) {
-    return const NodeFitResult(NodeFit.unknownBuild, 'the node or the image names no build');
+    return const NodeFitResult(NodeFit.unknownBuild, 'The node or the file names no build');
   }
   final same = have.length == want.length && [for (var i = 0; i < have.length; i++) have[i] == want[i]].every((e) => e);
   return same
-      ? const NodeFitResult(NodeFit.current, 'it already runs this build')
-      : const NodeFitResult(NodeFit.older, 'it runs another build');
+      ? const NodeFitResult(NodeFit.current, 'It already runs this build')
+      : const NodeFitResult(NodeFit.older, 'It runs another build');
 }
 
 enum MeshFwStep { idle, staging, sending, finished }
@@ -167,7 +167,7 @@ class MeshFirmwareController extends ChangeNotifier {
     if (_disposed) return;
     if (r.image != null && !r.image!.signed) {
       image = null;
-      imageError = 'this firmware is not signed by OUI-SPY; the nodes would refuse it';
+      imageError = 'This firmware is not signed by OUI-SPY. The nodes would refuse it.';
     } else {
       image = r.image;
       imageError = r.error;
@@ -201,7 +201,7 @@ class MeshFirmwareController extends ChangeNotifier {
     final img = image;
     if (img == null || busy || ids.isEmpty) return;
     if (ids.length > MeshFwProtocol.maxTargets) {
-      runError = 'at most ${MeshFwProtocol.maxTargets} nodes at a time';
+      runError = 'At most ${MeshFwProtocol.maxTargets} nodes at a time';
       notifyListeners();
       return;
     }
@@ -222,7 +222,7 @@ class MeshFirmwareController extends ChangeNotifier {
     if (_disposed) return;
     if (step != MeshFwStep.staging) return;
     if (!ok) {
-      runError ??= _link.stageError ?? 'the manager did not save the image';
+      runError ??= _link.stageError ?? 'The manager did not save the file';
       step = MeshFwStep.finished;
       notifyListeners();
       return;
@@ -236,7 +236,7 @@ class MeshFirmwareController extends ChangeNotifier {
     try {
       await _link.send(_versionNum(img), ids);
     } on Exception catch (e) {
-      _finish(error: 'could not start the send: $e');
+      _finish(error: 'Could not start sending: $e');
     }
   }
 
@@ -247,13 +247,13 @@ class MeshFirmwareController extends ChangeNotifier {
         r.state = NodeRunState.stopped;
       }
       step = MeshFwStep.finished;
-      runError = 'stopped before the manager had the image';
+      runError = 'Stopped before the manager had the file';
       notifyListeners();
     } else if (step == MeshFwStep.sending) {
       try {
         await _link.stop();
       } on Exception catch (e) {
-        _finish(error: 'could not stop: $e');
+        _finish(error: 'Could not stop: $e');
       }
     }
   }
@@ -265,10 +265,10 @@ class MeshFirmwareController extends ChangeNotifier {
     for (final r in runs) {
       if (r.state == NodeRunState.waiting || r.state == NodeRunState.sending) {
         r.state = NodeRunState.failed;
-        r.reason = 'no word from the manager';
+        r.reason = 'The manager stopped answering';
       }
     }
-    _finish(error: 'no word from the manager for ${stallAfter.inSeconds} s');
+    _finish(error: 'The manager stopped answering for ${stallAfter.inSeconds} s');
   }
 
   void _finish({String? error}) {

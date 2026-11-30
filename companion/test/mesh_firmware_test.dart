@@ -204,7 +204,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(c.runs[0].state, NodeRunState.done);
       expect(c.runs[1].state, NodeRunState.failed);
-      expect(c.runs[1].reason, 'no answer from the node');
+      expect(c.runs[1].reason, 'No answer from the node');
       expect(c.step, MeshFwStep.finished);
     });
 
@@ -229,7 +229,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(c.step, MeshFwStep.finished);
       expect(c.runs[0].state, NodeRunState.failed);
-      expect(c.runs[0].reason, 'no image staged on the manager');
+      expect(c.runs[0].reason, 'The manager has no firmware file saved');
     });
 
     test('stop while sending asks the manager; stopped rows show stopped', () async {
@@ -268,7 +268,7 @@ void main() {
     test('at most eight nodes at a time', () async {
       await c.start([for (var i = 0; i < 9; i++) 'A00$i']);
       expect(c.step, MeshFwStep.idle);
-      expect(c.runError, contains('at most'));
+      expect(c.runError, contains('At most'));
     });
   });
 }

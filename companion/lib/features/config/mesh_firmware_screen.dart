@@ -17,7 +17,7 @@ import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/info_sheet.dart';
 
 String leftLabel(Duration d) {
-  if (d.inSeconds < 10) return 'a few seconds left';
+  if (d.inSeconds < 10) return 'A few seconds left';
   if (d.inSeconds < 90) return '${d.inSeconds} s left';
   return '${(d.inSeconds / 60).ceil()} min left';
 }
@@ -31,7 +31,7 @@ String boardLabel(String? board) => switch (board) {
       'stickc' => 'M5StickC',
       'stickc_plus' => 'M5StickC PLUS',
       'stickc_plus2' => 'M5StickC PLUS2',
-      null || '' => 'board unknown',
+      null || '' => 'Board unknown',
       final b => b,
     };
 
@@ -135,13 +135,13 @@ class _MeshFirmwareScreenState extends ConsumerState<MeshFirmwareScreen> {
     return Scaffold(
       backgroundColor: t.background,
       appBar: AppBar(
-        title: const Text('FIRMWARE OVER THE MESH'),
+        title: const Text('UPDATE NODES'),
         actions: [
           IconButton(
             icon: const Icon(Icons.info_outline),
-            tooltip: 'About firmware over the mesh',
-            onPressed: () => showInfoSheet(context, t, 'Firmware over the mesh', const [
-              'The image is saved once on the manager on this phone\'s link, then sent over the mesh to one node at a time.',
+            tooltip: 'About updating nodes',
+            onPressed: () => showInfoSheet(context, t, 'Update nodes', const [
+              'The manager saves the file once, then sends it to one node at a time.',
               'Each node checks it, restarts into it and rejoins.',
               'Check the image first; the manager and each node verify the OUI-SPY signature before installing.',
             ]),
@@ -268,7 +268,7 @@ class _MeshFirmwareScreenState extends ConsumerState<MeshFirmwareScreen> {
         ConfigInfoRow(
           icon: Icons.verified_outlined,
           label: 'Signature',
-          value: img.signed ? 'OUI-SPY signed' : 'not signed',
+          value: img.signed ? 'OUI-SPY signed' : 'Not signed',
           color: img.signed ? AppTheme.success : AppTheme.error,
         ),
         Padding(
@@ -324,7 +324,7 @@ class _MeshFirmwareScreenState extends ConsumerState<MeshFirmwareScreen> {
                   children: [
                     Text(app.labelForNode(id), style: TextStyle(color: t.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
                     Text(
-                      '${boardLabel(app.nodeBoard(id))}  ·  ${version == null ? 'build unknown' : 'v$version'}',
+                      '${boardLabel(app.nodeBoard(id))}  ·  ${version == null ? 'Build unknown' : 'v$version'}',
                       style: TextStyle(color: t.textDim, fontSize: 11),
                     ),
                   ],
@@ -358,7 +358,7 @@ class _MeshFirmwareScreenState extends ConsumerState<MeshFirmwareScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('STEP 2 OF 2  ·  SENDING OVER THE MESH', style: TextStyle(color: AppTheme.accent, fontSize: 10, letterSpacing: 1.5, fontFamily: AppTheme.mono)),
+            Text('STEP 2 OF 2  ·  SENDING TO THE NODE', style: TextStyle(color: AppTheme.accent, fontSize: 10, letterSpacing: 1.5, fontFamily: AppTheme.mono)),
             const SizedBox(height: 4),
             LinearProgressIndicator(value: r.total == 0 || r.recv == 0 ? null : r.fraction, minHeight: 5),
             const SizedBox(height: 4),

@@ -48,13 +48,13 @@ enum MeshFwFail {
 
   String get text => switch (this) {
         MeshFwFail.none => '',
-        MeshFwFail.noImage => 'no image staged on the manager',
-        MeshFwFail.busy => 'the manager is already sending',
-        MeshFwFail.noAnswer => 'no answer from the node',
-        MeshFwFail.refused => 'the node refused or rejected the image',
-        MeshFwFail.stalled => 'the transfer stalled',
-        MeshFwFail.stopped => 'stopped',
-        MeshFwFail.args => 'the manager refused the request',
+        MeshFwFail.noImage => 'The manager has no firmware file saved',
+        MeshFwFail.busy => 'The manager is already sending',
+        MeshFwFail.noAnswer => 'No answer from the node',
+        MeshFwFail.refused => 'The node refused the firmware',
+        MeshFwFail.stalled => 'The transfer stalled',
+        MeshFwFail.stopped => 'Stopped',
+        MeshFwFail.args => 'The manager refused the request',
       };
 }
 

@@ -42,7 +42,7 @@ void main() {
       child: MaterialApp(theme: AppTheme.darkTheme, home: const MeshFirmwareScreen()),
     ));
     await tester.pump();
-    expect(find.text('FIRMWARE OVER THE MESH'), findsOneWidget);
+    expect(find.text('UPDATE NODES'), findsOneWidget);
     expect(find.text('ESP32-S3 (id 9)'), findsOneWidget);
     expect(find.textContaining('SHA-256  '), findsOneWidget);
     expect(find.text('No node heard on the mesh yet.'), findsOneWidget);

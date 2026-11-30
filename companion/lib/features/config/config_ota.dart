@@ -405,8 +405,8 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
         ),
       ConfigActionRow(
         icon: Icons.system_update_alt,
-        label: 'Firmware over the mesh',
-        subtitle: 'Pick nodes and send each one a build, one at a time',
+        label: 'Update nodes',
+        subtitle: 'Send a firmware file to the nodes you pick',
         onTap: () => context.push('/mesh/firmware'),
       ),
       if (nodes.isNotEmpty && _nodeRelease != null)
