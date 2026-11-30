@@ -1292,6 +1292,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
           content: Text('Foxhunting ${mac.toUpperCase().substring(0, 8)}...'),
         ),
       );
+      context.push('/engine/foxhunter');
     }
   }
 }

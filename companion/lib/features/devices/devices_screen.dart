@@ -1127,14 +1127,17 @@ class DeviceDetailSheet extends ConsumerWidget {
 
   void _foxhunt(BuildContext context, WidgetRef ref) {
     final o = device.obs;
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).maybePop();
     ref.read(appStateProvider).setFoxhunterTarget(o.mac, channel: o.channel);
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: Text('Foxhunting ${o.mac.substring(0, 8)}...'),
         backgroundColor: AppTheme.foxhunter,
       ),
     );
+    router.push('/engine/foxhunter');
   }
 
   void _showOnMap(BuildContext context, WidgetRef ref) {

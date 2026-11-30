@@ -10,6 +10,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:oui_spy/core/app_state.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
 import 'package:oui_spy/core/classify/observation.dart';
 import 'package:oui_spy/core/classify/signature_engine.dart';
@@ -105,15 +107,17 @@ Future<ProviderContainer> _open(WidgetTester tester, Widget Function(BuildContex
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  Widget home(BuildContext _) => Scaffold(body: Consumer(builder: (context, ref, _) => open(context, ref)));
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
     child: RepaintBoundary(
       key: const Key('shot'),
-      child: MaterialApp(
+      child: MaterialApp.router(
         theme: AppTheme.darkTheme,
-        home: Scaffold(
-          body: Consumer(builder: (context, ref, _) => open(context, ref)),
-        ),
+        routerConfig: GoRouter(routes: [
+          GoRoute(path: '/', builder: (context, _) => home(context)),
+          GoRoute(path: '/engine/foxhunter', builder: (_, _) => const Scaffold(body: Text('FOXHUNTER PAGE'))),
+        ]),
       ),
     ),
   ));
@@ -186,6 +190,21 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     await _shot(tester, 'detection_tracker');
+    await _release(tester, c);
+  });
+
+  testWidgets('Foxhunt in detection details sets the target and opens the Foxhunter page', (tester) async {
+    final c = await _open(
+      tester,
+      (context, ref) => TextButton(
+        onPressed: () => showDetectionDetails(context, ref, _trackerDetection()),
+        child: const Text('open'),
+      ),
+    );
+    await tester.tap(find.text('Foxhunt this device'));
+    await tester.pumpAndSettle();
+    expect(find.text('FOXHUNTER PAGE'), findsOneWidget);
+    expect(c.read(appStateProvider).foxhunterTarget?.toUpperCase(), _tagMac);
     await _release(tester, c);
   });
 

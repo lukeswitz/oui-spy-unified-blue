@@ -604,6 +604,7 @@ void detectionStartFoxhunt(
       backgroundColor: AppTheme.foxhunter,
     ),
   );
+  GoRouter.of(context).push('/engine/foxhunter');
 }
 
 Future<void> _wigleLookup(BuildContext ctx, WidgetRef ref, Detection d) async {
