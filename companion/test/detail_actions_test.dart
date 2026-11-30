@@ -20,6 +20,7 @@ import 'package:oui_spy/core/prefs.dart';
 import 'package:oui_spy/features/devices/devices_screen.dart';
 import 'package:oui_spy/features/feed/detection_row.dart';
 import 'package:oui_spy/theme/app_theme.dart';
+import 'package:oui_spy/widgets/d/d_action_grid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakePhoneSource extends ChangeNotifier implements PhoneBleSource {
@@ -185,6 +186,42 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     await _shot(tester, 'detection_tracker');
+    await _release(tester, c);
+  });
+
+  test('tiles split into the fewest rows, as evenly as possible', () {
+    expect(DActionGrid.rowSizesFor(0, 4), isEmpty);
+    expect(DActionGrid.rowSizesFor(2, 4), [2]);
+    expect(DActionGrid.rowSizesFor(5, 4), [3, 2]);
+    expect(DActionGrid.rowSizesFor(9, 4), [3, 3, 3]);
+    expect(DActionGrid.rowSizesFor(10, 4), [4, 3, 3]);
+    expect(DActionGrid.rowSizesFor(7, 6), [4, 3]);
+  });
+
+  testWidgets('every row of tiles fills the sheet width', (tester) async {
+    final c = await _open(
+      tester,
+      (context, ref) => TextButton(
+        onPressed: () => showDetectionDetails(context, ref, _trackerDetection()),
+        child: const Text('open'),
+      ),
+      size: const Size(430, 900),
+    );
+    final grid = find.byType(DActionGrid);
+    final gridBox = tester.getRect(grid);
+    final rows = <double, List<Rect>>{};
+    for (final e in find.descendant(of: grid, matching: find.byType(OutlinedButton)).evaluate().followedBy(
+        find.descendant(of: grid, matching: find.byType(ElevatedButton)).evaluate())) {
+      final r = tester.getRect(find.byWidget(e.widget));
+      rows.putIfAbsent(r.top, () => []).add(r);
+    }
+    expect(rows.length, greaterThan(1));
+    for (final row in rows.values) {
+      row.sort((a, b) => a.left.compareTo(b.left));
+      expect(row.first.left, closeTo(gridBox.left, 0.5));
+      expect(row.last.right, closeTo(gridBox.right, 0.5));
+    }
+    await _shot(tester, 'detection_wide');
     await _release(tester, c);
   });
 }

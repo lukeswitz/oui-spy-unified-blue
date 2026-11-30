@@ -33,17 +33,41 @@ class DActionGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(builder: (context, box) {
-      final cols = (box.maxWidth / _minTile).floor().clamp(3, 6);
-      final w = (box.maxWidth - _gap * (cols - 1)) / cols;
-      return Wrap(
-        spacing: _gap,
-        runSpacing: _gap,
-        children: [
-          for (final a in actions)
-            SizedBox(width: w, height: _tileHeight, child: _tile(context, a)),
-        ],
+      final maxCols = (box.maxWidth / _minTile).floor().clamp(3, 6);
+      final rowSizes = rowSizesFor(actions.length, maxCols);
+      final rows = <Widget>[];
+      var i = 0;
+      for (final n in rowSizes) {
+        if (rows.isNotEmpty) rows.add(const SizedBox(height: _gap));
+        rows.add(SizedBox(
+          height: _tileHeight,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var j = 0; j < n; j++) ...[
+                if (j > 0) const SizedBox(width: _gap),
+                Expanded(child: _tile(context, actions[i + j])),
+              ],
+            ],
+          ),
+        ));
+        i += n;
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
       );
     });
+  }
+
+  /// Splits [count] tiles into the fewest rows of at most [maxCols], as evenly as possible.
+  static List<int> rowSizesFor(int count, int maxCols) {
+    if (count <= 0) return const [];
+    final rows = (count / maxCols).ceil();
+    final base = count ~/ rows;
+    final extra = count % rows;
+    return [for (var r = 0; r < rows; r++) base + (r < extra ? 1 : 0)];
   }
 
   Widget _tile(BuildContext context, DAction a) {
