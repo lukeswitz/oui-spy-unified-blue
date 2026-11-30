@@ -24,7 +24,7 @@
 #define OTA_SIG_TRAILER_LEN (4 + OTA_SIG_LEN)
 #define OTA_SIG_READ_LEN 4096
 #define OTA_SIG_YIELD_LEN 65536
-#define OTA_SIG_TASK_STACK 8192
+#define OTA_SIG_TASK_STACK 6144
 
 extern "C" bool verifyRollbackLater() { return true; }
 
