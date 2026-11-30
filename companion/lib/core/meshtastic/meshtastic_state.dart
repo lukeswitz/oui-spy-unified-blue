@@ -203,9 +203,9 @@ class MeshtasticNotifier extends StateNotifier<MeshtasticState> {
       final keep = state.privateChannels.any((c) => c.index == saved) ? saved : null;
       state = state.copyWith(link: MtLinkState.ready, channelIndex: keep, clearChannel: keep == null);
     } on TimeoutException {
-      await _fail('the radio connected but never finished sending its setup (pair it: Android asks for its PIN, 123456 unless it was changed)');
+      await _fail('The radio connected but never finished sending its setup. Pair it: Android asks for its PIN, 123456 unless it was changed.');
     } catch (e) {
-      await _fail("couldn't reach the radio: out of range, or held by another phone or the Meshtastic app ($e)");
+      await _fail("Couldn't reach the radio. It is out of range, or another phone or the Meshtastic app holds it ($e).");
     }
   }
 

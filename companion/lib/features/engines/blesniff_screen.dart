@@ -428,7 +428,7 @@ class _AdvertRow extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            '${a.llName} · ${a.addrClass == 'pub' ? 'public address' : 'random address (${a.addrClass})'}'
+            '${a.llName} · ${a.addrClass == 'pub' ? 'Public address' : 'Random address (${a.addrClass})'}'
             '${a.name.isEmpty ? '' : ' · "${a.name}"'}',
             style: TextStyle(color: t.textSecondary, fontSize: 12),
           ),

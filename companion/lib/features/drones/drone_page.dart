@@ -77,11 +77,11 @@ class _DronePageState extends ConsumerState<DronePage> {
       if (!mounted) return;
       setState(() {
         _faa = reg;
-        _faaNote = reg == null ? 'no record for this serial' : null;
+        _faaNote = reg == null ? 'No record for this serial' : null;
       });
     } on FaaLookupException catch (e) {
       if (!mounted) return;
-      setState(() => _faaNote = 'no answer: ${e.message}');
+      setState(() => _faaNote = 'No answer: ${e.message}');
     } finally {
       if (mounted) setState(() => _faaBusy = false);
     }

@@ -166,7 +166,7 @@ class _FleetMetricsScreenState extends ConsumerState<FleetMetricsScreen> {
     final ver = app.nodeFwVersion(id);
     final parts = <String>[
       if (app.nodeBoard(id) case final b? when b.isNotEmpty) boardDisplayName(b),
-      ver == null ? 'build unknown' : 'v$ver',
+      ver == null ? 'Build unknown' : 'v$ver',
       if (d != null) ...[filterCountText(d), 'up ${formatUptime(d.uptimeS)}', '${d.peerCount} peers'],
       if (temp != null) formatTempC(temp, ref.watch(unitSystemProvider)),
     ];

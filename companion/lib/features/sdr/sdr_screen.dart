@@ -923,7 +923,7 @@ void _showSdrDetail(BuildContext context, SdrDetection d, ResolvedTheme t) {
                     ),
                   Padding(
                     padding: const EdgeInsets.only(top: 4, bottom: 12),
-                    child: Text('tap any row to copy',
+                    child: Text('Tap any row to copy it',
                         style: TextStyle(
                             color: t.textDim,
                             fontSize: 10,

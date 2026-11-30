@@ -118,7 +118,7 @@ class _SdrFoxhuntViewState extends ConsumerState<SdrFoxhuntView> {
                 style: TextStyle(
                     color: color, fontSize: 22, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Text('best $_best dBFS',
+            Text('Best $_best dBFS',
                 style: TextStyle(color: t.textDim, fontSize: 13)),
             const SizedBox(height: 4),
             Text('Walk toward the strongest reading.',

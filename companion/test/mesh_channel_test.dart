@@ -46,8 +46,8 @@ void main() {
     expect(channelChangeRunning(c), isTrue);
     expect(c.rows.map((r) => (r.id, r.confirmed, r.followed)).toList(), [('AB12', true, false), ('CD34', false, false)]);
     expect(channelChangeSummary(c, _label), 'Asking the nodes to move to channel 6: 1 of 2 confirmed');
-    expect(nodeChannelText(c, 'AB12'), 'channel 6: confirmed');
-    expect(nodeChannelText(c, 'CD34'), 'channel 6: waiting');
+    expect(nodeChannelText(c, 'AB12'), 'Channel 6: confirmed');
+    expect(nodeChannelText(c, 'CD34'), 'Channel 6: waiting');
     expect(nodeChannelText(c, 'EF56'), isNull);
   });
 
@@ -62,8 +62,8 @@ void main() {
     final c = s.channel!;
     expect(channelChangeSummary(c, _label),
         'Moved to channel 6: 1 of 2 nodes follow; NODE-CD34 will find the fleet again on its own');
-    expect(nodeChannelText(c, 'AB12'), 'on channel 6');
-    expect(nodeChannelText(c, 'CD34'), 'not on channel 6 yet');
+    expect(nodeChannelText(c, 'AB12'), 'On channel 6');
+    expect(nodeChannelText(c, 'CD34'), 'Not on channel 6 yet');
     expect(channelChangeUnanswered(c), isEmpty);
   });
 
@@ -87,8 +87,8 @@ void main() {
     ]).channel!;
     expect(channelChangeSummary(c, _label), 'Stayed on channel 1: NODE-CD34 did not answer');
     expect(channelChangeUnanswered(c), ['CD34']);
-    expect(nodeChannelText(c, 'CD34'), 'did not answer the channel move');
-    expect(nodeChannelText(c, 'AB12'), 'channel move canceled');
+    expect(nodeChannelText(c, 'CD34'), 'Did not answer the channel move');
+    expect(nodeChannelText(c, 'AB12'), 'Channel move canceled');
   });
 
   test('payload from older firmware has no channel block', () {

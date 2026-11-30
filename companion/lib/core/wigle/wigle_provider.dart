@@ -197,7 +197,7 @@ class WigleProvider extends ChangeNotifier {
           sessionId: drift.Value(sessionId),
           uploadedAt: drift.Value(DateTime.now().millisecondsSinceEpoch),
           transactionId: drift.Value(match.transId),
-          status: const drift.Value('already on WiGLE'),
+          status: const drift.Value('Already on WiGLE'),
         )).catchError((e) => DebugLog.log('WIGLE: insertWigleUpload failed: $e'));
         _error = 'Already on WiGLE as ${match.transId}';
         DebugLog.log('WIGLE: $sessionId already uploaded as ${match.transId}');

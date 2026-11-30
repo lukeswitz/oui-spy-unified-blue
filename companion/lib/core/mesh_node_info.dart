@@ -40,8 +40,8 @@ String filterRefusalText(int status) => switch (status) {
 
 /// A node's own result line, such as "watchlist: 6 filters" or "watchlist refused: list too long for it".
 String nodeFilterResultText(MeshFilterResult r) => r.status == 0
-    ? 'watchlist: ${r.filterMacs + r.filterUuids} ${r.filterMacs + r.filterUuids == 1 ? 'filter' : 'filters'}'
-    : 'watchlist refused: ${filterRefusalText(r.status)}';
+    ? 'Watchlist: ${r.filterMacs + r.filterUuids} ${r.filterMacs + r.filterUuids == 1 ? 'filter' : 'filters'}'
+    : 'Watchlist refused: ${filterRefusalText(r.status)}';
 
 /// "On 3 of 4 nodes; NODE2 refused (list too long for it)". Null when no node was expected to answer.
 String? filterPushSummary(MeshFilterPush p, String Function(String id) label) {
@@ -97,9 +97,9 @@ String? nodeChannelText(MeshChannelStatus? s, String id) {
   return switch (channelState(s)) {
     MeshChannelState.idle => null,
     MeshChannelState.confirming || MeshChannelState.switching =>
-      row.confirmed ? 'channel ${s.target}: confirmed' : 'channel ${s.target}: waiting',
-    MeshChannelState.done => row.followed ? 'on channel ${s.target}' : 'not on channel ${s.target} yet',
-    MeshChannelState.failed => row.confirmed ? 'channel move canceled' : 'did not answer the channel move',
+      row.confirmed ? 'Channel ${s.target}: confirmed' : 'Channel ${s.target}: waiting',
+    MeshChannelState.done => row.followed ? 'On channel ${s.target}' : 'Not on channel ${s.target} yet',
+    MeshChannelState.failed => row.confirmed ? 'Channel move canceled' : 'Did not answer the channel move',
   };
 }
 

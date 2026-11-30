@@ -372,7 +372,7 @@ class _IntelRow extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(maskName(name, masked), style: TextStyle(color: t.textPrimary, fontSize: 15, fontWeight: FontWeight.w600)),
-          Text('${maskMac(mac, masked)}  ·  ${device.vendor ?? device.baseVendor ?? 'unknown maker'}', style: TextStyle(color: t.textDim, fontSize: 12)),
+          Text('${maskMac(mac, masked)}  ·  ${device.vendor ?? device.baseVendor ?? 'Unknown maker'}', style: TextStyle(color: t.textDim, fontSize: 12)),
           if (note != null) ...[
             const SizedBox(height: 8),
             SelectableText(note.text, style: TextStyle(color: note.error ? AppTheme.error : t.textPrimary, fontSize: 14)),

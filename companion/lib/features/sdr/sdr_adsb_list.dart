@@ -282,7 +282,7 @@ class _AdsbCard extends StatelessWidget {
                       Text('${a.lat!.toStringAsFixed(4)}, ${a.lon!.toStringAsFixed(4)}',
                           style: TextStyle(color: t.textDim, fontSize: 11))
                     else
-                      Text('no position fix',
+                      Text('No position fix',
                           style: TextStyle(color: t.textDim, fontSize: 11)),
                   ],
                 ),
@@ -299,7 +299,7 @@ class _AdsbCard extends StatelessWidget {
     if (a.altFt != 0) parts.add('${a.altFt} ft');
     if (a.velocityKt != 0) parts.add('${a.velocityKt} kt');
     if (a.heading != 0) parts.add('${a.heading}°');
-    return parts.isEmpty ? 'no telemetry yet' : parts.join('  ·  ');
+    return parts.isEmpty ? 'No telemetry yet' : parts.join('  ·  ');
   }
 
   void _showDetail(BuildContext context) {
@@ -429,7 +429,7 @@ class _AdsbDetail extends StatelessWidget {
                           ),
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text('photo via adsbdb.com',
+                            child: Text('Photo from adsbdb.com',
                                 style: TextStyle(color: t.textDim, fontSize: 10)),
                           ),
                           const SizedBox(height: 12),

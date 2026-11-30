@@ -135,9 +135,9 @@ void main() {
   });
 
   test('node result text', () {
-    expect(nodeFilterResultText((id: 'AB12', status: 0, filterMacs: 5, filterUuids: 1)), 'watchlist: 6 filters');
+    expect(nodeFilterResultText((id: 'AB12', status: 0, filterMacs: 5, filterUuids: 1)), 'Watchlist: 6 filters');
     expect(nodeFilterResultText((id: 'AB12', status: 2, filterMacs: 5, filterUuids: 1)),
-        'watchlist refused: detector turned off for it');
+        'Watchlist refused: detector turned off for it');
   });
 
   List<int> neighbors(List<(List<int>, List<(List<int>, int)>)> rows) {

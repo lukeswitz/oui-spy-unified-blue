@@ -92,7 +92,7 @@ void main() {
 
     test('rejects what is not an app image', () {
       expect(inspectImageStructure(Uint8List(100)).error, contains('plausible'));
-      expect(inspectImageStructure(fakeImage(magic: 0x00)).error, contains('not an ESP32 application image'));
+      expect(inspectImageStructure(fakeImage(magic: 0x00)).error, contains('Not an ESP32 app image'));
       expect(inspectImageStructure(fakeImage(desc: false)).error, contains('app description'));
     });
 

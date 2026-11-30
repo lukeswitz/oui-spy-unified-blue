@@ -196,7 +196,7 @@ class _FoxhunterScreenState extends ConsumerState<FoxhunterScreen> {
                   ),
                   if (channel > 0) ...[
                     const SizedBox(width: 8),
-                    Text('ch$channel',
+                    Text('CH $channel',
                       style: TextStyle(
                         color: AppTheme.foxhunter.withValues(alpha: 0.6),
                         fontSize: 10, fontFamily: AppTheme.mono,

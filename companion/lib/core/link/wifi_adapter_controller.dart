@@ -111,7 +111,7 @@ class WifiAdapterController {
       return ok;
     } on PlatformException catch (e) {
       DebugLog.log('WIFIADAPTER: start failed ${e.message}');
-      _status = e.message ?? 'start failed';
+      _status = e.message ?? 'Start failed';
       _deviceState[device.id] = WifiAdapterState.error;
       _update();
       return false;

@@ -281,7 +281,7 @@ void main() {
     await settle();
     await n.connect(radio: ble.found.first);
     expect(n.state.link, MtLinkState.error);
-    expect(n.state.error, contains('out of range, or held by another phone'));
+    expect(n.state.error, contains('out of range, or another phone or the Meshtastic app holds it'));
     n.dispose();
   });
 

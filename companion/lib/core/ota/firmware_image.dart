@@ -121,7 +121,7 @@ ImageInspection inspectImageStructure(Uint8List bytes, {String name = ''}) {
     return ImageInspection.bad('${bytes.length} bytes is not a plausible app image (64 KB or more)');
   }
   if (bytes[0] != _imageMagic) {
-    return const ImageInspection.bad('not an ESP32 application image (use the firmware .bin, not a merged or bootloader file)');
+    return const ImageInspection.bad('Not an ESP32 app image. Use the firmware .bin, not a merged or bootloader file.');
   }
   final bd = ByteData.sublistView(bytes);
   final chip = bd.getUint16(12, Endian.little);
