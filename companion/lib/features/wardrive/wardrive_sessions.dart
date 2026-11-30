@@ -34,6 +34,7 @@ class _CompletedSessionBarState extends ConsumerState<_CompletedSessionBar> {
     final wdgUploaded = wdg.isUploaded(sid);
     final wdgUploading = wdg.isUploading(sid);
     final wdgQueued = wdg.isQueued(sid);
+    final hasUploadRows = ref.watch(wardriveProvider).hasUploadableRows(sid) == true;
     final flockDets = wd.flockDetections;
     final detectorDets = wd.detectorDetections;
 
@@ -256,7 +257,7 @@ class _CompletedSessionBarState extends ConsumerState<_CompletedSessionBar> {
                   ),
                 ),
               ),
-              if (wigle.isLoggedIn) ...[
+              if (wigle.isLoggedIn && hasUploadRows) ...[
                 const SizedBox(width: 6),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -305,7 +306,7 @@ class _CompletedSessionBarState extends ConsumerState<_CompletedSessionBar> {
                   ),
                 ),
               ],
-              if (wdg.isLoggedIn) ...[
+              if (wdg.isLoggedIn && hasUploadRows) ...[
                 const SizedBox(width: 6),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -960,12 +961,14 @@ class _SessionHistorySheetState extends ConsumerState<_SessionHistorySheet> {
                     }
                     final wigle = ref.watch(wigleProvider);
                     final wdg = ref.watch(wdgwarsProvider);
+                    final wdc = ref.watch(wardriveProvider);
                     return ListView.builder(
                       controller: scrollController,
                       itemCount: sessions.length,
                       itemBuilder: (_, i) {
                         final sid = sessions[i].id;
                         final isSelected = _selected.contains(sid);
+                        final hasUploadRows = wdc.hasUploadableRows(sid) == true;
                         return _SessionRow(
                           session: sessions[i],
                           flockCountFuture: db.flockMacCount(sid),
@@ -995,12 +998,12 @@ class _SessionHistorySheetState extends ConsumerState<_SessionHistorySheet> {
                           onShare: () => _shareSession(context, ref, sid),
                           onReport: () => showWardriveReport(context, sessions[i]),
                           onDelete: () => _deleteSession(context, ref, sessions[i]),
-                          onUploadWigle: wigle.isLoggedIn
+                          onUploadWigle: wigle.isLoggedIn && hasUploadRows
                               ? () => _uploadToWigle(context, ref, sid)
                               : null,
                           wigleUploaded: wigle.isUploaded(sid),
                           wigleUploading: wigle.isUploading(sid),
-                          onUploadWdgwars: wdg.isLoggedIn
+                          onUploadWdgwars: wdg.isLoggedIn && hasUploadRows
                               ? () => _uploadToWdgwars(context, ref, sid)
                               : null,
                           wdgwarsUploaded: wdg.isUploaded(sid),

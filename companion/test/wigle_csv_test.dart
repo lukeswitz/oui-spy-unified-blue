@@ -27,6 +27,17 @@ Detection _d(String mac, String method, {Engine engine = Engine.wardrive, int ch
 List<String> _rows(String csv) => csv.split('\n').skip(2).where((l) => l.isNotEmpty).toList();
 
 void main() {
+  test('an iPhone sighting (UUID, no MAC) is not uploadable; a MAC with a position is', () {
+    bool up(String mac, {double? lat = 10, double? lon = 20, String method = 'ble_adv'}) => WigleCsv.isUploadableRow(
+        mac: mac, method: method, engine: Engine.wardrive, latitude: lat, longitude: lon);
+    expect(up('0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0'), isFalse);
+    expect(up('AA:BB:CC:DD:EE:FF'), isTrue);
+    expect(up('AA:BB:CC:DD:EE:FF', lat: null), isFalse);
+    expect(up('AA:BB:CC:DD:EE:FF', method: 'ieee802154'), isFalse);
+    final csv = WigleCsv.generate([_d('0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0', 'ble_adv', channel: 0)]);
+    expect(_rows(csv), isEmpty);
+  });
+
   test('every detection is exported, clients and detector rows included', () {
     final csv = WigleCsv.generate([
       _d('02:00:00:00:00:01', 'wifi_ap', auth: 3),

@@ -226,11 +226,12 @@ final wifiAdapterControllerProvider = Provider<WifiAdapterController>((ref) {
         picked: ref.read(usbAdapterRadioProvider),
         mask: ref.read(wardriveProvider).radioBitmask,
       );
-  var running = ref.read(wardriveProvider).isRunning;
+  bool scans(WardriveController wd) => wd.isRunning && !wd.inExclusion;
+  var running = scans(ref.read(wardriveProvider));
   if (running) startForSession();
   ref.listen<WardriveController>(wardriveProvider, (_, wd) {
-    if (wd.isRunning == running) return;
-    running = wd.isRunning;
+    if (scans(wd) == running) return;
+    running = scans(wd);
     running ? startForSession() : c.stop();
   });
   final devSub = c.deviceStream.listen((_) {

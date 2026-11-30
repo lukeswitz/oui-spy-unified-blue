@@ -128,6 +128,29 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('with no board, FLOCK, DRONE and DETECT are dimmed, unselected and do not toggle', (tester) async {
+    await _pump(tester, AppStyle.paperDark);
+    final container = ProviderScope.containerOf(tester.element(find.byType(SessionTargets)));
+    final wd = container.read(wardriveProvider);
+    wd.selectedTargets.add(WardriveTarget.drone);
+    await tester.pump();
+    for (final m in [WardriveTarget.flock, WardriveTarget.drone, WardriveTarget.detector]) {
+      final chip = find.byKey(ValueKey('target-chip-${m.name}'));
+      final dim = tester.widget<Opacity>(find.ancestor(of: chip, matching: find.byType(Opacity)).first);
+      expect(dim.opacity, lessThan(1), reason: m.name);
+      await tester.tap(chip);
+      await tester.pump();
+    }
+    expect(wd.selectedTargets, {WardriveTarget.wigle, WardriveTarget.drone});
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('FLOCK needs a connected board. This phone records SCAN only.'), findsOneWidget);
+    final scan = find.byKey(const ValueKey('target-chip-wigle'));
+    expect(tester.widget<Opacity>(find.ancestor(of: scan, matching: find.byType(Opacity)).first).opacity, 1);
+    wd.dropBoardOnlyTargets();
+    expect(wd.selectedTargets, {WardriveTarget.wigle});
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the SESSION eyebrow is gone from the widget', (tester) async {
     await _pump(tester, AppStyle.paperDark);
     expect(find.text('SESSION'), findsNothing);

@@ -104,33 +104,42 @@ class SessionTargets extends ConsumerWidget {
     final busy = wd.radioTransition != null;
 
     Widget chip(WardriveTarget m) {
-      final sel = wd.isTargetSelected(m);
+      final blocked = m.needsBoard && !app.isConnected;
+      final sel = !blocked && wd.isTargetSelected(m);
       final fg = sel ? t.background : t.textPrimary;
       final iconColor = sel ? t.background : t.textSecondary;
       return Expanded(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-          onTap: () => wd.onChipTap(m, live),
-          child: Container(
-            key: ValueKey('target-chip-${m.name}'),
-            height: 60,
-            decoration: BoxDecoration(
-              color: sel ? t.textPrimary : t.surfaceLight,
-              borderRadius: BorderRadius.circular(AppRadius.chip),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(m.icon, size: 18, color: iconColor),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    m == WardriveTarget.wigle && wigleLabel != null ? wigleLabel! : m.label,
-                    style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.6),
+        child: Opacity(
+          opacity: blocked ? 0.35 : 1,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            onTap: blocked
+                ? () => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+                      content: Text('${m.label} needs a connected board. '
+                          'This phone records ${wigleLabel ?? WardriveTarget.wigle.label} only.'),
+                    ))
+                : () => wd.onChipTap(m, live),
+            child: Container(
+              key: ValueKey('target-chip-${m.name}'),
+              height: 60,
+              decoration: BoxDecoration(
+                color: sel ? t.textPrimary : t.surfaceLight,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(m.icon, size: 18, color: iconColor),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      m == WardriveTarget.wigle && wigleLabel != null ? wigleLabel! : m.label,
+                      style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.6),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -369,6 +378,17 @@ Future<bool> startWardriveSession(BuildContext context, WidgetRef ref, {bool req
 Future<bool> _startWardriveSession(BuildContext context, WidgetRef ref, {required bool requireLocation}) async {
   DebugLog.log('WARDRIVE: start requested');
   final messenger = ScaffoldMessenger.maybeOf(context);
+  if (!ref.read(appStateProvider).isConnected) {
+    final wd = ref.read(wardriveProvider);
+    wd.dropBoardOnlyTargets();
+    if (wd.selectedTargets.isEmpty) {
+      DebugLog.log('WARDRIVE: start aborted — no board and SCAN not selected');
+      messenger?.showSnackBar(const SnackBar(
+          content: Text('FLOCK, DRONE and DETECT need a connected board. '
+              'Select the scan button next to them, then START.')));
+      return false;
+    }
+  }
   if (ref.read(wardriveProvider).selectedTargets.isEmpty) {
     DebugLog.log('WARDRIVE: start aborted — no targets');
     messenger?.showSnackBar(const SnackBar(content: Text('Nothing selected to scan. Tap one of the buttons above START first.')));
@@ -395,7 +415,7 @@ Future<bool> _startWardriveSession(BuildContext context, WidgetRef ref, {require
     DebugLog.log('WARDRIVE: start aborted — screen gone');
     return false;
   }
-  await ensurePhoneScan(context, ref, askAlways: false);
+  await ensurePhoneScan(context, ref, askAlways: false, explicit: !ref.read(appStateProvider).isConnected);
   if (!context.mounted) {
     DebugLog.log('WARDRIVE: start aborted — screen gone');
     return false;

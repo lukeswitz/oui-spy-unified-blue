@@ -373,9 +373,11 @@ When you turn on **Split channels between nodes**, the app lists each live node 
 
 The phone can scan with its own radios, with or without a board. Tap **Use this device** on Home or the Connect screen, or the phone icon in the status bar, to start it. It is off at launch.
 
+With no board connected, **Start** turns the phone scan on, and only the scan target records. **Flock**, **Drone** and **Detect** are dimmed, because those targets switch on board engines.
+
 On an iPhone, a few things work differently because of iOS:
 
-- iPhone hits are left out of the WiGLE CSV, because iOS hides MAC addresses.
+- iPhone hits are left out of the WiGLE CSV, because iOS hides MAC addresses. A session with nothing to upload shows no WiGLE or WDGWars button.
 - iOS removes Apple's manufacturer data, so a nearby iPhone, AirPods or AirTag arrives as a blank advert. The app lists it as *Possibly Apple, hidden by iOS*.
 - The app then connects to that device for a moment and checks its services, such as Find My and the AirTag service, and reads its model number, such as `Watch6,1`. That names what kind of device it is. It never does this to your own boards.
 
@@ -591,7 +593,7 @@ The watchlist holds devices you want the Detector engine to catch. Each rule mat
 
 ### Zones
 
-- Inside a **Quiet** zone, the app hides detections and the boards stay silent.
+- Inside a **Quiet** zone, the app hides detections, and during a session the boards, the phone and USB Wi-Fi adapters stop scanning.
 - With **In your zone** on, the app alerts you when a drone or a caught device is inside an **Alert** zone.
 
 ## Captures and special receivers

@@ -8,8 +8,11 @@ import 'package:oui_spy/core/wardrive_state.dart' show WardriveTarget;
 import 'package:oui_spy/theme/app_theme.dart';
 
 class WardriveStats extends ConsumerWidget {
-  const WardriveStats({super.key, required this.stats});
+  const WardriveStats({super.key, required this.stats, this.alertDevices = 0});
   final SessionStats stats;
+
+  /// Devices that raised a signature alert during this session.
+  final int alertDevices;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,6 +30,8 @@ class WardriveStats extends ConsumerWidget {
     final hasBle = stats.bleDetections > 0 || stats.bleTotal > 0;
     final hasZigbee = stats.zigbeeDetections > 0 || stats.zigbeeTotal > 0;
     final counts = <({String key, String label, int unique, int? total, Color? color})>[
+      if (alertDevices > 0)
+        (key: 'alerts', label: 'ALERTS', unique: alertDevices, total: null, color: AppTheme.error),
       if (hasWifi)
         (key: 'wifi', label: 'WIFI', unique: stats.wifiDetections, total: stats.wifiTotal, color: null),
       if (stats.flockCount > 0)

@@ -358,6 +358,26 @@ class AppDatabase extends _$AppDatabase {
     return _mapsWithExt(rows, sessionId: sessionId);
   }
 
+  Future<List<({String mac, String method, String engine, double lat, double lon})>> uploadCandidates(
+      String sessionId) async {
+    final rows = await customSelect(
+      'SELECT mac_address, detection_method, engine, latitude, longitude FROM detections '
+      'WHERE session_id = ? AND latitude IS NOT NULL AND longitude IS NOT NULL AND length(mac_address) = 17',
+      variables: [Variable.withString(sessionId)],
+      readsFrom: {detections},
+    ).get();
+    return [
+      for (final r in rows)
+        (
+          mac: r.read<String>('mac_address'),
+          method: r.read<String>('detection_method'),
+          engine: r.read<String>('engine'),
+          lat: r.read<double>('latitude'),
+          lon: r.read<double>('longitude'),
+        ),
+    ];
+  }
+
   Future<List<Map<String, dynamic>>> getDetectionMapsForMac(String mac) async {
     final rows = await (select(detections)
           ..where((d) => d.macAddress.equals(mac.toUpperCase()) | d.macAddress.equals(mac.toLowerCase()))

@@ -94,6 +94,9 @@ enum WardriveTarget {
 
   /// Whether this target includes flock detection engines.
   bool get includesFlock => this == flock || this == wigleFlock;
+
+  /// Targets that only switch on board engines; a phone alone records nothing for them.
+  bool get needsBoard => this != wigle;
 }
 
 enum WardriveRadio {
@@ -253,6 +256,7 @@ Map<String, Detection> foldSessionRows(Iterable<Detection> rowsAsc) {
 
 class WardriveController extends ChangeNotifier {
   WardriveController(this._ble, this._gps, this._db, this._ignoreList, this._geofenceFilter, this._notificationService, this._liveActivity) {
+    _geofenceFilter.addListener(_onZonesChanged);
     _connSub = _ble.connectionState.listen((connState) {
       if (connState == NodeConnectionState.ready) {
         SharedPreferences.getInstance().then(
@@ -657,11 +661,11 @@ class WardriveController extends ChangeNotifier {
   List<Map<String, dynamic>> sessionAlertRows = const [];
 
   Set<String> get sessionAlertMacs =>
-      {for (final r in sessionAlertRows) (r['macAddress'] as String).toUpperCase()};
+      {for (final r in sessionAlertRows) NotificationService.alertMapKey(r['macAddress'] as String)};
 
   Map<String, String> get sessionAlertKinds => {
         for (final r in sessionAlertRows)
-          (r['macAddress'] as String).toUpperCase(): r['alertClass'] as String,
+          NotificationService.alertMapKey(r['macAddress'] as String): r['alertClass'] as String,
       };
 
   final _droneGate = DroneTrackGate();
@@ -786,6 +790,13 @@ class WardriveController extends ChangeNotifier {
     }
     notifyListeners();
     _savePrefs();
+  }
+
+  void dropBoardOnlyTargets() {
+    if (!selectedTargets.any((t) => t.needsBoard)) return;
+    selectedTargets.removeWhere((t) => t.needsBoard);
+    DebugLog.log('WARDRIVE: no board, session targets -> $activeLabel');
+    notifyListeners();
   }
 
   Future<void> onChipTap(WardriveTarget t, Set<WardriveTarget> liveTargets) async {
@@ -1007,6 +1018,14 @@ class WardriveController extends ChangeNotifier {
       isWardrive: const drift.Value(true),
     )).catchError((e) => DebugLog.log('WARDRIVE: insertSession failed: $e'));
 
+    final cached = _gps.lastPosition;
+    if (cached != null) {
+      currentPosition = cached;
+    }
+    _inExclusion = cached != null &&
+        _geofenceFilter.isExcludedNullable(cached.latitude, cached.longitude);
+    if (_inExclusion) DebugLog.log('WARDRIVE: started inside exclusion zone — radios held off');
+
     state = WardriveState.running;
     _userStopped = false;
     _ble.wardriveSessionActive = true;
@@ -1020,14 +1039,6 @@ class WardriveController extends ChangeNotifier {
     _detSub = _ble.detections.listen(_onDetection);
     _gpsSub = _gps.positionStream.listen(_onGpsUpdate);
     _statsTimer = Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
-
-    final cached = _gps.lastPosition;
-    if (cached != null) {
-      currentPosition = cached;
-    }
-    _inExclusion = cached != null &&
-        _geofenceFilter.isExcludedNullable(cached.latitude, cached.longitude);
-    if (_inExclusion) DebugLog.log('WARDRIVE: started inside exclusion zone — radios held off');
 
     try {
       await _enableEnginesSequentially(_fleetEngines).timeout(const Duration(seconds: 8));
@@ -1192,7 +1203,10 @@ class WardriveController extends ChangeNotifier {
       }());
     }
 
-    if (sid.isNotEmpty) _lastCompletedSessionId = sid;
+    if (sid.isNotEmpty) {
+      _lastCompletedSessionId = sid;
+      _uploadable.remove(sid);
+    }
     notifyListeners();
   }
 
@@ -1234,6 +1248,46 @@ class WardriveController extends ChangeNotifier {
 
   /// ID of the currently loaded (viewed) session on the map.
   String? get loadedSessionId => !isActive ? _lastCompletedSessionId : null;
+
+  final Map<String, bool> _uploadable = {};
+  final Set<String> _uploadableChecking = {};
+
+  /// Whether a session has rows WiGLE and WDGWars accept (a real MAC with a position outside
+  /// exclusion zones). Null until the check finishes; listeners are notified then.
+  bool? hasUploadableRows(String sid) {
+    if (sid.isEmpty) return false;
+    final known = _uploadable[sid];
+    if (known != null) return known;
+    if (_uploadableChecking.add(sid)) unawaited(_checkUploadable(sid));
+    return null;
+  }
+
+  void _onZonesChanged() {
+    if (_uploadable.isEmpty) return;
+    _uploadable.clear();
+    notifyListeners();
+  }
+
+  Future<void> _checkUploadable(String sid) async {
+    final engines = Engine.values.asNameMap();
+    try {
+      final rows = await _db.uploadCandidates(sid);
+      _uploadable[sid] = rows.any((r) => WigleCsv.isUploadableRow(
+            mac: r.mac,
+            method: r.method,
+            engine: engines[r.engine] ?? Engine.wardrive,
+            latitude: r.lat,
+            longitude: r.lon,
+            geofenceFilter: _geofenceFilter,
+          ));
+    } catch (e) {
+      DebugLog.log('WARDRIVE: upload check failed for $sid, leaving upload on: $e');
+      _uploadable[sid] = true;
+    } finally {
+      _uploadableChecking.remove(sid);
+    }
+    notifyListeners();
+  }
 
   /// Clear the loaded session from the map (e.g., after deletion).
   void clearLoadedSession() => clearMapData();
@@ -2170,6 +2224,7 @@ class WardriveController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _geofenceFilter.removeListener(_onZonesChanged);
     _connSub?.cancel();
     _detSub?.cancel();
     _gpsSub?.cancel();

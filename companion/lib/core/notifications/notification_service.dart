@@ -352,11 +352,10 @@ class NotificationService extends ChangeNotifier {
     }
     _classPending.remove(key);
     _recordRateLimit();
-    if (d.obs.mac.isNotEmpty) {
-      classAlertedMacs.add(d.obs.mac.toUpperCase());
-      classAlertKinds[d.obs.mac.toUpperCase()] = alert.kind;
-      notifyListeners();
-    }
+    final mapKey = alertMapKey(d.obs.mac.isNotEmpty ? d.obs.mac : d.obs.key);
+    classAlertedMacs.add(mapKey);
+    classAlertKinds[mapKey] = alert.kind;
+    notifyListeners();
     final (title, why, body) = classNotificationText(d, alert);
     final channel = alert == ClassAlert.flock
         ? NotifChannel.flock
@@ -522,6 +521,11 @@ class NotificationService extends ChangeNotifier {
   void removeAlertListener(void Function(AlertEvent) listener) => _alertListeners.remove(listener);
 
   bool Function()? activityCanAlert;
+  /// The key a detection's address is compared against: a MAC, or for a device the OS
+  /// reports without one (iOS), its identifier without the `BLE:` registry prefix.
+  static String alertMapKey(String macOrKey) =>
+      (macOrKey.startsWith('BLE:') ? macOrKey.substring(4) : macOrKey).toUpperCase();
+
   final classAlertedMacs = <String>{};
   final classAlertKinds = <String, String>{};
 

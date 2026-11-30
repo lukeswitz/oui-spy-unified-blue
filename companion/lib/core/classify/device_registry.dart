@@ -277,7 +277,18 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
   bool _boardAllows = true;
   static bool get osForcesActiveScan => Platform.isIOS || Platform.isMacOS;
   bool get blockedByRxOnly => rxOnly && osForcesActiveScan;
-  bool get scanning => _active && _boardAllows && !blockedByRxOnly;
+  bool _zoneHold = false;
+  bool get zoneHold => _zoneHold;
+  bool get scanning => _active && _boardAllows && !_zoneHold && !blockedByRxOnly;
+
+  void setZoneHold(bool hold) {
+    if (hold == _zoneHold) return;
+    _zoneHold = hold;
+    DebugLog.log(hold
+        ? 'CLASSIFY: phone scan held inside an exclusion zone'
+        : 'CLASSIFY: phone scan resumed outside the exclusion zone');
+    _apply();
+  }
 
   void setActive(bool on) {
     if (on == _active) return;
@@ -1198,6 +1209,7 @@ final phoneBleSourceProvider = ChangeNotifierProvider<PhoneBleSource>((ref) {
     src.setDuty(s.isConnected ? (on: wd.bleScanDuration, every: wd.bleScanInterval) : null);
     src.setBoardLinked(s.isConnected);
     src.setBoardAllows(boardAllows(s));
+    src.setZoneHold(sessionRunning() && wd.inExclusion);
     src.setFoxTarget(s.foxhuntViaPhone ? s.foxhunterTarget : null);
   }
   sync(ref.read(appStateProvider));

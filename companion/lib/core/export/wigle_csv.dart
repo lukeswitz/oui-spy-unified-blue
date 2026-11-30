@@ -14,6 +14,21 @@ class WigleCsv {
   static final _macPattern = RegExp(r'^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$');
   static final _dateFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
 
+  /// Whether a detection becomes a row in the WiGLE/WDGWars upload file.
+  static bool isUploadableRow({
+    required String mac,
+    required String method,
+    required Engine engine,
+    required double? latitude,
+    required double? longitude,
+    GeofenceFilter? geofenceFilter,
+  }) {
+    if (latitude == null || longitude == null) return false;
+    if (geofenceFilter != null && geofenceFilter.isExcludedNullable(latitude, longitude)) return false;
+    if (engine != Engine.sdr && isZigbeeMethod(method)) return false;
+    return _macPattern.hasMatch(mac);
+  }
+
   static String generate(List<Detection> detections, {GeofenceFilter? geofenceFilter, String board = ''}) {
     final buffer = StringBuffer();
 
@@ -47,16 +62,18 @@ class WigleCsv {
 
     // Data rows
     for (final d in detections) {
-      if (d.latitude == null || d.longitude == null) continue;
-      if (geofenceFilter != null &&
-          geofenceFilter.isExcludedNullable(d.latitude, d.longitude)) {
+      if (!isUploadableRow(
+        mac: d.macAddress,
+        method: d.method,
+        engine: d.engine,
+        latitude: d.latitude,
+        longitude: d.longitude,
+        geofenceFilter: geofenceFilter,
+      )) {
         continue;
       }
-
-      if (d.isZigbeeDetection) continue;
       final mac = d.macAddress;
       final isBleDevice = d.isBleDetection;
-      if (!_macPattern.hasMatch(mac)) continue;
       final String rawSsid;
       if (d.engine == Engine.skySpy) {
         rawSsid = d.odid?.uavId ?? d.deviceName;
