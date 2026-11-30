@@ -412,8 +412,8 @@ class _RxOnlyEffects extends StatelessWidget {
             ? 'This phone starts no Wi-Fi or Bluetooth scans. It only sees devices that other apps find.'
             : 'This phone runs its own Wi-Fi and Bluetooth scans while phone scanning is on.'),
       (Icons.volume_off, on
-          ? 'Make it play a sound is off, because it connects to the tracker.'
-          : 'Make it play a sound connects to a tracker to ring it.'),
+          ? 'Make it play a sound, on a tracker tag\'s details, is off because it connects to the tag.'
+          : 'Make it play a sound, on a tracker tag\'s details, has the board connect to the tag and ring it.'),
       (Icons.hub, 'Your mesh nodes get this setting from the manager.'),
     ];
     return Padding(

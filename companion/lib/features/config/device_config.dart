@@ -409,7 +409,7 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
                 )),
             ('Your Lists', 'Watchlist, signatures, trusted networks, ignore list', Icons.list_alt, () => const _DetectionSettingsTab(part: _DetPart.lists)),
             ('This Phone', PhoneWatch.supported ? 'Phone Bluetooth scan, cell and GPS watch' : 'Phone Bluetooth scan', Icons.smartphone, () => const _DetectionSettingsTab(part: _DetPart.phone)),
-            ('Privacy', 'Receive only, quiet board scanning, mask identifiers on screen', Icons.privacy_tip_outlined,
+            ('Privacy', 'Receive only, mask identifiers on screen', Icons.privacy_tip_outlined,
                 () => const _DetectionSettingsTab(part: _DetPart.privacy)),
           ],
         3 => [

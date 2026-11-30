@@ -32,6 +32,8 @@ import 'package:oui_spy/features/wardrive/session_launch.dart';
 import 'package:oui_spy/features/feed/device_mute_button.dart';
 import 'package:oui_spy/features/feed/device_notes_sheet.dart';
 import 'package:oui_spy/core/device_notes.dart';
+import 'package:oui_spy/features/feed/detection_row.dart' show trackerRingAction;
+import 'package:oui_spy/widgets/d/d_action_grid.dart';
 import 'package:oui_spy/widgets/d/d_header.dart';
 import 'package:oui_spy/widgets/d/d_spec_row.dart';
 
@@ -1149,6 +1151,10 @@ class DeviceDetailSheet extends ConsumerWidget {
     final g = device.guess;
     final connected = ref.read(appStateProvider).isConnected;
     final canFoxhunt = o.mac.isNotEmpty;
+    final canRing = o.mac.isNotEmpty &&
+        o.kind == RadioKind.ble &&
+        (device.primaryClass == SignatureClass.finder ||
+            device.signatures.any((s) => s.kind == SignatureClass.finder));
     final fields = [
       for (final m in o.mfgRecords) ...AdvPayloadDecoder.decodeManufacturer(m),
       for (final s in o.serviceData) ...AdvPayloadDecoder.decodeService(s),
@@ -1246,6 +1252,55 @@ class DeviceDetailSheet extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: DActionGrid(actions: [
+                      if (canFoxhunt)
+                        DAction(
+                          icon: Icons.gps_fixed,
+                          label: connected ? 'Foxhunt this device' : 'Node disconnected',
+                          primary: true,
+                          onTap: connected ? () => _foxhunt(context, ref) : null,
+                        ),
+                      DAction(
+                        icon: Icons.map,
+                        label: o.gpsTrail.isEmpty ? 'No GPS fix for this device' : 'Show on map',
+                        onTap: o.gpsTrail.isEmpty ? null : () => _showOnMap(context, ref),
+                      ),
+                      if (canRing) trackerRingAction(context, ref, o.mac),
+                      if (o.mac.isNotEmpty) ...[
+                        ?deviceMuteAction(context, ref, o.mac),
+                        DAction(
+                          icon: Icons.edit_note,
+                          label: 'Name, group and notes',
+                          onTap: () => showDeviceNotesEditor(context, ref, o.mac),
+                        ),
+                        DAction(
+                          icon: Icons.ios_share,
+                          label: 'Export this device',
+                          onTap: () => showDeviceExport(context, ref, o.mac),
+                        ),
+                      ],
+                      if (o.isAp && o.name.trim().isNotEmpty)
+                        if (ref.watch(trustedNetworksProvider).isTrusted(o.name))
+                          const DAction(icon: Icons.verified_user, label: 'Trusted network', onTap: null)
+                        else
+                          DAction(
+                            icon: Icons.verified_user_outlined,
+                            label: 'Trust this network',
+                            onTap: () => trustNetwork(ref, o.name),
+                          ),
+                      DAction(
+                        icon: Icons.fingerprint,
+                        label: 'Make a signature from this device',
+                        onTap: () {
+                          final nav = Navigator.of(context);
+                          nav.pop();
+                          showMakeSignatureSheet(nav.context, device);
+                        },
+                      ),
+                    ]),
+                  ),
                   if (g.because.isNotEmpty)
                     section('WHY', [
                       Text(g.because, style: TextStyle(color: t.textSecondary, fontSize: 13, height: 1.3)),
@@ -1257,22 +1312,6 @@ class DeviceDetailSheet extends ConsumerWidget {
                               color: confidenceColor(g.confidence)),
                         ),
                     ]),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: OutlinedButton(
-                      onPressed: () {
-                        final nav = Navigator.of(context);
-                        nav.pop();
-                        showMakeSignatureSheet(nav.context, device);
-                      },
-                      child: const Row(
-                        children: [
-                          Expanded(child: Text('Make a signature from this device')),
-                          Icon(Icons.fingerprint, size: 18),
-                        ],
-                      ),
-                    ),
-                  ),
                   section('IDENTITY', [
                     if (o.mac.isNotEmpty) kv('Address', o.mac, mono: true),
                     if (o.mac.isEmpty) kv('Phone ID', o.key.substring(4), mono: true),
@@ -1322,77 +1361,9 @@ class DeviceDetailSheet extends ConsumerWidget {
                     section('SERVICES', [
                       for (final u in o.serviceUuids) kv(u, DeviceExplain.uuidGloss(u) ?? '', mono: true),
                     ]),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
                 ],
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (canFoxhunt) ...[
-                  ElevatedButton(
-                    onPressed: connected ? () => _foxhunt(context, ref) : null,
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(connected ? 'Foxhunt this device' : 'Node disconnected')),
-                        Icon(Icons.gps_fixed, size: 18, color: t.buttonMark),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                OutlinedButton(
-                  onPressed: o.gpsTrail.isEmpty ? null : () => _showOnMap(context, ref),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(o.gpsTrail.isEmpty ? 'No GPS fix for this device' : 'Show on map')),
-                      const Icon(Icons.map, size: 18),
-                    ],
-                  ),
-                ),
-                if (o.mac.isNotEmpty) ...[
-                  DeviceMuteButton(mac: o.mac, rowStyle: true),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: () => showDeviceNotesEditor(context, ref, o.mac),
-                    child: const Row(
-                      children: [
-                        Expanded(child: Text('Name, group and notes')),
-                        Icon(Icons.edit_note, size: 18),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: () => showDeviceExport(context, ref, o.mac),
-                    child: const Row(
-                      children: [
-                        Expanded(child: Text('Export this device')),
-                        Icon(Icons.ios_share, size: 18),
-                      ],
-                    ),
-                  ),
-                ],
-                if (o.isAp && o.name.trim().isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Builder(builder: (_) {
-                    final trusted = ref.watch(trustedNetworksProvider).isTrusted(o.name);
-                    return OutlinedButton(
-                      onPressed: trusted ? null : () => trustNetwork(ref, o.name),
-                      child: Row(
-                        children: [
-                          Expanded(child: Text(trusted ? 'Trusted network' : 'Trust this network')),
-                          Icon(trusted ? Icons.verified_user : Icons.verified_user_outlined, size: 18),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
-              ],
             ),
           ),
         ],

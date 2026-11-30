@@ -12,6 +12,7 @@ import 'package:oui_spy/core/watch_alert_log.dart';
 import 'package:oui_spy/core/app_state.dart';
 import 'package:oui_spy/core/oui/oui_lookup_service.dart';
 import 'package:oui_spy/features/feed/device_mute_button.dart';
+import 'package:oui_spy/widgets/d/d_action_grid.dart';
 import 'package:oui_spy/features/feed/detection_row.dart'
     show detectionHasBoard, detectionScanner, detectionZoomOnMap, showDetectionDetails;
 import 'package:oui_spy/theme/app_theme.dart';
@@ -105,37 +106,42 @@ Future<void> _showAlert(BuildContext context, WidgetRef ref, Map<String, dynamic
             if (lat != null && lon != null) line('Location', '${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}'),
             if (session != null) line('Session', fmt.format(DateTime.fromMillisecondsSinceEpoch(session.startedAt))),
             const SizedBox(height: 10),
-            if (lat != null && lon != null)
-              FilledButton.icon(
-                key: const Key('alert-map'),
-                icon: const Icon(Icons.map_outlined, size: 18),
-                label: const Text('Map'),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  final base = device ?? detectionFromDbRow(row);
-                  detectionZoomOnMap(context, ref,
-                      base.copyWith(sessionId: sessionId.isNotEmpty ? sessionId : base.sessionId, latitude: lat, longitude: lon));
-                },
-              ),
-            if (lat != null && lon != null) const SizedBox(height: 8),
-            if (radio)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.info_outline, size: 18),
-                label: const Text('Device details'),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  showDetectionDetails(context, ref, device ?? detectionFromDbRow(row));
-                },
-              ),
-            if (radio) DeviceMuteButton(mac: subject),
-            TextButton.icon(
-              icon: Icon(Icons.delete_outline, size: 18, color: AppTheme.error),
-              label: Text('Delete', style: TextStyle(color: AppTheme.error)),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await ref.read(databaseProvider).deleteClassAlerts(subject, kind);
-                await ref.read(alertsFeedProvider).reload();
-              },
+            Consumer(
+              builder: (ctx, ref, _) => DActionGrid(actions: [
+                if (lat != null && lon != null)
+                  DAction(
+                    key: const Key('alert-map'),
+                    icon: Icons.map_outlined,
+                    label: 'Map',
+                    primary: true,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      final base = device ?? detectionFromDbRow(row);
+                      detectionZoomOnMap(context, ref,
+                          base.copyWith(sessionId: sessionId.isNotEmpty ? sessionId : base.sessionId, latitude: lat, longitude: lon));
+                    },
+                  ),
+                if (radio)
+                  DAction(
+                    icon: Icons.info_outline,
+                    label: 'Device details',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showDetectionDetails(context, ref, device ?? detectionFromDbRow(row));
+                    },
+                  ),
+                if (radio) ?deviceMuteAction(ctx, ref, subject),
+                DAction(
+                  icon: Icons.delete_outline,
+                  label: 'Delete',
+                  danger: true,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await ref.read(databaseProvider).deleteClassAlerts(subject, kind);
+                    await ref.read(alertsFeedProvider).reload();
+                  },
+                ),
+              ]),
             ),
           ],
         ),

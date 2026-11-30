@@ -50,6 +50,7 @@ import 'package:oui_spy/core/trusted_networks.dart';
 import 'package:oui_spy/features/trusted/trusted_networks_screen.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/copied_toast.dart';
+import 'package:oui_spy/widgets/d/d_action_grid.dart';
 import 'package:oui_spy/widgets/d/d_header.dart';
 import 'package:oui_spy/widgets/d/d_spec_row.dart';
 
@@ -635,7 +636,21 @@ Future<void> _wigleLookup(BuildContext ctx, WidgetRef ref, Detection d) async {
   );
 }
 
-Future<void> _ringTracker(BuildContext ctx, WidgetRef ref, String mac) async {
+DAction trackerRingAction(BuildContext ctx, WidgetRef ref, String mac) {
+  final board = ref.read(appStateProvider).isConnected;
+  final rxOnly = ref.watch(rxOnlyProvider) == true;
+  return DAction(
+    icon: Icons.volume_up,
+    label: !board
+        ? 'Play a sound (needs a board)'
+        : rxOnly
+            ? 'Play a sound (off: Receive only)'
+            : 'Make it play a sound',
+    onTap: !board || rxOnly ? null : () => ringTracker(ctx, ref, mac),
+  );
+}
+
+Future<void> ringTracker(BuildContext ctx, WidgetRef ref, String mac) async {
   final ble = ref.read(bleManagerProvider);
   final messenger = ScaffoldMessenger.maybeOf(ctx);
   messenger?.showSnackBar(const SnackBar(content: Text('Board is connecting to the tracker…')));
@@ -708,9 +723,7 @@ void showDetectionDetails(
             ?.confidence(detection.method)
             .label(detection.method) ??
         (detTier == null ? null : '${detTier.toUpperCase()} CONFIDENCE');
-    final canRing = detection.engine == Engine.detector &&
-        detection.method == 'tracker' &&
-        ref.read(appStateProvider).isConnected;
+    final canRing = detection.engine == Engine.detector && detection.method == 'tracker';
     final shownMac = macs.length > 1
         ? macs.map((m) => maskMac(m.toUpperCase(), priv)).join('\n')
         : maskMac(detection.macAddress.toUpperCase(), priv);
@@ -850,13 +863,137 @@ void showDetectionDetails(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: DActionGrid(actions: [
+                        if (!isZigbee)
+                          DAction(
+                            icon: Icons.gps_fixed,
+                            label: 'Foxhunt this device',
+                            primary: true,
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              detectionStartFoxhunt(host, ref, detection);
+                            },
+                          ),
+                        if (showMapAction && detection.latitude != null)
+                          DAction(
+                            icon: Icons.map_outlined,
+                            label: 'Map',
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              if (onShowMap != null) {
+                                onShowMap();
+                              } else {
+                                detectionZoomOnMap(host, ref, detection);
+                              }
+                            },
+                          ),
+                        if (detection.engine == Engine.skySpy && droneRidPoint(detection) != null)
+                          DAction(
+                            icon: Icons.my_location,
+                            label: 'Follow on map',
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              detectionFollowOnMap(host, ref, detection);
+                            },
+                          ),
+                        if (detection.engine == Engine.skySpy)
+                          DAction(
+                            key: const Key('detail-drone-page'),
+                            icon: Icons.flight,
+                            label: ref.watch(droneTagsProvider)[droneIdOf(detection)]?.label ??
+                                'Drone page, tag and log',
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              Navigator.of(host).push(MaterialPageRoute<void>(
+                                  builder: (_) => DronePage(id: droneIdOf(detection))));
+                            },
+                          ),
+                        if (canRing) trackerRingAction(ctx, ref, detection.macAddress),
+                        if (detection.isBleDetection && watchMacKey(detection.macAddress).isNotEmpty)
+                          if (isWatchedMac(ref.watch(watchlistProvider).entries, detection.macAddress))
+                            const DAction(
+                              icon: Icons.notifications_active,
+                              label: 'On your watchlist',
+                              onTap: null,
+                            )
+                          else
+                            DAction(
+                              icon: Icons.add_alert_outlined,
+                              label: 'Alert when a board hears it',
+                              onTap: () => flagDeviceAsDetection(
+                                  host, ref, detection.macAddress, detectionHeadline(detection)),
+                            ),
+                        if (detection.method == 'evil_twin' ||
+                            detection.method == 'karma' ||
+                            detection.method == 'wifi_ap')
+                          DAction(
+                            icon: Icons.travel_explore,
+                            label: 'Check this AP on WiGLE',
+                            onTap: () => _wigleLookup(ctx, ref, detection),
+                          ),
+                        if (detection.method == 'wifi_ap' && detection.ssid.trim().isNotEmpty)
+                          if (ref.watch(trustedNetworksProvider).isTrusted(detection.ssid))
+                            const DAction(
+                              icon: Icons.verified_user,
+                              label: 'Trusted network',
+                              onTap: null,
+                            )
+                          else
+                            DAction(
+                              icon: Icons.verified_user_outlined,
+                              label: 'Trust this network',
+                              onTap: () => trustNetwork(ref, detection.ssid),
+                            ),
+                        ?deviceMuteAction(ctx, ref, detection.macAddress),
+                        DAction(
+                          icon: Icons.edit_note,
+                          label: 'Name, group and notes',
+                          onTap: () => showDeviceNotesEditor(ctx, ref, detection.macAddress),
+                        ),
+                        DAction(
+                          icon: Icons.ios_share,
+                          label: 'Export this device',
+                          onTap: () => showDeviceExport(ctx, ref, detection.macAddress),
+                        ),
+                        DAction(
+                          icon: Icons.copy,
+                          label: 'Copy',
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: detection.macAddress.toUpperCase()));
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(host).showSnackBar(
+                              SnackBar(
+                                content: Text('MAC copied', style: TextStyle(color: t.textPrimary)),
+                                backgroundColor: t.surfaceLight,
+                                duration: const Duration(seconds: 1),
+                              ),
+                            );
+                          },
+                        ),
+                        DAction(
+                          icon: Icons.delete_outline,
+                          label: 'Delete',
+                          danger: true,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            if (onDelete != null) {
+                              onDelete();
+                              return;
+                            }
+                            ref.read(appStateProvider).removeDetectionGroup(detection);
+                            ref.read(wardriveProvider).removeDetectionGroup(detection);
+                          },
+                        ),
+                      ]),
+                    ),
                     _DetectionInsights(detection: detection, t: t),
                     _DetailSummary(
                         detection: detection,
                         t: t,
                         manufacturer: vendor,
                         nodeLabel: nodeLabel),
-                    DeviceMuteButton(mac: detection.macAddress),
                     if (detection.odid?.uavId != null &&
                         detection.odid!.uavId!.isNotEmpty)
                       _FaaLookupTile(
@@ -874,177 +1011,9 @@ void showDetectionDetails(
                           );
                         },
                       ),
+                    const SizedBox(height: 16),
                   ],
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!isZigbee)
-                    ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        detectionStartFoxhunt(host, ref, detection);
-                      },
-                      child: Row(
-                        children: [
-                          const Expanded(child: Text('Foxhunt this device')),
-                          Icon(Icons.arrow_forward, size: 18, color: t.buttonMark),
-                        ],
-                      ),
-                    ),
-                  if (detection.method == 'evil_twin' ||
-                      detection.method == 'karma' ||
-                      detection.method == 'wifi_ap') ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.travel_explore, size: 18),
-                      label: const Text('Check this AP on WiGLE'),
-                      onPressed: () => _wigleLookup(ctx, ref, detection),
-                    ),
-                  ],
-                  if (detection.method == 'wifi_ap' && detection.ssid.trim().isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Consumer(
-                      builder: (_, r, _) {
-                        final trusted = r.watch(trustedNetworksProvider).isTrusted(detection.ssid);
-                        return OutlinedButton.icon(
-                          icon: Icon(trusted ? Icons.verified_user : Icons.verified_user_outlined, size: 18),
-                          label: Text(trusted ? 'Trusted network' : 'Trust this network'),
-                          onPressed: trusted ? null : () => trustNetwork(ref, detection.ssid),
-                        );
-                      },
-                    ),
-                  ],
-                  if (detection.isBleDetection && watchMacKey(detection.macAddress).isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Consumer(
-                      builder: (_, r, _) {
-                        final watched = isWatchedMac(r.watch(watchlistProvider).entries, detection.macAddress);
-                        return OutlinedButton.icon(
-                          icon: Icon(watched ? Icons.notifications_active : Icons.add_alert_outlined, size: 18),
-                          label: Text(watched ? 'On your watchlist' : 'Alert when a board hears it'),
-                          onPressed: watched
-                              ? null
-                              : () => flagDeviceAsDetection(host, ref, detection.macAddress, detectionHeadline(detection)),
-                        );
-                      },
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.edit_note, size: 18),
-                    label: const Text('Name, group and notes'),
-                    onPressed: () => showDeviceNotesEditor(ctx, ref, detection.macAddress),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.ios_share, size: 18),
-                    label: const Text('Export this device'),
-                    onPressed: () => showDeviceExport(ctx, ref, detection.macAddress),
-                  ),
-                  if (canRing) ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.volume_up, size: 18),
-                      label: Text(ref.read(rxOnlyProvider) == true ? 'Play a sound (off: Receive only)' : 'Make it play a sound'),
-                      onPressed: ref.read(rxOnlyProvider) == true ? null : () => _ringTracker(ctx, ref, detection.macAddress),
-                    ),
-                  ],
-                  if (detection.engine == Engine.skySpy) ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      key: const Key('detail-drone-page'),
-                      icon: const Icon(Icons.flight, size: 18),
-                      label: Text(ref.watch(droneTagsProvider)[droneIdOf(detection)]?.label ??
-                          'Drone page, tag and log'),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        Navigator.of(host).push(MaterialPageRoute<void>(
-                            builder: (_) => DronePage(id: droneIdOf(detection))));
-                      },
-                    ),
-                  ],
-                  if (detection.engine == Engine.skySpy && droneRidPoint(detection) != null) ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.my_location, size: 18),
-                      label: const Text('Follow on map'),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        detectionFollowOnMap(host, ref, detection);
-                      },
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      if (showMapAction && detection.latitude != null) ...[
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              if (onShowMap != null) {
-                                onShowMap();
-                              } else {
-                                detectionZoomOnMap(host, ref, detection);
-                              }
-                            },
-                            child: const Text('Map'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(
-                                text: detection.macAddress.toUpperCase()));
-                            Navigator.pop(ctx);
-                            ScaffoldMessenger.of(host).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'MAC copied',
-                                  style: TextStyle(color: t.textPrimary),
-                                ),
-                                backgroundColor: t.surfaceLight,
-                                duration: const Duration(seconds: 1),
-                              ),
-                            );
-                          },
-                          child: const Text('Copy'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.error,
-                            side: BorderSide(color: AppTheme.error),
-                          ),
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            if (onDelete != null) {
-                              onDelete();
-                              return;
-                            }
-                            ref
-                                .read(appStateProvider)
-                                .removeDetectionGroup(detection);
-                            ref
-                                .read(wardriveProvider)
-                                .removeDetectionGroup(detection);
-                          },
-                          child: const Text('Delete'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ),
             ),
           ],
