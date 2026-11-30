@@ -1246,14 +1246,15 @@ static uint8_t otaSendOne(const esp_partition_t* src, uint8_t idx, const char* i
     if (s->recv >= chunks) { *aux = 1; return 0; }
     return MESH_FW_FAIL_STALLED;
 }
-static void otaTargetTaskFn(void* arg) {
-    (void)arg;
+static void (*g_otaNodeResult)(uint8_t i, uint8_t code, uint8_t aux) = nullptr;
+static void otaRunTargets(void) {
     const esp_partition_t* src = esp_ota_get_next_update_partition(NULL);
     uint8_t ok = 0, bad = 0;
     for (uint8_t i = 0; i < g_otaTargetN; i++) {
         const char* id = g_otaTargets[i];
         uint8_t aux = 0;
         uint8_t r = src ? otaSendOne(src, i, id, &aux) : MESH_FW_FAIL_NO_IMAGE;
+        if (g_otaNodeResult) g_otaNodeResult(i, r, aux);
         if (r == 0) {
             ok++;
             otaNodeEvent(MESH_FW_EV_NODE_DONE, i, id, aux, g_otaTotalChunks, g_otaTotalChunks);
@@ -1263,18 +1264,130 @@ static void otaTargetTaskFn(void* arg) {
         if (r == MESH_FW_FAIL_STOPPED || r == MESH_FW_FAIL_STALLED || r == MESH_FW_FAIL_REFUSED) otaSendAbort(id);
         otaNodeEvent(MESH_FW_EV_NODE_FAIL, i, id, r, 0, g_otaTotalChunks);
         if (r == MESH_FW_FAIL_STOPPED) {
-            for (uint8_t j = i + 1; j < g_otaTargetN; j++) otaNodeEvent(MESH_FW_EV_NODE_FAIL, j, g_otaTargets[j], r, 0, g_otaTotalChunks);
+            for (uint8_t j = i + 1; j < g_otaTargetN; j++) {
+                if (g_otaNodeResult) g_otaNodeResult(j, r, 0);
+                otaNodeEvent(MESH_FW_EV_NODE_FAIL, j, g_otaTargets[j], r, 0, g_otaTotalChunks);
+            }
             bad += g_otaTargetN - i - 1;
             break;
         }
     }
     otaNodeEvent(MESH_FW_EV_RUN_END, g_otaTargetN, "    ", ok, bad, g_otaTotalChunks);
     Serial.printf("[MESH-OTA-MGR] targeted send finished ok=%u bad=%u\n", ok, bad);
+}
+static void otaTargetTaskFn(void* arg) {
+    (void)arg;
+    otaRunTargets();
     g_otaTargetN = 0;
     g_otaInitRunning = false;
     g_otaInitTask = NULL;
     vTaskDelete(NULL);
 }
+
+#ifdef OUISPY_ROLE_MANAGER
+#define MESH_FW_RELAY_NS "ouispy-mfw"
+
+bool meshFwRelaySave(const uint8_t* ids4, uint8_t n, uint32_t size, uint32_t crc, uint32_t ver) {
+    if (n == 0 || n > MESH_FW_MAX_TARGETS) return false;
+    Preferences p;
+    if (!p.begin(MESH_FW_RELAY_NS, false)) return false;
+    p.putBytes("ids", ids4, (size_t)n * (MESH_NODE_ID_LEN - 1));
+    p.putUChar("n", n);
+    p.putULong("size", size);
+    p.putULong("crc", crc);
+    p.putULong("ver", ver);
+    p.putBool("pend", true);
+    p.remove("res");
+    p.end();
+    return true;
+}
+
+bool meshFwRelayRunPending(void) {
+    uint8_t ids[MESH_FW_MAX_TARGETS * (MESH_NODE_ID_LEN - 1)];
+    uint8_t n = 0;
+    uint32_t size = 0, crc = 0, ver = 0;
+    {
+        Preferences p;
+        if (!p.begin(MESH_FW_RELAY_NS, false)) return false;
+        bool pend = p.getBool("pend", false);
+        n = p.getUChar("n", 0);
+        size = p.getULong("size", 0);
+        crc = p.getULong("crc", 0);
+        ver = p.getULong("ver", 0);
+        size_t got = p.getBytes("ids", ids, sizeof(ids));
+        p.putBool("pend", false);
+        if (pend) p.putBool("inprog", true);
+        p.end();
+        if (!pend || n == 0 || n > MESH_FW_MAX_TARGETS || got != (size_t)n * (MESH_NODE_ID_LEN - 1) || size == 0) return false;
+    }
+    g_otaSize = size; g_otaCrc = crc; g_otaVer = ver;
+    for (uint8_t i = 0; i < n; i++) {
+        memcpy(g_otaTargets[i], ids + (size_t)i * (MESH_NODE_ID_LEN - 1), MESH_NODE_ID_LEN - 1);
+        g_otaTargets[i][MESH_NODE_ID_LEN - 1] = 0;
+    }
+    g_otaTargetN = n;
+    g_otaStop = false;
+    g_otaInitRunning = true;
+    Serial.printf("[MESH-OTA-MGR] node update with Bluetooth off: %u node(s), %u bytes, heap=%u\n", n,
+                  (unsigned)size, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    static uint8_t res[MESH_FW_MAX_TARGETS * 6];
+    static uint8_t resN = 0;
+    resN = n;
+    for (uint8_t i = 0; i < n; i++) {
+        memcpy(res + i * 6, g_otaTargets[i], MESH_NODE_ID_LEN - 1);
+        res[i * 6 + 4] = MESH_FW_FAIL_RESTARTED;
+        res[i * 6 + 5] = 0;
+    }
+    g_otaNodeResult = [](uint8_t i, uint8_t code, uint8_t aux) {
+        if (i >= resN) return;
+        res[i * 6 + 4] = code;
+        res[i * 6 + 5] = aux;
+        Preferences rp;
+        if (rp.begin(MESH_FW_RELAY_NS, false)) {
+            rp.putBytes("res", res, (size_t)resN * 6);
+            rp.end();
+        }
+    };
+    otaRunTargets();
+    g_otaNodeResult = nullptr;
+    Preferences p;
+    if (p.begin(MESH_FW_RELAY_NS, false)) {
+        p.putBool("inprog", false);
+        p.end();
+    }
+    g_otaTargetN = 0;
+    g_otaInitRunning = false;
+    return true;
+}
+
+uint8_t meshFwRelayTakeResults(uint8_t* res6, uint8_t max) {
+    Preferences p;
+    if (!p.begin(MESH_FW_RELAY_NS, false)) return 0;
+    size_t len = p.getBytesLength("res");
+    uint8_t n = 0;
+    if (len > 0 && len % 6 == 0 && len / 6 <= max) {
+        n = (uint8_t)(len / 6);
+        if (p.getBytes("res", res6, len) != len) n = 0;
+    }
+    if (len > 0) p.remove("res");
+    if (n == 0 && p.getBool("inprog", false)) {
+        uint8_t ids[MESH_FW_MAX_TARGETS * (MESH_NODE_ID_LEN - 1)];
+        uint8_t cnt = p.getUChar("n", 0);
+        if (cnt > max) cnt = max;
+        if (p.getBytes("ids", ids, sizeof(ids)) >= (size_t)cnt * (MESH_NODE_ID_LEN - 1)) {
+            for (uint8_t i = 0; i < cnt; i++) {
+                memcpy(res6 + i * 6, ids + (size_t)i * (MESH_NODE_ID_LEN - 1), MESH_NODE_ID_LEN - 1);
+                res6[i * 6 + 4] = MESH_FW_FAIL_RESTARTED;
+                res6[i * 6 + 5] = 0;
+            }
+            n = cnt;
+        }
+    }
+    p.putBool("inprog", false);
+    p.end();
+    return n;
+}
+#endif
 uint8_t meshOtaSendTargets(const uint8_t* ids4, uint8_t n, uint32_t size, uint32_t crc, uint32_t fw_version) {
     if (n == 0 || n > MESH_FW_MAX_TARGETS || size == 0) return MESH_FW_FAIL_ARGS;
     if (g_otaInitRunning) return MESH_FW_FAIL_BUSY;
@@ -1853,7 +1966,16 @@ static void meshProcessRxPacket(const uint8_t* macAddr, const uint8_t* data, int
     }
     if (plainLen == sizeof(MeshOtaTargetBeginPacket) && plainBuf[0] == MESH_PKT_OTA_BEGIN) {
         MeshOtaTargetBeginPacket t; memcpy(&t, plainBuf, sizeof(t));
-        if (memcmp(t.target_node_id, localNodeId, MESH_NODE_ID_LEN - 1) == 0) otaRxBegin(&t.begin);
+        if (memcmp(t.target_node_id, localNodeId, MESH_NODE_ID_LEN - 1) == 0) {
+            otaRxBegin(&t.begin);
+        } else if (g_otaRx.active) {
+            if (g_otaRx.handle) esp_ota_abort(g_otaRx.handle);
+            g_otaRx.active = false;
+            Serial.printf("[MESH-OTA-RX] manager moved on to %.4s -> drop stale session, restart\n",
+                          t.target_node_id);
+            delay(200);
+            esp_restart();
+        }
         return;
     }
     if (plainLen == sizeof(MeshOtaAbortPacket) && plainBuf[0] == MESH_PKT_OTA_ABORT) {

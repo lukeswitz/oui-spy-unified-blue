@@ -207,6 +207,12 @@ class _MeshFirmwareScreenState extends ConsumerState<MeshFirmwareScreen> {
           for (final id in nodes) _nodeRow(t, fw, app, id, fits[id]),
           const SizedBox(height: 12),
           if (fw.step == MeshFwStep.staging) _stagingBlock(t, fw),
+          if (fw.restarting && fw.step == MeshFwStep.sending)
+            Padding(
+              key: const Key('mesh-fw-restarting'),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(fw.stageNote, style: TextStyle(color: t.textSecondary, fontSize: 12)),
+            ),
           if (fw.runError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),

@@ -101,6 +101,8 @@ abstract class MeshFwLink {
   Future<void> send(int version, List<String> ids);
   Future<void> stop();
   Future<void> abortStage();
+  Future<void> status();
+  Stream<bool> get linkReady;
   String? get stageError;
 }
 
@@ -130,6 +132,27 @@ class BleMeshFwLink implements MeshFwLink {
   @override
   Future<void> abortStage() => _ota.abort();
   @override
+  Future<void> status() => _ble.meshFwStatus();
+  @override
+  Stream<bool> get linkReady {
+    StreamSubscription<NodeConnectionState>? down;
+    StreamSubscription<void>? up;
+    late final StreamController<bool> c;
+    c = StreamController<bool>.broadcast(
+      onListen: () {
+        down = _ble.connectionState.listen((s) {
+          if (s != NodeConnectionState.ready) c.add(false);
+        });
+        up = _ble.systemControlReady.listen((_) => c.add(true));
+      },
+      onCancel: () {
+        down?.cancel();
+        up?.cancel();
+      },
+    );
+    return c.stream;
+  }
+  @override
   String? get stageError => _lastError;
 }
 
@@ -137,9 +160,13 @@ class MeshFirmwareController extends ChangeNotifier {
   MeshFirmwareController(this._link, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now {
     _events = _link.events.listen(_onEvent);
     _stage = _link.stageProgress.listen(_onStage);
+    _ready = _link.linkReady.listen(_onLinkReady);
   }
 
   static const Duration stallAfter = Duration(seconds: 60);
+  static const Duration restartPerNode = Duration(minutes: 4);
+  late final StreamSubscription<bool> _ready;
+  bool restarting = false;
 
   final MeshFwLink _link;
   final DateTime Function() _clock;
@@ -261,19 +288,37 @@ class MeshFirmwareController extends ChangeNotifier {
   void checkStall() {
     if (step != MeshFwStep.sending) return;
     final last = _lastEventAt;
-    if (last == null || _clock().difference(last) < stallAfter) return;
+    final limit = restarting ? restartPerNode * runs.length + stallAfter : stallAfter;
+    if (last == null || _clock().difference(last) < limit) return;
     for (final r in runs) {
       if (r.state == NodeRunState.waiting || r.state == NodeRunState.sending) {
         r.state = NodeRunState.failed;
         r.reason = 'The manager stopped answering';
       }
     }
-    _finish(error: 'The manager stopped answering for ${stallAfter.inSeconds} s');
+    _finish(error: restarting
+        ? 'The manager did not come back after restarting to send'
+        : 'The manager stopped answering for ${stallAfter.inSeconds} s');
+  }
+
+  void _onLinkReady(bool ready) {
+    if (step != MeshFwStep.sending) return;
+    if (!ready) {
+      if (!restarting) {
+        restarting = true;
+        stageNote = 'The manager went quiet. It may be restarting to send with Bluetooth off; '
+            'the app asks for the results when it reconnects.';
+        notifyListeners();
+      }
+      return;
+    }
+    if (restarting) _link.status().catchError((Object _) {});
   }
 
   void _finish({String? error}) {
     _watch?.cancel();
     _watch = null;
+    restarting = false;
     step = MeshFwStep.finished;
     if (error != null) runError = error;
     notifyListeners();
@@ -301,6 +346,10 @@ class MeshFirmwareController extends ChangeNotifier {
     switch (e.kind) {
       case MeshFwKind.staged:
         return;
+      case MeshFwKind.restarting:
+        restarting = true;
+        stageNote = 'The manager restarts with Bluetooth off to send to the nodes, then reconnects. '
+            'Allow about 4 minutes per node.';
       case MeshFwKind.nodeBegin:
         final r = _run(e.nodeId);
         if (r == null) return;
@@ -349,6 +398,7 @@ class MeshFirmwareController extends ChangeNotifier {
     _watch?.cancel();
     _events.cancel();
     _stage.cancel();
+    _ready.cancel();
     super.dispose();
   }
 }

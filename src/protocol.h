@@ -439,6 +439,7 @@ bool   melodyLookup(uint8_t engine, uint8_t method, uint8_t* n, uint8_t notes[][
 #define MESH_FW_EV_NODE_DONE      0x03
 #define MESH_FW_EV_NODE_FAIL      0x04
 #define MESH_FW_EV_RUN_END        0x05
+#define MESH_FW_EV_RESTARTING     0x06   // low-RAM manager reboots to send with Bluetooth off; count = nodes
 #define MESH_FW_FAIL_NO_IMAGE     0x01
 #define MESH_FW_FAIL_BUSY         0x02
 #define MESH_FW_FAIL_NO_ANSWER    0x03
@@ -446,6 +447,7 @@ bool   melodyLookup(uint8_t engine, uint8_t method, uint8_t* n, uint8_t notes[][
 #define MESH_FW_FAIL_STALLED      0x05
 #define MESH_FW_FAIL_STOPPED      0x06
 #define MESH_FW_FAIL_ARGS         0x07
+#define MESH_FW_FAIL_RESTARTED    0x08   // the manager restarted before the send finished
 #define MESH_FW_MAX_TARGETS       8
 #define OTA_DFU_FLAG_STAGE_MESH   0x01
 #define OTA_DFU_ST_STAGED         0xFE

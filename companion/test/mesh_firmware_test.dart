@@ -68,6 +68,12 @@ class FakeLink implements MeshFwLink {
   Future<void> stop() async => stopped = true;
   @override
   Future<void> abortStage() async => aborted = true;
+  final ready$ = StreamController<bool>.broadcast();
+  int statusAsks = 0;
+  @override
+  Future<void> status() async => statusAsks++;
+  @override
+  Stream<bool> get linkReady => ready$.stream;
   @override
   String? get stageError => 'refused';
 
@@ -221,6 +227,42 @@ void main() {
       expect(c.step, MeshFwStep.finished);
       expect(c.runError, 'refused');
       expect(link.sentIds, isNull);
+    });
+
+    test('a low-RAM manager restarts to send, and its saved results finish the run after reconnect', () async {
+      await c.start(['A1B2', 'C3D4']);
+      link.emit(ev(6, count: 2, id: '    '));
+      await Future<void>.delayed(Duration.zero);
+      expect(c.restarting, isTrue);
+      expect(c.step, MeshFwStep.sending);
+      link.ready$.add(false);
+      link.ready$.add(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(link.statusAsks, 1);
+      link.emit(ev(3, idx: 0, count: 2, id: 'A1B2'));
+      link.emit(ev(4, idx: 1, count: 2, id: 'C3D4', aux: 3));
+      link.emit(ev(5, count: 2, id: '    ', aux: 1, recv: 1));
+      await Future<void>.delayed(Duration.zero);
+      expect(c.runs[0].state, NodeRunState.done);
+      expect(c.runs[1].state, NodeRunState.failed);
+      expect(c.runs[1].reason, 'No answer from the node');
+      expect(c.step, MeshFwStep.finished);
+      expect(c.restarting, isFalse);
+    });
+
+    test('a link drop mid-send waits for the manager and asks for results when it is back', () async {
+      await c.start(['A1B2']);
+      link.ready$.add(false);
+      await Future<void>.delayed(Duration.zero);
+      expect(c.restarting, isTrue);
+      link.ready$.add(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(link.statusAsks, 1);
+      link.emit(ev(4, idx: 0, count: 1, id: 'A1B2', aux: 8));
+      link.emit(ev(5, count: 1, id: '    ', recv: 1));
+      await Future<void>.delayed(Duration.zero);
+      expect(c.runs[0].reason, 'The manager restarted before it finished');
+      expect(c.step, MeshFwStep.finished);
     });
 
     test('the manager refusing the send fails every row', () async {

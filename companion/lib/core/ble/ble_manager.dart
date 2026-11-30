@@ -194,6 +194,10 @@ class BleManager {
 
   final _meshFwStream = StreamController<MeshFwEvent>.broadcast();
   Stream<MeshFwEvent> get meshFwEvents => _meshFwStream.stream;
+  final _systemControlReady = StreamController<void>.broadcast();
+
+  /// Fires once the system control characteristic is subscribed after a connect.
+  Stream<void> get systemControlReady => _systemControlReady.stream;
 
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
@@ -1391,6 +1395,7 @@ class BleManager {
 
     if (_systemControl != null) {
       await _systemControl!.setNotifyValue(true);
+      _systemControlReady.add(null);
       _subscriptions.add(
         _systemControl!.onValueReceived.listen((data) {
           if (data.isEmpty) return;

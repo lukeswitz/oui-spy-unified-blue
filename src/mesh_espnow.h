@@ -170,6 +170,11 @@ void meshOtaSetProgressCb(void (*cb)(uint8_t phase, uint8_t pct, uint8_t done, u
 typedef void (*MeshOtaNodeCb)(uint8_t ev, uint8_t idx, uint8_t count, const char* id, uint8_t aux, uint16_t recv, uint16_t total);
 void meshOtaSetNodeCb(MeshOtaNodeCb cb);
 uint8_t meshOtaSendTargets(const uint8_t* ids4, uint8_t n, uint32_t size, uint32_t crc, uint32_t fw_version);
+#ifdef OUISPY_ROLE_MANAGER
+bool meshFwRelaySave(const uint8_t* ids4, uint8_t n, uint32_t size, uint32_t crc, uint32_t ver);
+bool meshFwRelayRunPending(void);
+uint8_t meshFwRelayTakeResults(uint8_t* res6, uint8_t max);
+#endif
 void meshOtaStop(void);
 
 #ifdef OUISPY_NETCOUNT

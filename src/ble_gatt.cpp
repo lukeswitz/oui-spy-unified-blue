@@ -2253,6 +2253,24 @@ static void meshFwStatusNotify(void) {
                       (uint8_t)size, (uint8_t)(size >> 8), (uint8_t)(size >> 16), (uint8_t)(size >> 24), 0,
                       (uint8_t)crc, (uint8_t)(crc >> 8), (uint8_t)(crc >> 16), (uint8_t)(crc >> 24) };
     notifyChr(chrSystemControl, b, sizeof(b));
+    uint8_t res[MESH_FW_MAX_TARGETS * 6];
+    uint8_t n = meshFwRelayTakeResults(res, MESH_FW_MAX_TARGETS);
+    if (n == 0) return;
+    uint8_t ok = 0, bad = 0;
+    for (uint8_t i = 0; i < n; i++) {
+        char id[MESH_NODE_ID_LEN] = {};
+        memcpy(id, res + i * 6, MESH_NODE_ID_LEN - 1);
+        uint8_t code = res[i * 6 + 4];
+        if (code == 0) {
+            ok++;
+            meshFwNodeCb(MESH_FW_EV_NODE_DONE, i, n, id, res[i * 6 + 5], 0, 0);
+        } else {
+            bad++;
+            meshFwNodeCb(MESH_FW_EV_NODE_FAIL, i, n, id, code, 0, 0);
+        }
+    }
+    meshFwNodeCb(MESH_FW_EV_RUN_END, n, n, "    ", ok, bad, 0);
+    Serial.printf("[MESH-OTA-MGR] reported saved results ok=%u bad=%u\n", ok, bad);
 }
 
 static void meshFwCommand(const uint8_t* d, size_t len) {
@@ -2268,8 +2286,24 @@ static void meshFwCommand(const uint8_t* d, size_t len) {
         if (!otaStagedImage(&size, &crc)) {
             reason = MESH_FW_FAIL_NO_IMAGE;
         } else {
+#ifdef OUISPY_LOWRAM
+            if (meshFwRelaySave(d + 6, n, size, crc, ver)) {
+                meshFwNodeCb(MESH_FW_EV_RESTARTING, 0, n, "    ", 0, 0, 0);
+                Serial.printf("[MESH-OTA-MGR] restarting to send to %u node(s) with Bluetooth off\n", n);
+                static esp_timer_handle_t restartTimer = nullptr;
+                if (!restartTimer) {
+                    esp_timer_create_args_t args = {};
+                    args.callback = [](void*) { esp_restart(); };
+                    args.name = "mfw_restart";
+                    esp_timer_create(&args, &restartTimer);
+                }
+                if (restartTimer && esp_timer_start_once(restartTimer, 800000) == ESP_OK) return;
+                esp_restart();
+            }
+#else
             reason = meshOtaSendTargets(d + 6, n, size, crc, ver);
             if (reason == 0) return;
+#endif
         }
     }
     meshFwNodeCb(MESH_FW_EV_RUN_END, 0, 0, "    ", reason, 0, 0);
@@ -3074,8 +3108,15 @@ static void wifiOtaNotifyTrampoline(const uint8_t* data, size_t len) {
     notifyChr(chrSystemControl, data, len);
 }
 
+static void bleHeapStep(const char* step) {
+    Serial.printf("[HEAP] %-12s free=%u largest=%u\n", step,
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+}
+
 void bleGattInit(void) {
     Serial.println("[BLE] Initializing NimBLE...");
+    bleHeapStep("gatt start");
     if (!chrDetMutex) chrDetMutex = xSemaphoreCreateMutex();
 #ifdef OUISPY_ROLE_MANAGER
     mgrAutoPcapLoad();
@@ -3114,7 +3155,9 @@ void bleGattInit(void) {
 #endif
         bleStableBtIdentity();
 #endif
+        bleHeapStep("before nimble");
         NimBLEDevice::init(devName);
+        bleHeapStep("nimble init");
         Serial.printf("[BLE] device name: %s\n", devName);
 #if OUISPY_BLE_SECURE
         NimBLEDevice::setSecurityAuth(true, true, true);
@@ -3368,6 +3411,7 @@ void bleGattInit(void) {
 #endif
 #endif
 
+    bleHeapStep("gatt chars");
     otaInit();
     otaSetNotifyCallback(dfuNotifyTrampoline);
     wifiOtaSetNotifyCallback(wifiOtaNotifyTrampoline);
@@ -3411,8 +3455,10 @@ void bleGattInit(void) {
     }
 #endif
     Serial.println("[BLE] GATT server started");
+    bleHeapStep("adv started");
 #ifdef OUISPY_USB_LINK
     usbLinkInit();
+    bleHeapStep("usb link");
 #endif
 }
 

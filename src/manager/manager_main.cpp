@@ -115,6 +115,15 @@ static void heartbeatTask(void*) {
     }
 }
 
+static TaskHandle_t g_detNotifyTask = nullptr;
+static TaskHandle_t g_hbTask = nullptr;
+
+static void bootHeap(const char* step) {
+    Serial.printf("[HEAP] %-12s free=%u largest=%u\n", step,
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+}
+
 void setup() {
 #ifdef OUISPY_USB_LINK
     Serial.setRxBufferSize(USB_LINK_RX_BUFFER);
@@ -129,6 +138,7 @@ void setup() {
     Serial.println("  OUI-SPY MANAGER (WROOM) — BLE+mesh");
     Serial.println("========================================");
     Serial.printf("[VERSION] OUI-SPY FW=%s (0x%06X)\n", FW_VERSION, FW_VERSION_NUM);
+    Serial.printf("[BOOT] reset reason=%d\n", (int)esp_reset_reason());
 
     opsecRandomizeBaseMac();
 
@@ -184,9 +194,30 @@ void setup() {
         }
     }
 
+    bootHeap("mesh init");
+    {
+        MeshConfig rcfg = {};
+        rcfg.enabled = 1;
+        rcfg.encryption_enabled = 0;
+        rcfg.peer_count = 0;
+        Preferences p;
+        bool pend = p.begin("ouispy-mfw", true) && p.getBool("pend", false);
+        p.end();
+        if (pend) {
+            meshEnable(&rcfg);
+            if (meshFwRelayRunPending()) {
+                Serial.println("[BOOT] node update finished -> reboot to normal");
+                delay(500);
+                esp_restart();
+            }
+        }
+    }
     melodyInit();
+    bootHeap("melody");
     bleGattInit();
+    bootHeap("ble gatt");
     ignoreListInit();
+    bootHeap("ignore list");
 
     {
         Preferences p;
@@ -203,20 +234,23 @@ void setup() {
         cfg.peer_count = 0;
         meshEnable(&cfg);
     }
+    bootHeap("mesh enable");
 
 #ifdef OUISPY_MGR_DET_TEST
     offlineScanEnabledSetFromPref(true);
 #endif
     bleGattMgrRestoreOffline();
+    bootHeap("restore");
 
-    xTaskCreatePinnedToCore(detectionNotifyTask, "det_notify", 4096, NULL, 2, NULL, 1);
-    xTaskCreatePinnedToCore(heartbeatTask,       "hb",         6144, NULL, 1, NULL, 1);
+    xTaskCreatePinnedToCore(detectionNotifyTask, "det_notify", 4096, NULL, 2, &g_detNotifyTask, 1);
+    xTaskCreatePinnedToCore(heartbeatTask,       "hb",         6144, NULL, 1, &g_hbTask, 1);
+    bootHeap("tasks");
 
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
     Serial.printf("[INIT] MAC %02X:%02X:%02X:%02X:%02X:%02X ch=%d heap=%u\n",
         mac[0],mac[1],mac[2],mac[3],mac[4],mac[5], (int)meshChannel(), (unsigned)ESP.getFreeHeap());
-    Serial.println("[INIT] *** MANAGER READY ***");
+    Serial.printf("[INIT] *** MANAGER READY *** reset reason=%d\n", (int)esp_reset_reason());
     Serial.println("[INIT] NOTE: MANAGER is a coordinator/aggregator and does NOT scan or detect on its own.");
     Serial.println("[INIT] For standalone detection flash NODE firmware; MANAGER needs 1+ NODE(s) meshed to it.");
 #ifdef OUISPY_WIGLE_OFFLINE_SELFTEST
@@ -231,6 +265,19 @@ void loop() {
     otaTrialTick();
     meshChanPersistTick();
     delay(50);
+    static uint32_t stackLogMs = 0;
+    if (millis() - stackLogMs >= 60000) {
+        stackLogMs = millis();
+        static const char* const kTasks[] = {"det_notify", "hb", "nimble_host", "btController", "loopTask",
+                                             "meshRxWk", "meshRetry", "meshTx", "meshSched", "usbLink",
+                                             "pcapBleFlush", "trkRing", "esp_timer", "wifi"};
+        Serial.print("[STACK]");
+        for (const char* n : kTasks) {
+            TaskHandle_t h = xTaskGetHandle(n);
+            if (h) Serial.printf(" %s=%u", n, (unsigned)uxTaskGetStackHighWaterMark(h));
+        }
+        Serial.printf(" heap_min=%u\n", (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+    }
 #ifdef OUISPY_WD_CYCLE_TEST
     bleGattWdCycleTick();
 #endif

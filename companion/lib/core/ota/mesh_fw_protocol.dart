@@ -32,7 +32,7 @@ class MeshFwProtocol {
   static Uint8List encodeStatus() => _cmd([subStatus]);
 }
 
-enum MeshFwKind { staged, nodeBegin, nodeProgress, nodeDone, nodeFail, runEnd }
+enum MeshFwKind { staged, nodeBegin, nodeProgress, nodeDone, nodeFail, runEnd, restarting }
 
 enum MeshFwFail {
   none,
@@ -42,7 +42,8 @@ enum MeshFwFail {
   refused,
   stalled,
   stopped,
-  args;
+  args,
+  restarted;
 
   static MeshFwFail of(int code) => code > 0 && code < MeshFwFail.values.length ? MeshFwFail.values[code] : MeshFwFail.none;
 
@@ -55,6 +56,7 @@ enum MeshFwFail {
         MeshFwFail.stalled => 'The transfer stalled',
         MeshFwFail.stopped => 'Stopped',
         MeshFwFail.args => 'The manager refused the request',
+        MeshFwFail.restarted => 'The manager restarted before it finished',
       };
 }
 
