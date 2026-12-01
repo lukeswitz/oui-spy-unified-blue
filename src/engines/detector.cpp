@@ -177,7 +177,7 @@ static const char* IRAM_ATTR leVendorForMac(const uint8_t* mac) {
 }
 
 static DeauthSender deauthSenders[DEAUTH_SENDER_SLOTS];
-static volatile uint32_t hopSeq = 0;
+static DeauthHopClock deauthHop = {};
 struct JoinTarget {
     uint8_t bssid[6];
     uint8_t sources;
@@ -1173,10 +1173,14 @@ static void detectorJoinFrame(const uint8_t* p, int len, int rssi, uint8_t chann
                  "Join flood at this AP");
 }
 
+static void __attribute__((noinline)) detectorHopEnter(uint8_t channel) {
+    deauthHopEnter(deauthHop, channel, millis());
+}
+
 static void __attribute__((noinline)) detectorDeauthFrame(const uint8_t* p, int len, int rssi, uint8_t channel) {
     uint32_t now = millis();
-    uint32_t gap = deauthStreakGapMs(wifiCoexShouldHop(ENGINE_DETECTOR), channelCount, DWELL_MS);
-    DeauthSender* s = deauthTrackFrame(deauthSenders, DEAUTH_SENDER_SLOTS, p, len, now, hopSeq, DWELL_MS, gap);
+    DeauthSender* s = deauthTrackFrame(deauthSenders, DEAUTH_SENDER_SLOTS, p, len, now, deauthHop.seq, DWELL_MS,
+                                       deauthStreakGapMs(deauthHop));
     if (!s) return;
     DetectionEvent evt = {};
     evt.engine_id = ENGINE_DETECTOR;
@@ -1201,6 +1205,7 @@ static void WIFI_RX_ATTR detectorRulesWifiISR(const uint8_t* p, int len, int rss
 
 static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, uint8_t channel) {
     uint8_t fctl = p[0];
+    if ((sigMask & SIG_DEAUTH) && channel != deauthHop.channel) detectorHopEnter(channel);
     if (sigMask & SIG_CAMERA) detectorCameraFrameISR(p, len, rssi, channel);
     if ((sigMask & SIG_DEAUTH) && (fctl == 0xB0 || fctl == 0x00 || fctl == 0x20)) {
         detectorJoinFrame(p, len, rssi, channel);
@@ -1922,6 +1927,8 @@ static void detectorStart(void) {
     if (!joinTargets) joinTargets = (JoinTarget*)calloc(JOIN_TARGET_SLOTS, sizeof(JoinTarget));
     if (!tagChurn) tagChurn = (TagChurn*)calloc(1, sizeof(TagChurn));
     if (!beaconSeen) beaconSeen = (BeaconSeen*)calloc(BEACON_SEEN_SLOTS, sizeof(BeaconSeen));
+    memset(deauthSenders, 0, sizeof(deauthSenders));
+    deauthHop = {};
     scanning = true;
     dedup.setCooldownMs(engineGetRediscoverMs());
     wifiDedupISR.setCooldownMs(engineGetRediscoverMs());
@@ -1949,7 +1956,6 @@ static void detectorStart(void) {
         channelIdx = 0;
         while (channelIdx < channelCount - 1 && !wifiChanEnabled(channels[channelIdx])) channelIdx++;
         esp_wifi_set_channel(channels[channelIdx], WIFI_SECOND_CHAN_NONE);
-        hopSeq = hopSeq + 1;
         lastChannelHop = millis();
         wifiActive = true;
     }
@@ -2035,7 +2041,6 @@ static void detectorLoop(void) {
             channelIdx = (channelIdx + 1) % channelCount;
         } while (!wifiChanEnabled(channels[channelIdx]) && ++guard < channelCount);
         esp_wifi_set_channel(channels[channelIdx], WIFI_SECOND_CHAN_NONE);
-        hopSeq = hopSeq + 1;
         lastChannelHop = millis();
         if (meshIsEnabled() && channels[channelIdx] == meshChannel()) meshNoteOnHome();
     }
@@ -2267,6 +2272,23 @@ int detectorPortSelfTest(void) {
     pstCheck("join_flood_ignores_retries", !pstPop(&e));
     joinFrames(joinAp3, 0xB0, 0, 40, false, true);
     pstCheck("join_flood_ignores_ap_replies", !pstPop(&e));
+    memset(deauthSenders, 0, sizeof(deauthSenders));
+    const uint8_t deauthAp1[6] = {0x02, 0x30, 0x00, 0x00, 0x00, 0x01};
+    joinFrames(deauthAp1, 0xC0, 0x40, 20, false, false);
+    pstCheck("deauth_ignores_protected", !pstPop(&e));
+    const uint8_t deauthAp2[6] = {0x02, 0x30, 0x00, 0x00, 0x00, 0x02};
+    joinFrames(deauthAp2, 0xC0, 0x08, 20, false, false);
+    pstCheck("deauth_ignores_retransmits", !pstPop(&e));
+    const uint8_t deauthAp3[6] = {0x02, 0x30, 0x00, 0x00, 0x00, 0x03};
+    joinFrames(deauthAp3, 0xC0, 0, 12, false, true);
+    pstCheck("deauth_mass_kick_quiet", !pstPop(&e));
+    const uint8_t deauthAp4[6] = {0x02, 0x30, 0x00, 0x00, 0x00, 0x04};
+    joinFrames(deauthAp4, 0xA0, 0, 12, false, false);
+    bool da = pstPop(&e) && e.method == METHOD_DET_DEAUTH && memcmp(e.mac, deauthAp4, 6) == 0 &&
+              strstr(e.ext.detector.filter_desc, "frames in") != nullptr;
+    pstCheck("deauth_burst_alerts_with_count", da, e.ext.detector.filter_desc);
+    joinFrames(deauthAp4, 0xC0, 0, 12, false, false);
+    pstCheck("deauth_cooldown", !pstPop(&e));
     sigMask = maskBeforeJoin;
 
     uint16_t maskBeforeCam = sigMask;

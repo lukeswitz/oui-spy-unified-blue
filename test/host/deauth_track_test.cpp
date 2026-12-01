@@ -30,11 +30,22 @@ struct Frame {
     uint8_t tx[6];
 };
 
-struct Radio {
-    int channels;
-    bool hopping;
-    int apChannel;
+struct Hop {
+    uint8_t channel;
+    uint32_t dwellMs;
 };
+
+struct Radio {
+    std::vector<Hop> schedule;
+    uint8_t apChannel;
+};
+
+static Radio hopper(const std::vector<uint8_t>& chans, uint32_t dwell, uint8_t ap) {
+    Radio r;
+    for (uint8_t c : chans) r.schedule.push_back({c, dwell});
+    r.apChannel = ap;
+    return r;
+}
 
 struct Result {
     int alerts;
@@ -58,10 +69,19 @@ static Result run(const std::vector<Frame>& frames, const Radio& r) {
     DeauthSender slots[DEAUTH_SENDER_SLOTS];
     std::memset(slots, 0, sizeof(slots));
     Result res = {0, 0, {0}};
-    uint32_t gap = deauthStreakGapMs(r.hopping, r.channels, DWELL);
+    DeauthHopClock clock = {};
+    size_t slot = 0;
+    uint32_t slotStart = 0;
+    bool hopping = !r.schedule.empty();
+    if (hopping) deauthHopEnter(clock, r.schedule[0].channel, 1);
+    else deauthHopEnter(clock, r.apChannel, 1);
     for (const Frame& f : frames) {
-        uint32_t seq = r.hopping ? f.t / DWELL : 0;
-        if (r.hopping && (int)(seq % (uint32_t)r.channels) != r.apChannel) continue;
+        while (hopping && f.t >= slotStart + r.schedule[slot].dwellMs) {
+            slotStart += r.schedule[slot].dwellMs;
+            slot = (slot + 1) % r.schedule.size();
+            deauthHopEnter(clock, r.schedule[slot].channel, slotStart + 1);
+        }
+        if (hopping && r.schedule[slot].channel != r.apChannel) continue;
         uint8_t p[26] = {0};
         p[0] = f.fc0;
         p[1] = f.fc1;
@@ -71,7 +91,8 @@ static Result run(const std::vector<Frame>& frames, const Radio& r) {
         std::memcpy(p + 10, f.tx, 6);
         std::memcpy(p + 16, AP, 6);
         p[24] = 7;
-        DeauthSender* s = deauthTrackFrame(slots, DEAUTH_SENDER_SLOTS, p, 26, f.t + 1, seq, DWELL, gap);
+        DeauthSender* s = deauthTrackFrame(slots, DEAUTH_SENDER_SLOTS, p, 26, f.t + 1, clock.seq, DWELL,
+                                           deauthStreakGapMs(clock));
         if (s) {
             if (res.alerts == 0) {
                 res.firstAlertMs = f.t;
@@ -197,9 +218,22 @@ static std::vector<Frame> rotatingTargets(uint32_t durMs) {
     return v;
 }
 
-static const Radio S3 = {14, true, 5};
-static const Radio C5 = {23, true, 10};
-static const Radio FIXED = {1, false, 0};
+static const std::vector<uint8_t> CH24 = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+static const std::vector<uint8_t> CH_DUAL = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+                                             36, 40, 44, 48, 149, 153, 157, 161, 165};
+
+static Radio wardrive24(uint8_t ap) {
+    Radio r;
+    for (uint8_t c : CH24) r.schedule.push_back({c, (c == 1 || c == 6 || c == 11) ? 300u : 110u});
+    r.apChannel = ap;
+    return r;
+}
+
+static const Radio S3 = hopper(CH24, DWELL, 6);
+static const Radio C5 = hopper(CH_DUAL, DWELL, 40);
+static const Radio WD_PRI = wardrive24(6);
+static const Radio WD_NORM = wardrive24(3);
+static const Radio FIXED = {{}, 6};
 
 static void expectAlert(const char* name, const std::vector<Frame>& f, const Radio& r, const char* radio) {
     Result res = run(f, r);
@@ -218,9 +252,9 @@ static void expectQuiet(const char* name, const std::vector<Frame>& f, const Rad
 
 int main() {
     const uint32_t MIN = 60000;
-    const Radio radios[] = {S3, C5, FIXED};
-    const char* names[] = {"S3hop", "C5hop", "fixed"};
-    for (int i = 0; i < 3; i++) {
+    const Radio radios[] = {S3, C5, WD_PRI, WD_NORM, FIXED};
+    const char* names[] = {"S3hop", "C5hop", "wd-ch6", "wd-ch3", "fixed"};
+    for (int i = 0; i < 5; i++) {
         const Radio& r = radios[i];
         expectAlert("deauther AP target 20/s", deautherApTarget(100, MIN), r, names[i]);
         expectAlert("deauther AP target 10/s", deautherApTarget(200, MIN), r, names[i]);

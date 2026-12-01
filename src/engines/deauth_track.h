@@ -37,8 +37,36 @@ struct DeauthSender {
     uint32_t lastAlert;
 };
 
-static inline uint32_t deauthStreakGapMs(bool hopping, int channels, uint32_t dwellMs) {
-    return hopping ? (uint32_t)channels * dwellMs * 5 / 2 : DEAUTH_FIXED_GAP_MS;
+static const int DEAUTH_HOP_CHANNELS = 32;
+static const uint32_t DEAUTH_MAX_CYCLE_MS = 30000;
+
+struct DeauthHopClock {
+    uint8_t channel;
+    uint8_t known;
+    uint32_t seq;
+    uint32_t cycleMs;
+    uint8_t chans[DEAUTH_HOP_CHANNELS];
+    uint32_t lastEnter[DEAUTH_HOP_CHANNELS];
+};
+
+static inline void deauthHopEnter(DeauthHopClock& c, uint8_t channel, uint32_t now) {
+    c.channel = channel;
+    c.seq++;
+    for (uint8_t i = 0; i < c.known; i++) {
+        if (c.chans[i] != channel) continue;
+        uint32_t period = now - c.lastEnter[i];
+        c.lastEnter[i] = now;
+        if (period <= DEAUTH_MAX_CYCLE_MS) c.cycleMs = c.cycleMs ? (c.cycleMs * 3 + period) / 4 : period;
+        return;
+    }
+    uint8_t slot = c.known < DEAUTH_HOP_CHANNELS ? c.known++ : (uint8_t)(c.seq % DEAUTH_HOP_CHANNELS);
+    c.chans[slot] = channel;
+    c.lastEnter[slot] = now;
+}
+
+static inline uint32_t deauthStreakGapMs(const DeauthHopClock& c) {
+    uint32_t g = c.cycleMs * 5 / 2;
+    return g > DEAUTH_FIXED_GAP_MS ? g : DEAUTH_FIXED_GAP_MS;
 }
 
 static inline DeauthSender* deauthTrackFrame(DeauthSender* t, int n, const uint8_t* p, int len,
