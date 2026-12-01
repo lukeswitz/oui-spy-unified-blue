@@ -513,24 +513,28 @@ class CommandSheetTile extends StatelessWidget {
 }
 
 class CommandSheetGroup extends StatelessWidget {
-  const CommandSheetGroup({super.key, required this.label, required this.child});
+  const CommandSheetGroup({super.key, required this.label, required this.child, this.trailing});
 
   final String label;
   final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final t = AppTheme.of(context);
     final gap = barGap(context);
+    final title = Text(
+      label,
+      style: barLabelStyle(context, t.textDim).copyWith(letterSpacing: 2),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: EdgeInsets.only(bottom: gap, top: gap * 0.5),
-          child: Text(
-            label,
-            style: barLabelStyle(context, t.textDim).copyWith(letterSpacing: 2),
-          ),
+          child: trailing == null
+              ? title
+              : Row(children: [Expanded(child: title), trailing!]),
         ),
         child,
         SizedBox(height: gap * 1.5),
@@ -588,6 +592,42 @@ class CommandChip extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SortDirectionPill extends StatelessWidget {
+  const _SortDirectionPill({required this.ascending, required this.onTap});
+
+  final bool ascending;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTheme.of(context);
+    final style = TextStyle(color: AppTheme.accent, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.6);
+    return Material(
+      color: t.surfaceLight,
+      borderRadius: BorderRadius.circular(AppRadius.chip),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('sort-direction'),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(ascending ? Icons.arrow_upward : Icons.arrow_downward, size: 14, color: AppTheme.accent),
+                const SizedBox(width: 4),
+                Text(ascending ? 'ASCENDING' : 'DESCENDING', style: style),
+              ],
             ),
           ),
         ),
@@ -718,31 +758,41 @@ Future<void> showSortSheet<T>({
                 children: [
                   CommandSheetGroup(
                     label: 'ORDER BY',
-                    child: CommandChipGrid(
+                    trailing: _SortDirectionPill(
+                      ascending: ascending(),
+                      onTap: () {
+                        onToggleDirection();
+                        setSheet(() {});
+                      },
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (var i = 0; i < options.length; i++)
-                          CommandChip(
-                            label: label(options[i]),
-                            selected: current() == options[i],
-                            color: pillColor(i),
-                            onTap: () {
-                              onPick(options[i]);
-                              setSheet(() {});
-                            },
+                        CommandChipGrid(
+                          children: [
+                            for (var i = 0; i < options.length; i++)
+                              CommandChip(
+                                label: label(options[i]),
+                                selected: current() == options[i],
+                                color: pillColor(i),
+                                onTap: () {
+                                  onPick(options[i]);
+                                  setSheet(() {});
+                                },
+                              ),
+                          ],
+                        ),
+                        if (hint?.call() case final h?)
+                          Padding(
+                            padding: EdgeInsets.only(top: barGap(ctx)),
+                            child: Text(
+                              h,
+                              style: (Theme.of(ctx).textTheme.bodySmall ?? const TextStyle())
+                                  .copyWith(color: AppTheme.of(ctx).textDim),
+                            ),
                           ),
                       ],
                     ),
-                  ),
-                  const Divider(height: 1),
-                  CommandSheetTile(
-                    icon: ascending() ? Icons.arrow_upward : Icons.arrow_downward,
-                    label: ascending() ? 'ASCENDING' : 'DESCENDING',
-                    subtitle: hint?.call(),
-                    color: AppTheme.accent,
-                    onTap: () {
-                      onToggleDirection();
-                      setSheet(() {});
-                    },
                   ),
                 ],
               ),
