@@ -83,7 +83,7 @@ void main() {
           total++;
         }
       }
-      expect(total, 97);
+      expect(total, 92);
     });
 
     test('every row is a valid rule and fits a record', () {

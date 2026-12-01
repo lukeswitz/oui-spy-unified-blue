@@ -432,6 +432,7 @@ class SignatureEngine {
         (hits.contains('fleet-apple-device') || hits.contains('fleet-apple-audio') || isAppleContinuity(o))) {
       hits.remove('fleet-airtag');
     }
+    if (hits.contains(metaGlassesFleetId) && !hasMetaGlassesEvidence(o)) hits.remove(metaGlassesFleetId);
     final gattId = gattClassId(o);
     if (gattId != null && byId.containsKey(gattId)) {
       hits
@@ -447,6 +448,23 @@ class SignatureEngine {
       for (final id in hits)
         if (brandRows.contains(id)) byId[id]!,
     ];
+  }
+
+  static const metaGlassesFleetId = 'fleet-meta-glasses';
+  static const _metaGlassesTagHex = '4D4554415F52425F474C415353';
+  static const _luxotticaOuis = {'985949', '80AA1C', '384712'};
+  static final _metaGlassesName = RegExp(r'ray-?ban|wayfarer|oakley meta|meta view', caseSensitive: false);
+
+  static bool hasMetaGlassesEvidence(Observation o) {
+    if (o.mfgRecords.any((m) => m.companyId == 0x0D53)) return true;
+    if (o.mfgRecords.any((m) =>
+        (m.companyId == 0x01AB || m.companyId == 0x058E) &&
+        hexOnly(m.dataHex).toUpperCase().contains(_metaGlassesTagHex))) {
+      return true;
+    }
+    if (_metaGlassesName.hasMatch(o.name)) return true;
+    final mac = hexOnly(o.mac).toUpperCase();
+    return mac.length >= 6 && _luxotticaOuis.contains(mac.substring(0, 6));
   }
 
   static const brandRows = {'fleet-apple-device', 'fleet-fast-pair', 'fleet-google', 'fleet-microsoft'};

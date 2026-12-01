@@ -28,7 +28,7 @@ struct GlassesEvidence {
     bool blocked;
 };
 
-enum GlassesVerdict : uint8_t { GLASSES_NONE = 0, GLASSES_META_DEVICE, GLASSES_SPECIFIC };
+enum GlassesVerdict : uint8_t { GLASSES_NONE = 0, GLASSES_SPECIFIC };
 
 static inline bool glassesInList(const uint16_t* list, size_t n, uint16_t id) {
     for (size_t i = 0; i < n; i++) if (list[i] == id) return true;
@@ -76,7 +76,7 @@ static inline GlassesEvidence glassesEvaluate(const uint8_t* mac, const uint8_t*
 static inline GlassesVerdict glassesVerdict(const GlassesEvidence& e) {
     if (e.blocked) return GLASSES_NONE;
     if (e.luxotticaCid || e.metaFingerprint || e.name || e.luxotticaMac) return GLASSES_SPECIFIC;
-    return e.metaId ? GLASSES_META_DEVICE : GLASSES_NONE;
+    return GLASSES_NONE;
 }
 
 static inline int glassesSpecificCount(const GlassesEvidence& e) {

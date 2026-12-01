@@ -821,8 +821,7 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             if (uuid16Of(dev->getServiceDataUUID(i), &gv)) glassesAddId(ge, gv);
         }
         GlassesVerdict verdict = glassesVerdict(ge);
-        if (verdict != GLASSES_NONE && !sigDedup.check(mac)) {
-            bool specific = verdict == GLASSES_SPECIFIC;
+        if (verdict == GLASSES_SPECIFIC && !sigDedup.check(mac)) {
             int sigs = glassesSpecificCount(ge) + (int)ge.metaId;
             DetectionEvent evt = {};
             evt.engine_id = ENGINE_DETECTOR;
@@ -830,15 +829,13 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             evt.rssi = rssi;
             evt.timestamp_ms = millis();
             evt.method = METHOD_DET_GLASSES;
-            evt.ext.detector.confidence = !specific ? DET_CONF_SUSPECTED
-                                        : sigs >= 2 ? DET_CONF_VERIFIED
+            evt.ext.detector.confidence = sigs >= 2 ? DET_CONF_VERIFIED
                                         : ge.luxotticaMac ? DET_CONF_SUSPECTED : DET_CONF_HIGH;
-            strncpy(evt.ext.detector.filter_desc, specific ? "Meta smart glasses" : "Meta glasses or Quest",
+            strncpy(evt.ext.detector.filter_desc, "Meta smart glasses",
                     sizeof(evt.ext.detector.filter_desc) - 1);
             pushDetection(&evt);
-            Serial.printf("[DETECTOR] SIG %02x:%02x:%02x:%02x:%02x:%02x RSSI:%d [%s]\n",
-                          mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], rssi,
-                          specific ? "Meta glasses" : "Meta glasses or Quest");
+            Serial.printf("[DETECTOR] SIG %02x:%02x:%02x:%02x:%02x:%02x RSSI:%d [Meta glasses]\n",
+                          mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], rssi);
         }
     }
     if (sigMask & SIG_AXON) {

@@ -23,16 +23,16 @@ int main() {
     const uint8_t questMfg[] = {0x8E, 0x05, 0x01, 0x02, 0x03, 0x04};
     GlassesEvidence e = glassesEvaluate(RANDOM_MAC, questMfg, sizeof(questMfg), "Quest 3");
     glassesAddId(e, 0xFD5F);
-    CHECK(glassesVerdict(e) == GLASSES_META_DEVICE);
+    CHECK(glassesVerdict(e) == GLASSES_NONE);
 
     for (uint16_t id : {0xFD5F, 0xFEB7, 0xFEB8}) {
         e = glassesEvaluate(RANDOM_MAC, nullptr, 0, nullptr);
         glassesAddId(e, id);
-        CHECK(glassesVerdict(e) == GLASSES_META_DEVICE);
+        CHECK(glassesVerdict(e) == GLASSES_NONE);
     }
     const uint8_t metaMfg[] = {0xAB, 0x01, 0x10, 0x20};
     e = glassesEvaluate(RANDOM_MAC, metaMfg, sizeof(metaMfg), nullptr);
-    CHECK(glassesVerdict(e) == GLASSES_META_DEVICE);
+    CHECK(glassesVerdict(e) == GLASSES_NONE);
 
     e = glassesEvaluate(META_PLATFORMS_MAC, nullptr, 0, nullptr);
     CHECK(glassesVerdict(e) == GLASSES_NONE);
@@ -60,7 +60,7 @@ int main() {
 
     const uint8_t truncated[] = {0x8E, 0x05, 'M', 'E', 'T', 'A', '_', 'R', 'B', '_', 'G', 'L', 'A', 'S'};
     e = glassesEvaluate(RANDOM_MAC, truncated, sizeof(truncated), nullptr);
-    CHECK(glassesVerdict(e) == GLASSES_META_DEVICE);
+    CHECK(glassesVerdict(e) == GLASSES_NONE);
 
     const uint8_t luxMfg[] = {0x53, 0x0D, 0x00};
     e = glassesEvaluate(RANDOM_MAC, luxMfg, sizeof(luxMfg), nullptr);
