@@ -65,7 +65,7 @@ void main() async {
 
   final prefs = await SharedPreferences.getInstance();
   final container = ProviderContainer(
-    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    overrides: [sharedPreferencesProvider.overrideWithValue(prefs), ...smokeOverrides()],
   );
 
   if (!const bool.fromEnvironment('BENCH')) {

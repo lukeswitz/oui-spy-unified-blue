@@ -1398,8 +1398,35 @@ class BleManager {
     if (_systemControl != null) {
       await _systemControl!.setNotifyValue(true);
       _systemControlReady.add(null);
-      _subscriptions.add(
-        _systemControl!.onValueReceived.listen((data) {
+      _subscriptions.add(_systemControl!.onValueReceived.listen(_onSystemNotify));
+    }
+
+    if (_systemControl != null) {
+      try {
+        await _systemControl!.write(
+          Uint8List.fromList([0x03]),
+          withoutResponse: false,
+        );
+        DebugLog.log('BLE: sent OTA confirm');
+      } on FlutterBluePlusException catch (e) {
+        DebugLog.log('BLE: OTA confirm write failed: ${e.description}');
+      }
+    }
+
+    _awaySettle?.cancel();
+    _awaySeen = 0;
+    _awayByEngine.clear();
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_kPendingSpoolClear) ?? false) {
+      await clearBoardBacklog();
+    }
+    if (_offlineScanEnabled) {
+      await requestSpoolFlush();
+      await _systemControl?.write(BleProtocol.wdLogSendCmd, withoutResponse: false);
+    }
+  }
+
+  void _onSystemNotify(List<int> data) {
           if (data.isEmpty) return;
           if (data[0] == 0x06 && data.length >= 6) {
             final status = data[1];
@@ -1467,33 +1494,6 @@ class BleManager {
                 : '';
             _ringResultStream.add((mac: mac, status: data[1], protocol: data[2]));
           }
-        }),
-      );
-    }
-
-    if (_systemControl != null) {
-      try {
-        await _systemControl!.write(
-          Uint8List.fromList([0x03]),
-          withoutResponse: false,
-        );
-        DebugLog.log('BLE: sent OTA confirm');
-      } on FlutterBluePlusException catch (e) {
-        DebugLog.log('BLE: OTA confirm write failed: ${e.description}');
-      }
-    }
-
-    _awaySettle?.cancel();
-    _awaySeen = 0;
-    _awayByEngine.clear();
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_kPendingSpoolClear) ?? false) {
-      await clearBoardBacklog();
-    }
-    if (_offlineScanEnabled) {
-      await requestSpoolFlush();
-      await _systemControl?.write(BleProtocol.wdLogSendCmd, withoutResponse: false);
-    }
   }
 
   Future<bool> confirmWdLogImported() async {
@@ -2567,6 +2567,11 @@ class BleManager {
     required LinkCharacteristic hardwareConfig,
     required LinkCharacteristic meshConfig,
     required LinkCharacteristic deviceInfo,
+    LinkCharacteristic? wifiConfig,
+    LinkCharacteristic? systemControl,
+    LinkCharacteristic? engineControl,
+    LinkCharacteristic? detectorConfig,
+    LinkCharacteristic? gpsReceive,
   }) {
     _nodeId = nodeId;
     _board = board;
@@ -2574,11 +2579,19 @@ class BleManager {
     _hardwareConfig = hardwareConfig;
     _meshConfig = meshConfig;
     _deviceInfoChar = deviceInfo;
+    _wifiConfig = wifiConfig ?? _wifiConfig;
+    _systemControl = systemControl ?? _systemControl;
+    _engineControl = engineControl ?? _engineControl;
+    _detectorConfig = detectorConfig ?? _detectorConfig;
+    _gpsReceive = gpsReceive ?? _gpsReceive;
+    _primaryDeviceId ??= 'AA:BB:CC:DD:EE:FF';
     _currentState = NodeConnectionState.ready;
     _connectionState.add(NodeConnectionState.ready);
   }
 
   void showDemoMeshStatus(MeshStatusData mesh) => _meshStatusStream.add(mesh);
+
+  void injectSystemNotify(List<int> data) => _onSystemNotify(data);
 
   void _onDetection(List<int> data) {
     _lastRx = DateTime.now();

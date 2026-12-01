@@ -15,6 +15,9 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart' show Guid;
 import 'package:oui_spy/core/gps/gps_provider.dart';
 import 'package:oui_spy/core/link/sdr.dart';
 import 'package:oui_spy/core/models/engine.dart';
+import 'package:oui_spy/core/ota/mesh_firmware.dart';
+import 'package:oui_spy/core/ota/mesh_fw_protocol.dart';
+import 'package:oui_spy/core/ota/ota_service.dart';
 import 'package:oui_spy/core/wardrive_state.dart';
 import 'package:oui_spy/core/watch_alert_log.dart';
 import 'package:oui_spy/core/wdgwars/wdgwars_api.dart';
@@ -182,19 +185,38 @@ void runSmokeIfEnabled(ProviderContainer container) {
 void _showDemoMesh(ProviderContainer container) {
   const fw = 0x000700;
   const nodes = [
-    (id: 'A1B2', board: 'xiao_s3', temp: 41, up: 86400, macs: 12, peers: 3),
-    (id: 'C3D4', board: 'xiao_c5', temp: 44, up: 52300, macs: 12, peers: 3),
-    (id: 'E5F6', board: 'tdongle_s3', temp: 39, up: 7200, macs: 8, peers: 2),
+    (id: 'A1B2', board: 'xiao_s3', temp: 41, up: 86400, macs: 12, peers: 3, fw: fw),
+    (id: 'C3D4', board: 'xiao_c5', temp: 44, up: 52300, macs: 12, peers: 3, fw: fw),
+    (id: 'E5F6', board: 'xiao_s3', temp: 39, up: 7200, macs: 8, peers: 2, fw: 0x000609),
   ];
   final ble = container.read(bleManagerProvider);
+  final here = container.read(gpsProvider).lastPosition;
+  container.read(otaServiceProvider).demoLatest = {
+    'tag_name': 'v0.7.1',
+    'published_at': '2026-11-30T12:00:00Z',
+    'body': '',
+    'assets': [
+      for (final role in ['mgr', 'node'])
+        {
+          'name': 'oui-spy-$role-xiao_s3-v0.7.1.bin',
+          'browser_download_url': 'https://example.invalid/oui-spy-$role-xiao_s3-v0.7.1.bin',
+        },
+    ],
+  };
   ble.showDemoBoard(
     nodeId: 'OUISPY-0A0B',
     board: 'xiao_s3',
     role: 'mgr',
     hardwareConfig: _DemoCharacteristic(GattUuids.hardwareConfig, const [1, 1, 50, 100, 0, 1, 0, 0]),
     meshConfig: _DemoCharacteristic(GattUuids.meshConfig, const [1, 0]),
-    deviceInfo: _DemoCharacteristic(GattUuids.deviceInfo, utf8.encode('0.7.0\x00OUISPY-0A0B\x00xiao_s3\x00mgr\x00187392')),
+    deviceInfo: _DemoCharacteristic(GattUuids.deviceInfo, utf8.encode('0.7.0\x00OUISPY-0A0B\x00xiao_s3\x00mgr\x00187392\x0042')),
+    wifiConfig: _DemoCharacteristic(GattUuids.wifiConfig, [1, 1, 192, 0, 2, 10, 256 - 58, 9, ...utf8.encode('MyNetwork'), 1]),
+    systemControl: _DemoCharacteristic(GattUuids.systemControl, const [], onWrite: (v) => _demoSystemWrite(ble, v)),
+    engineControl: _DemoCharacteristic(GattUuids.engineControl, const []),
+    detectorConfig: _DemoCharacteristic(GattUuids.detectorConfig, const []),
+    gpsReceive: _DemoCharacteristic(GattUuids.gpsReceive, _demoGpsStatus(here?.latitude ?? 51.4779, here?.longitude ?? -0.0015)),
   );
+  _demoHub(ble);
   final MeshStatusData status = (
       enabled: true,
       peerCount: nodes.length,
@@ -203,12 +225,12 @@ void _showDemoMesh(ProviderContainer container) {
       txCount: 6115,
       liveNodes: [
         for (final n in nodes)
-          (id: n.id, role: 0, activeEngines: 0x07, fwVersion: fw, board: n.board, tempC: n.temp),
+          (id: n.id, role: 0, activeEngines: 0x07, fwVersion: n.fw, board: n.board, tempC: n.temp),
       ],
       keyFailures: 0,
       details: [
         for (final n in nodes)
-          (id: n.id, fwVersion: fw, board: n.board, uptimeS: n.up, filterMacs: n.macs, filterUuids: 4,
+          (id: n.id, fwVersion: n.fw, board: n.board, uptimeS: n.up, filterMacs: n.macs, filterUuids: 4,
               peerCount: n.peers, ageS: 20),
       ],
       filterPush: null,
@@ -224,18 +246,135 @@ void _showDemoMesh(ProviderContainer container) {
   Timer.periodic(const Duration(seconds: 3), (_) => ble.showDemoMeshStatus(status));
 }
 
+List<Override> smokeOverrides() => _enabled
+    ? [meshFirmwareProvider.overrideWith((ref) => MeshFirmwareController(_DemoMeshFwLink()))]
+    : const [];
+
+void _demoSystemWrite(BleManager ble, List<int> v) {
+  if (v.isEmpty) return;
+  List<int> le32(int n) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >> 24) & 0xff];
+  void at(int ms, List<int> frame) => Timer(Duration(milliseconds: ms), () => ble.injectSystemNotify(frame));
+  switch (v[0]) {
+    case 0x04:
+      at(500, [0x06, 1, ...le32(0)]);
+      at(3000, [0x06, 2, ...le32(0)]);
+      for (var i = 1; i <= 40; i++) {
+        at(4000 + i * 1000, [0x06, 3, ...le32(i * 31 * 1024)]);
+      }
+      at(46000, [0x06, 4, ...le32(1240 * 1024)]);
+    case 0x0A:
+      at(2000, [0x08, 2, 100, 3, 3]);
+    case 0x0F when v.length >= 4:
+      switch (v[3]) {
+        case 0:
+          _demoHubOn = false;
+        case 1:
+          _demoHubOn = true;
+        case 3 || 4 when v.length >= 10:
+          _demoHubPaired = v[3] == 3;
+      }
+      Timer(const Duration(milliseconds: 300), () => _demoHub(ble));
+  }
+}
+
+bool _demoHubOn = false;
+bool _demoHubPaired = true;
+
+List<int> _demoGpsStatus(double lat, double lon) {
+  final b = ByteData(42);
+  b.setUint8(0, 1);
+  b.setFloat64(1, lat, Endian.little);
+  b.setFloat64(9, lon, Endian.little);
+  b.setFloat32(17, 12, Endian.little);
+  b.setFloat32(29, 2.5, Endian.little);
+  b.setUint8(33, 9);
+  return b.buffer.asUint8List();
+}
+
+void _demoHub(BleManager ble) {
+  List<int> node(int last, int rssi, int flags, int records, String name) => [
+        0x10, 0x02, 0x00, 0x00, 0x00, 0x0E, last, rssi & 0xff, flags,
+        records & 0xff, (records >> 8) & 0xff, 0, 0, name.length, ...utf8.encode(name),
+      ];
+  if (!_demoHubOn) {
+    ble.injectSystemNotify(const [0x0F, 0, 0, 0, 0, 0, 0, 0]);
+    return;
+  }
+  ble.injectSystemNotify(const [0x0F, 1, 1, 0, 0x2A, 0x01, 0, 0]);
+  ble.injectSystemNotify(node(1, -61, _demoHubPaired ? 0x03 : 0x02, 214, 'Piglet:01'));
+  ble.injectSystemNotify(node(2, -77, 0x00, 0, 'Piglet:02'));
+}
+
+class _DemoMeshFwLink implements MeshFwLink {
+  final _events = StreamController<MeshFwEvent>.broadcast();
+  final _stage = StreamController<OtaProgress>.broadcast();
+  final _ready = StreamController<bool>.broadcast();
+  bool _stopped = false;
+
+  @override
+  Stream<MeshFwEvent> get events => _events.stream;
+  @override
+  Stream<OtaProgress> get stageProgress => _stage.stream;
+  @override
+  Stream<bool> get linkReady => _ready.stream;
+  @override
+  String? get stageError => null;
+
+  MeshFwEvent _ev(MeshFwKind kind, String id, {int recv = 0, int total = 0, int count = 0, int aux = 0}) =>
+      MeshFwEvent(kind: kind, index: 0, count: count, nodeId: id, aux: aux, recv: recv, total: total, imageSize: 0, imageCrc: 0);
+
+  @override
+  Future<bool> stage(Uint8List image) async {
+    _stopped = false;
+    for (var i = 1; i <= 20 && !_stopped; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      _stage.add(OtaProgress(
+          phase: i < 20 ? OtaPhase.uploading : OtaPhase.verifying, bytesSent: image.length * i ~/ 20, bytesTotal: image.length));
+    }
+    return !_stopped;
+  }
+
+  @override
+  Future<void> send(int version, List<String> ids) async {
+    const chunks = 1209;
+    for (final id in ids) {
+      if (_stopped) break;
+      _events.add(_ev(MeshFwKind.nodeBegin, id, total: chunks));
+      for (var r = 40; r <= chunks && !_stopped; r += 40) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        _events.add(_ev(MeshFwKind.nodeProgress, id, recv: r, total: chunks));
+      }
+      if (_stopped) {
+        _events.add(_ev(MeshFwKind.nodeFail, id, aux: MeshFwFail.stopped.index));
+        break;
+      }
+      _events.add(_ev(MeshFwKind.nodeDone, id, recv: chunks, total: chunks));
+    }
+    _events.add(_ev(MeshFwKind.runEnd, '', count: _stopped ? 0 : ids.length, aux: _stopped ? MeshFwFail.stopped.index : 0));
+  }
+
+  @override
+  Future<void> stop() async => _stopped = true;
+  @override
+  Future<void> abortStage() async => _stopped = true;
+  @override
+  Future<void> status() async {}
+}
+
 class _DemoCharacteristic implements LinkCharacteristic {
-  _DemoCharacteristic(this.uuid, this._value);
+  _DemoCharacteristic(this.uuid, this._value, {this.onWrite});
 
   @override
   final Guid uuid;
   final List<int> _value;
+  final void Function(List<int> value)? onWrite;
 
   @override
   Future<List<int>> read({int timeout = 15}) async => _value;
 
   @override
-  Future<void> write(List<int> value, {bool withoutResponse = false, bool allowLongWrite = false, int timeout = 15}) async {}
+  Future<void> write(List<int> value, {bool withoutResponse = false, bool allowLongWrite = false, int timeout = 15}) async =>
+      onWrite?.call(value);
 
   @override
   Future<bool> setNotifyValue(bool notify, {int timeout = 15, bool forceIndications = false}) async => true;

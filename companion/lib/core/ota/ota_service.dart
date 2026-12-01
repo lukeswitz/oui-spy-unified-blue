@@ -147,7 +147,10 @@ class OtaService {
   static const String _otaApiOverride =
       String.fromEnvironment('OTA_API', defaultValue: '');
 
+  Map<String, dynamic>? demoLatest;
+
   Future<Map<String, dynamic>?> _getLatestJson() async {
+    if (demoLatest case final d?) return d;
     final url = _otaApiOverride.isNotEmpty
         ? _otaApiOverride
         : 'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
