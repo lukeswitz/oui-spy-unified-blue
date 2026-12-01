@@ -235,7 +235,7 @@ def start_sources():
         if args.demo_showcase:
             import sources as _src
             _src.use_showcase()
-        new["demo"] = DemoSource(fleet, on_source_status)
+        new["demo"] = DemoSource(fleet, on_source_status, center=_demo_center())
         _seed_demo_positions()
     else:
         port = args.serial or s["serial_port"]
@@ -262,10 +262,14 @@ def start_sources():
     on_source_status()
 
 
+def _demo_center():
+    return tuple(float(v) for v in args.demo_center.split(",")) if args.demo_center else (45.5, -122.6)
+
+
 def _seed_demo_positions():
     from sources import DEMO_HOME, DEMO_REMOTES
     meta = store.nodes_meta()
-    base = tuple(float(v) for v in args.demo_center.split(",")) if args.demo_center else (45.5, -122.6)
+    base = _demo_center()
     offsets = {DEMO_HOME: (0, 0), DEMO_REMOTES[0]: (0.0042, -0.0061),
                DEMO_REMOTES[1]: (-0.0035, -0.0072), DEMO_REMOTES[2]: (0.0068, 0.0081),
                DEMO_REMOTES[3]: (-0.0049, 0.0057)}
@@ -315,12 +319,19 @@ def ticker():
                 print(f"retention: pruned {removed} old rows")
 
 
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; font-src 'self'; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+
 @app.after_request
 def no_cache(resp):
     if request.path.startswith("/api/") or request.path == "/":
         resp.headers["Cache-Control"] = "no-store"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Content-Security-Policy"] = CSP
     return resp
 
 

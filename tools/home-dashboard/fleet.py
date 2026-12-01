@@ -117,6 +117,9 @@ class Fleet:
             self.feed_tlm(tlm, source)
         by_live = {n["id"]: n for n in live}
         for d in st["details"]:
+            if d["id"] == viewer and d.get("up") is not None:
+                with self.lock:
+                    self.home["up"] = d["up"]
             lv = by_live.get(d["id"], {})
             nbr = [[h["id"], h["rssi"], 0] for h in (rows.get(d["id"]) or {}).get("hears", [])
                    if h["rssi"] is not None]
@@ -127,6 +130,13 @@ class Fleet:
                 "age": d["age"], "temp": lv.get("temp"), "engines": lv.get("engines"), "nbr": nbr})
         if st["key_failures"]:
             self.log("board", f"mesh: {st['key_failures']} frames failed the fleet key check")
+
+    def feed_board_info(self, nid, heap):
+        with self.lock:
+            if not nid or nid != (self.home_id or self.connected_id) or not heap:
+                return
+            self.home["heap"] = heap
+        self._broadcast()
 
     def feed_tlm(self, t, source="serial"):
         now = time.time()

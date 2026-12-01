@@ -8,6 +8,7 @@ Each source is a daemon thread with a stop() and a status() dict that the UI sho
 header. Sources never raise: hardware comes and goes.
 """
 import json
+import math
 import random
 import threading
 import time
@@ -181,8 +182,9 @@ class DemoSource(Source):
     """A fake fleet fed through the same Fleet entry points the board feed uses."""
     kind = "demo"
 
-    def __init__(self, fleet, on_status):
+    def __init__(self, fleet, on_status, center=(45.5, -122.6)):
         super().__init__(fleet, on_status)
+        self.center = center
         self.t0 = time.time()
         self.rssi = {"DE0B": -58, "DE0C": -71, "DE0D": -84, "DE0E": -66}
         self.flap_until = 0
@@ -194,6 +196,7 @@ class DemoSource(Source):
         self.fleet.set_connected_board(DEMO_HOME, True)
         next_status = 0
         next_det = time.time() + 2
+        next_drone = 0
         while not self.stop_evt.wait(0.25):
             now = time.time()
             if now >= next_status:
@@ -202,6 +205,9 @@ class DemoSource(Source):
             if now >= next_det:
                 next_det = now + random.uniform(2.5, 9)
                 self._detection()
+            if now >= next_drone:
+                next_drone = now + 1
+                self._drone(now)
         self.set_state(connected=False, detail="stopped")
 
     def _up(self, n, now=None):
@@ -230,10 +236,25 @@ class DemoSource(Source):
             if self._up(n, now):
                 signal.append({"id": n, "hears": [{"id": m, "rssi": random.randint(-88, -55)}
                                                   for m in DEMO_LINKS[n] if m == DEMO_HOME or self._up(m, now)]})
+        self.fleet.feed_board_info(DEMO_HOME, random.randint(170000, 190000))
         self.fleet.feed_mesh({"enabled": True, "peers": len(live) - 1, "connected": len(live) - 1,
                               "rx": int(now - self.t0) * 4, "tx": int(now - self.t0), "live": live,
                               "key_failures": 0, "details": details, "filter_push": None, "signal": signal},
                              "demo")
+
+    def _drone(self, now):
+        drones = getattr(self.fleet, "drones", None)
+        if drones is None:
+            return
+        lat0, lon0 = self.center[0] + 0.0021, self.center[1] - 0.0018
+        a = (now - self.t0) / 90.0 * 2 * math.pi
+        live = [n for n in DEMO_REMOTES if self._up(n, now)]
+        drones.feed({"mac": "60:60:1F:00:00:21", "rssi": random.randint(-78, -58), "id": "DEMO-UAS-0001",
+                     "op": "OP-DEMO-0001", "desc": "Demo survey flight", "uat": 2, "st": 2,
+                     "lat": lat0 + 0.0026 * math.sin(a), "lon": lon0 + 0.0036 * math.cos(a),
+                     "alt": 118 + 6 * math.sin(a * 2), "hagl": 62 + 6 * math.sin(a * 2), "spd": 9.5,
+                     "hdg": (math.degrees(-a) + 360) % 360, "plat": lat0 - 0.0009, "plon": lon0 - 0.0011,
+                     "node": random.choice([DEMO_HOME] + live)}, "rid", DEMO_HOME)
 
     def _detection(self):
         oui, method, label, dom = random.choice(DEMO_TARGETS)

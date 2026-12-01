@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     <style>[hidden] { display: none !important; }</style>
 </head>
-<body>
+<body data-mode="{{ 'demo' if demo else ('replay' if replay else 'live') }}">
 <div id="flashOverlay"></div>
 <div class="toasts" id="toasts"></div>
 
@@ -327,7 +327,7 @@
                     <h4>MQTT</h4>
                     <div class="toggle-item"><input type="checkbox" id="mEn"><label for="mEn" class="toggle-label">Subscribe to detections</label></div>
                     <div class="two">
-                        <div><label>Broker</label><input type="text" id="mHost" class="field" placeholder="192.168.1.100"></div>
+                        <div><label>Broker</label><input type="text" id="mHost" class="field" placeholder="192.0.2.20"></div>
                         <div><label>Port</label><input type="number" id="mPort" class="field" value="1883"></div>
                     </div>
                     <div class="two">
@@ -613,7 +613,6 @@
     </div>
 </div>
 
-<script>window.OUISPY_MODE = "{{ 'demo' if demo else ('replay' if replay else 'live') }}";</script>
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/qrcode.min.js') }}"></script>

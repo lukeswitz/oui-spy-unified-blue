@@ -195,21 +195,21 @@ function renderHome() {
     const cells = [
         ["Home", h.id ? `${esc(nodeName(h.id))}` : "-", alive ? "good" : "bad", true],
         ["State", alive ? (h.mode === "config" ? "CONFIG" : "SCANNING") : "SILENT", alive ? "good" : "bad", true],
-        ["Chan", h.ch ?? "-"],
-        ["Radio", h.rate ? (h.rate.startsWith("lr") && h.rate !== "lr-failed" ? `LR ${h.rate.slice(2)}` : h.rate.toUpperCase()) : "-",
-         h.rate && h.rate.startsWith("lr") && h.rate !== "lr-failed" ? "good" : h.rate ? "warn" : ""],
-        ["Peers", h.n ?? "-", h.n ? "good" : "warn"],
-        ["lRSSI", h.lrssi ? `${h.lrssi}` : "-"],
-        ["Uptime", uptime(h.up)],
-        ["RX", h.rx ?? "-"],
-        ["TX", h.tx ?? "-"],
-        ["TX fail", h.tx != null ? `${fail.toFixed(1)}%` : "-", fail > 10 ? "bad" : fail > 3 ? "warn" : ""],
-        ["Dup", h.dup ?? "-"],
-        ["MQTT", h.mqtt == null ? "-" : h.mqtt ? "UP" : "DOWN", h.mqtt ? "good" : ""],
-        ["TX q", h.pend ?? "-"],
-        ["Heap", h.heap ? `${Math.round(h.heap / 1024)}K` : "-"],
-        ["Heal", h.heal ? "SWEEP" : "-", h.heal ? "warn" : ""],
     ];
+    if (h.ch != null) cells.push(["Chan", h.ch]);
+    if (h.rate) {
+        const lr = h.rate.startsWith("lr") && h.rate !== "lr-failed";
+        cells.push(["Radio", lr ? `LR ${h.rate.slice(2)}` : h.rate.toUpperCase(), lr ? "good" : "warn"]);
+    }
+    cells.push(["Peers", h.n ?? "-", h.n ? "good" : "warn"]);
+    if (h.lrssi) cells.push(["lRSSI", `${h.lrssi}`]);
+    cells.push(["Uptime", uptime(h.up)], ["RX", h.rx ?? "-"], ["TX", h.tx ?? "-"],
+               ["TX fail", h.tx != null ? `${fail.toFixed(1)}%` : "-", fail > 10 ? "bad" : fail > 3 ? "warn" : ""]);
+    if (h.dup != null) cells.push(["Dup", h.dup]);
+    if (h.mqtt != null) cells.push(["MQTT", h.mqtt ? "UP" : "DOWN", h.mqtt ? "good" : ""]);
+    if (h.pend != null) cells.push(["TX q", h.pend]);
+    if (h.heap) cells.push(["Heap", `${Math.round(h.heap / 1024)}K`]);
+    if (h.heal != null) cells.push(["Heal", h.heal ? "SWEEP" : "-", h.heal ? "warn" : ""]);
     // Mesh duty: how much of the time the radio is actually listening on the
     // mesh channel. Time shared with a BLE scan mostly goes to BLE.
     if (h.park != null) {
@@ -2647,7 +2647,7 @@ $("saveSettings").onclick = async () => {
     S.settings = res;
     applyTiles();
     renderLinks();
-    $("savedMsg").textContent = window.OUISPY_MODE === "live" ? "Saved. Feeds restarted." : "Saved (feeds are fixed in demo/replay mode).";
+    $("savedMsg").textContent = document.body.dataset.mode === "live" ? "Saved. Feeds restarted." : "Saved (feeds are fixed in demo/replay mode).";
     setTimeout(() => $("savedMsg").textContent = "", 3000);
 };
 let clearArmed = false;
@@ -3078,7 +3078,6 @@ async function boot() {
     vendorOptions($("fPreset"));
     quickTypeOptions($("dQType"));
     quickTypeOptions($("fQType"));
-    try { S.firmware = (await api("/api/firmware")).firmware; } catch (e) { /* older server */ }
     loadFleetKeyStatus();
     const badge = $("modeBadge");
     badge.textContent = st.mode.toUpperCase();
@@ -3300,7 +3299,7 @@ function droneCard(d) {
     const cells = [
         ["Height", d.hagl != null ? `${Math.round(d.hagl)} m AGL` : fmtM(d.alt)],
         ["Speed", d.spd != null ? `${d.spd.toFixed(1)} m/s` : "-"],
-        ["Heading", d.hdg != null ? `${Math.round(d.hdg)}&deg;` : "-"],
+        ["Heading", d.hdg != null ? `${Math.round(d.hdg)}°` : "-"],
         ["Climb", d.vspd != null ? `${d.vspd.toFixed(1)} m/s` : "-"],
         ["Pilot", d.pilot_dist_m != null ? `${d.pilot_dist_m} m away` : d.plat != null ? "located" : "unknown"],
         ["Signal", d.rssi != null ? `${d.rssi} dBm` : "-"],
@@ -3364,7 +3363,7 @@ function fillDroneLive(d) {
     const cells = [
         ["Height AGL", fmtM(d.hagl)], ["Altitude MSL", fmtM(d.alt)], ["Baro alt", fmtM(d.altb)],
         ["Speed", d.spd != null ? `${d.spd.toFixed(1)} m/s` : "-"], ["Climb", d.vspd != null ? `${d.vspd.toFixed(1)} m/s` : "-"],
-        ["Heading", d.hdg != null ? `${Math.round(d.hdg)}&deg;` : "-"],
+        ["Heading", d.hdg != null ? `${Math.round(d.hdg)}°` : "-"],
         ["Pilot distance", d.pilot_dist_m != null ? `${d.pilot_dist_m} m` : "-"], ["Signal", d.rssi != null ? `${d.rssi} dBm` : "-"],
         ["Reports", d.reports ?? "-"],
     ];

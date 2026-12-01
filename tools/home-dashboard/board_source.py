@@ -136,6 +136,7 @@ class BoardSource(Source):
                     pass
             self.set_state(connected=True, port=label, board=info["board"], node=info["id"],
                            fw=info["fw"], role=info["role"], detail=f"{label}: {info['board']} {info['id']}")
+            self.fleet.feed_board_info(info["id"], info["heap"])
             self.request_status()
             last_poll = time.time()
             while not self.stop_evt.is_set() and not lost.is_set():
@@ -143,6 +144,11 @@ class BoardSource(Source):
                 if poll and time.time() - last_poll >= poll:
                     last_poll = time.time()
                     self.request_status()
+                    try:
+                        fresh = bd.device_info(sess.read(bl.CHR_DEVICE_INFO))
+                        self.fleet.feed_board_info(fresh["id"], fresh["heap"])
+                    except bl.LinkError:
+                        pass
                 lost.wait(0.5)
             if not self.stop_evt.is_set():
                 self.set_state(connected=False, detail=f"lost {label}")

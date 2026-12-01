@@ -73,6 +73,7 @@ def device_info(data):
     return {"fw": parts[0] if parts else "", "node": parts[1] if len(parts) > 1 else "",
             "id": canonical_node_id(parts[1]) if len(parts) > 1 else "",
             "board": parts[2] if len(parts) > 2 else "", "role": parts[3] if len(parts) > 3 else "",
+            "heap": int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else None,
             "proto": int(kv["proto"]) if kv.get("proto", "").isdigit() else None, "kv": kv}
 
 
