@@ -15,9 +15,15 @@ static const uint16_t DEAUTH_MIN_REPEATS = 3;
 static const uint32_t DEAUTH_ALERT_COOLDOWN_MS = 10000;
 static const uint32_t DEAUTH_FIXED_GAP_MS = 1000;
 
+static const int DEAUTH_DST_RING = 8;
+
 struct DeauthSender {
     uint8_t mac[6];
     uint8_t lastDst[6];
+    uint16_t dstTails[DEAUTH_DST_RING];
+    uint8_t dstCount;
+    uint8_t dstNext;
+    uint16_t lastSeq;
     bool used;
     bool hasDst;
     uint16_t frames;
@@ -40,9 +46,10 @@ static inline DeauthSender* deauthTrackFrame(DeauthSender* t, int n, const uint8
                                              uint32_t gapMs) {
     if (len < 26) return nullptr;
     if (p[0] != 0xC0 && p[0] != 0xA0) return nullptr;
-    if (p[1] & (DEAUTH_FC1_RETRY | DEAUTH_FC1_PROTECTED)) return nullptr;
+    if (p[1] & DEAUTH_FC1_PROTECTED) return nullptr;
     const uint8_t* dst = &p[4];
     const uint8_t* tx = &p[10];
+    uint16_t seq = (uint16_t)(p[22] | (p[23] << 8));
     int slot = -1, victim = -1;
     for (int i = 0; i < n; i++) {
         if (t[i].used && memcmp(t[i].mac, tx, 6) == 0) { slot = i; break; }
@@ -57,6 +64,10 @@ static inline DeauthSender* deauthTrackFrame(DeauthSender* t, int n, const uint8
         t[slot].used = true;
     }
     DeauthSender& s = t[slot];
+    if (!fresh && (p[1] & DEAUTH_FC1_RETRY) && s.hasDst && seq == s.lastSeq &&
+        memcmp(s.lastDst, dst, 6) == 0 && now - s.lastFrame <= gapMs) {
+        return nullptr;
+    }
     if (fresh || now - s.lastFrame > gapMs) {
         s.streakStart = now;
         s.frames = 0;
@@ -66,6 +77,8 @@ static inline DeauthSender* deauthTrackFrame(DeauthSender* t, int n, const uint8
         s.visitSeq = hopSeq;
         s.visitStart = now;
         s.hasDst = false;
+        s.dstCount = 0;
+        s.dstNext = 0;
     } else if (hopSeq != s.visitSeq || now - s.visitStart >= dwellMs) {
         if (s.visits < 0xFFFF) s.visits++;
         s.visitSeq = hopSeq;
@@ -74,8 +87,20 @@ static inline DeauthSender* deauthTrackFrame(DeauthSender* t, int n, const uint8
     }
     if (s.frames < 0xFFFF) s.frames++;
     if (s.visitFrames < 0xFFFF) s.visitFrames++;
-    if (s.hasDst && memcmp(s.lastDst, dst, 6) == 0 && s.repeats < 0xFFFF) s.repeats++;
+    uint16_t tail = (uint16_t)((dst[4] << 8) | dst[5]);
+    bool seen = false;
+    for (uint8_t i = 0; i < s.dstCount; i++) {
+        if (s.dstTails[i] == tail) { seen = true; break; }
+    }
+    if (seen) {
+        if (s.repeats < 0xFFFF) s.repeats++;
+    } else {
+        s.dstTails[s.dstNext] = tail;
+        s.dstNext = (uint8_t)((s.dstNext + 1) % DEAUTH_DST_RING);
+        if (s.dstCount < DEAUTH_DST_RING) s.dstCount++;
+    }
     memcpy(s.lastDst, dst, 6);
+    s.lastSeq = seq;
     s.hasDst = true;
     s.lastFrame = now;
     if (s.repeats < DEAUTH_MIN_REPEATS) return nullptr;

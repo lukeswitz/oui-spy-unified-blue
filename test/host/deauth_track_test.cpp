@@ -25,6 +25,7 @@ struct Frame {
     uint32_t t;
     uint8_t fc0;
     uint8_t fc1;
+    uint16_t seq;
     uint8_t dst[6];
     uint8_t tx[6];
 };
@@ -42,11 +43,12 @@ struct Result {
 };
 
 static void add(std::vector<Frame>& v, uint32_t t, uint8_t fc0, const uint8_t* dst, const uint8_t* tx,
-                uint8_t fc1 = 0) {
+                uint8_t fc1 = 0, uint16_t seq = 0) {
     Frame f;
     f.t = t;
     f.fc0 = fc0;
     f.fc1 = fc1;
+    f.seq = seq;
     std::memcpy(f.dst, dst, 6);
     std::memcpy(f.tx, tx, 6);
     v.push_back(f);
@@ -63,6 +65,8 @@ static Result run(const std::vector<Frame>& frames, const Radio& r) {
         uint8_t p[26] = {0};
         p[0] = f.fc0;
         p[1] = f.fc1;
+        p[22] = (uint8_t)(f.seq & 0xFF);
+        p[23] = (uint8_t)(f.seq >> 8);
         std::memcpy(p + 4, f.dst, 6);
         std::memcpy(p + 10, f.tx, 6);
         std::memcpy(p + 16, AP, 6);
@@ -174,6 +178,25 @@ static std::vector<Frame> wrongPassword(uint32_t intervalMs, uint32_t durMs) {
     return v;
 }
 
+static std::vector<Frame> retryFlaggedFlood(uint32_t durMs) {
+    std::vector<Frame> v;
+    uint16_t seq = 0;
+    for (uint32_t t = 0; t < durMs; t += 50) {
+        add(v, t, 0xC0, STA, AP, DEAUTH_FC1_RETRY, (uint16_t)(seq++ << 4));
+    }
+    return v;
+}
+
+static std::vector<Frame> rotatingTargets(uint32_t durMs) {
+    std::vector<Frame> v;
+    uint8_t k = 0;
+    for (uint32_t t = 0; t < durMs; t += 25) {
+        uint8_t sta[6] = {0x02, 0x00, 0x00, 0x00, 0x02, (uint8_t)(k++ % 6)};
+        add(v, t, 0xC0, sta, AP);
+    }
+    return v;
+}
+
 static const Radio S3 = {14, true, 5};
 static const Radio C5 = {23, true, 10};
 static const Radio FIXED = {1, false, 0};
@@ -209,6 +232,8 @@ int main() {
         expectQuiet("PMF protected deauths 40/s", protectedFlood(MIN), r, names[i]);
         expectQuiet("wrong password kick every 3s", wrongPassword(3000, 10 * MIN), r, names[i]);
         expectQuiet("wrong password kick every 1.5s", wrongPassword(1500, 10 * MIN), r, names[i]);
+        expectAlert("retry bit forged on every frame", retryFlaggedFlood(MIN), r, names[i]);
+        expectAlert("flood rotating over 6 clients", rotatingTargets(MIN), r, names[i]);
     }
     expectAlert("aireplay -0 1 -c single burst", aireplayDirectedOnce(), FIXED, "fixed");
 
