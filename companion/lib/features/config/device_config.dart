@@ -27,6 +27,7 @@ import 'package:oui_spy/features/signatures/user_signatures_screen.dart';
 import 'package:oui_spy/features/signatures/signature_sets_screen.dart';
 import 'package:oui_spy/core/classify/user_signatures.dart';
 import 'package:oui_spy/core/classify/signature_sets.dart';
+import 'package:oui_spy/core/melody_state.dart';
 import 'package:oui_spy/core/trusted_networks.dart';
 import 'package:oui_spy/core/triangulation_state.dart';
 import 'package:oui_spy/core/phone_watch.dart';
@@ -876,6 +877,21 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
               ),
             ),
           ),
+        if (!hasBuzzer || _buzzerEnabled)
+          Opacity(
+            opacity: hasBuzzer ? 1 : 0.45,
+            child: IgnorePointer(
+              ignoring: !hasBuzzer,
+              child: ConfigActionRow(
+                icon: Icons.volume_up,
+                label: 'Test sound',
+                subtitle: 'Plays a short tone at this volume',
+                color: AppTheme.accent,
+                trailing: Icon(Icons.play_arrow, color: AppTheme.accent),
+                onTap: _writeVolumeAndPreview,
+              ),
+            ),
+          ),
         ConfigActionRow(
           icon: Icons.music_note,
           label: 'Alert sounds',
@@ -1677,6 +1693,14 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
     );
     if (ok != true) return;
     await ref.read(bleManagerProvider).factoryReset();
+  }
+
+  static const _volumePreview = [MelodyNote(84, 120, 60), MelodyNote(88, 120, 0)];
+
+  Future<void> _writeVolumeAndPreview() async {
+    await _writeHardwareConfig();
+    if (!mounted) return;
+    await ref.read(bleManagerProvider).writeMelodyOps([MelodyState.previewOp(_volumePreview)]);
   }
 
   Future<void> _writeHardwareConfig() async {
