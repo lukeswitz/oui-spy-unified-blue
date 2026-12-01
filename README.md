@@ -1169,7 +1169,10 @@ The app sends catches and Remote ID drones to ATAK as Cursor-on-Target markers o
 
 The home dashboard is a web page you run on your own computer, from the `tools/home-dashboard/` folder. A board plugged into that computer by USB feeds it the mesh's data. The page shows the nodes, their signal to each other, a map, drones, and a searchable detection history. It can read a node's status, make a node beep and flash, and reboot a node. Filters, presets and firmware stay in the app.
 
-- **Run it** with `python3 ouispymesh.py` from that folder. See [its README](tools/home-dashboard/README.md).
+<p align="center"><img width="720" src="docs/screenshots/dashboard/overview.jpg" alt="Home dashboard in demo mode: the mesh fleet, the map with nodes and a drone flight, live detections and the detection history" /></p>
+
+- **Run it** from that folder: `python3 -m venv .venv`, then `.venv/bin/pip install -r requirements.txt`, then `.venv/bin/python ouispymesh.py`. Open <http://127.0.0.1:5077> and plug in a board. See [its README](tools/home-dashboard/README.md).
+- **Try it without a board** with `.venv/bin/python ouispymesh.py --demo`. It shows a five-node sample mesh, a drone flying a loop and a day of history, in its own database.
 - **Network:** it listens on `127.0.0.1` only. `--lan` lets other devices in, and then every one of them needs the access token. Only the token's hash is kept.
 - Nothing starts by itself, and nothing goes online unless you turn on a map layer, a TAK server, Reticulum or an optional download.
 - **TAK server** and **Reticulum** links and **MQTT** are set on the dashboard. The app turns them on and off.

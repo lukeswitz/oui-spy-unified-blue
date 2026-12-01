@@ -23,7 +23,7 @@ Opening the port never resets the board. The dashboard does not set the DTR and 
 | Option | What it does |
 |---|---|
 | *(none)* | Reads a board on USB. Listens on this computer only. |
-| `--demo` | Shows a simulated five-node mesh with a day of history. Uses its own database and needs no hardware. |
+| `--demo` | Shows a simulated five-node mesh with a day of history and a Remote ID drone flying a loop. Uses its own database and needs no hardware. |
 | `--demo-center LAT,LON` | Sets where the demo mesh sits on the map. |
 | `--demo-showcase` | Uses sample data that is safe to screenshot. |
 | `--serial PORT` | Reads one port, such as `/dev/cu.usbmodem1101` or `COM5`. `--serial off` turns USB off. `--serial tcp:192.0.2.5` reads the board's USB network port (default port 4700). |
@@ -50,6 +50,7 @@ The dashboard can reboot nodes, so it is private by default.
 - The link is plain HTTP. Use `--lan` on a network you trust, or put an HTTPS proxy or a VPN in front of it.
 - Nothing starts by itself. There is no launch agent, service or scheduled task. If you want one, write it yourself and stop it before you flash a board.
 - Passwords are never stored in the database. See [MQTT](#mqtt).
+- Other web sites can't load the dashboard inside a frame, and the page runs only its own scripts.
 - Leaflet and the Socket.IO client are included, so the page loads no third-party scripts. Map tiles are the one thing that goes online, and only when you look at an online layer.
 
 ## How it reads the board
@@ -67,14 +68,16 @@ If the board you plugged in is a manager, it is the home node. If it is a plain 
 
 ## What you can do
 
-- **Fleet.** Every node with its role, online or offline state, last seen time, signal to the home node, firmware, board and uptime.
+<p align="center"><img width="720" src="../../docs/screenshots/dashboard/overview.jpg" alt="The dashboard in demo mode: fleet, map, live detections and history" /></p>
+
+- **Fleet.** Every node with its role, online or offline state, last seen time, signal to the home node, firmware, board and uptime. The home node panel shows its peers, uptime, packets sent and received, and free memory.
 - **Map.** Drag a node to place it, or use **Place on map**. Lines join nodes and show the signal in dBm. A red badge counts each node's detections in the last 15 minutes.
 - **Detections and devices.** Live feed, a 24 hour chart, a device list with first and last seen, best signal and which nodes heard it, names and notes for devices and nodes, and CSV and JSON export.
-- **Drones.** Remote ID drones with their flight track, pilot position and an optional FAA registry lookup (you press the button).
-- **Metrics.** Detections over time, vendors, nodes and signal strength.
+- **Drones.** Remote ID drones with their flight track, pilot position and an optional FAA registry lookup (you press the button).<br><img width="600" src="../../docs/screenshots/dashboard/drones.jpg" alt="Drones tab with a live drone card, its height, speed, heading and pilot distance" />
+- **Metrics.** Detections over time, vendors, nodes and signal strength.<br><img width="600" src="../../docs/screenshots/dashboard/metrics.jpg" alt="Metrics tab: detections, unique and new devices, active nodes and charts" />
 - **Console.** A log of what the board and the dashboard did. The board has no text console, so there is no command box.
-- **Node commands.** In the node drawer or on the **Fleet Control** tab: **Read status**, **Identify** and **Reboot**, to one node or to all. A status read finishes when the node answers. **Identify** and **Reboot** finish when the board accepts the command, because the node does not confirm them. Each job says which one it was.
-- **Settings.** Serial port, MQTT, TAK server, Reticulum, Meshtastic, map layer, notifications, and how many days to keep history (0 keeps everything, and old rows are pruned hourly).
+- **Node commands.** In the node drawer or on the **Fleet Control** tab: **Read status**, **Identify** and **Reboot**, to one node or to all. A status read finishes when the node answers. **Identify** and **Reboot** finish when the board accepts the command, because the node does not confirm them. Each job says which one it was.<br><img width="600" src="../../docs/screenshots/dashboard/fleetctl.jpg" alt="Fleet Control tab: read all, identify all, reboot all remotes, and each node's firmware, filters and uptime" />
+- **Settings.** Serial port, MQTT, TAK server, Reticulum, Meshtastic, map layer, notifications, and how many days to keep history (0 keeps everything, and old rows are pruned hourly).<br><img width="600" src="../../docs/screenshots/dashboard/settings.jpg" alt="Settings tab: USB serial, MQTT, TAK server, Reticulum and Meshtastic" />
 
 Filters, presets, buzzer and LED, radio channel, firmware updates and the fleet key are not available here. The firmware has no remote control for them from a computer, so you set them in the OUI-APEX app. Their controls are hidden. A request for one of them is refused with that message.
 
