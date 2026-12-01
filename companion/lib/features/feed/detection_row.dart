@@ -1182,6 +1182,7 @@ class _DetailSummary extends ConsumerWidget {
         switch (detection.method) {
           'probe_ssid' => 'Probing for',
           'ble_watchlist' || 'wifi_watchlist' => 'Watchlist',
+          'deauth_storm' => 'Deauth frames',
           _ => 'Matched',
         },
         why,

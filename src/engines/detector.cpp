@@ -10,6 +10,7 @@
 #include "camera_oui.h"
 #include "wifi_auth.h"
 #include "detector_presets.h"
+#include "deauth_track.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>
@@ -174,11 +175,8 @@ static const char* IRAM_ATTR leVendorForMac(const uint8_t* mac) {
     return nullptr;
 }
 
-struct DeauthSender { uint8_t mac[6]; uint32_t windowStart; uint16_t count; uint32_t lastAlert; };
-static const int DEAUTH_SENDER_SLOTS = 8;
 static DeauthSender deauthSenders[DEAUTH_SENDER_SLOTS];
-static const uint16_t DEAUTH_THRESHOLD = 10;
-static const unsigned long DEAUTH_ALERT_COOLDOWN_MS = 10000;
+static volatile uint32_t hopSeq = 0;
 struct JoinTarget {
     uint8_t bssid[6];
     uint8_t sources;
@@ -1184,6 +1182,23 @@ static void detectorJoinFrame(const uint8_t* p, int len, int rssi, uint8_t chann
                  "Join flood at this AP");
 }
 
+static void __attribute__((noinline)) detectorDeauthFrame(const uint8_t* p, int len, int rssi, uint8_t channel) {
+    uint32_t now = millis();
+    uint32_t gap = deauthStreakGapMs(wifiCoexShouldHop(ENGINE_DETECTOR), channelCount, DWELL_MS);
+    DeauthSender* s = deauthTrackFrame(deauthSenders, DEAUTH_SENDER_SLOTS, p, len, now, hopSeq, DWELL_MS, gap);
+    if (!s) return;
+    DetectionEvent evt = {};
+    evt.engine_id = ENGINE_DETECTOR;
+    memcpy(evt.mac, s->mac, 6);
+    evt.rssi = rssi;
+    evt.channel = channel;
+    evt.timestamp_ms = now;
+    evt.method = METHOD_DET_DEAUTH;
+    evt.ext.detector.confidence = DET_CONF_HIGH;
+    deauthDescribe(*s, now, evt.ext.detector.filter_desc, sizeof(evt.ext.detector.filter_desc));
+    pushDetectionFromISR(&evt);
+}
+
 static void WIFI_RX_ATTR detectorRulesWifiISR(const uint8_t* p, int len, int rssi, uint8_t channel) {
     if (extEditing) return;
     const ExtRule* r = extMatchWifi(p, len);
@@ -1200,38 +1215,7 @@ static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, u
         detectorJoinFrame(p, len, rssi, channel);
     }
     if ((sigMask & SIG_DEAUTH) && (fctl == 0xC0 || fctl == 0xA0)) {
-        if (len < 26) return true;
-        unsigned long now = millis();
-        const uint8_t* tx = &p[10];
-        int slot = -1, oldest = 0;
-        for (int i = 0; i < DEAUTH_SENDER_SLOTS; i++) {
-            if (memcmp(deauthSenders[i].mac, tx, 6) == 0) { slot = i; break; }
-            if (deauthSenders[i].windowStart < deauthSenders[oldest].windowStart) oldest = i;
-        }
-        if (slot < 0) {
-            slot = oldest;
-            memcpy(deauthSenders[slot].mac, tx, 6);
-            deauthSenders[slot].windowStart = now;
-            deauthSenders[slot].count = 0;
-            deauthSenders[slot].lastAlert = 0;
-        }
-        DeauthSender& s = deauthSenders[slot];
-        if (now - s.windowStart > 1000) { s.windowStart = now; s.count = 0; }
-        if (s.count < 0xFFFF) s.count++;
-        if (s.count >= DEAUTH_THRESHOLD && (s.lastAlert == 0 || now - s.lastAlert > DEAUTH_ALERT_COOLDOWN_MS)) {
-            s.lastAlert = now;
-            DetectionEvent evt = {};
-            evt.engine_id = ENGINE_DETECTOR;
-            memcpy(evt.mac, tx, 6);
-            evt.rssi = rssi;
-            evt.channel = channel;
-            evt.timestamp_ms = now;
-            evt.method = METHOD_DET_DEAUTH;
-            evt.ext.detector.confidence = DET_CONF_HIGH;
-            strncpy(evt.ext.detector.filter_desc, "Deauth/Disassoc storm",
-                    sizeof(evt.ext.detector.filter_desc) - 1);
-            pushDetectionFromISR(&evt);
-        }
+        detectorDeauthFrame(p, len, rssi, channel);
         return true;
     }
 
@@ -1974,6 +1958,7 @@ static void detectorStart(void) {
         channelIdx = 0;
         while (channelIdx < channelCount - 1 && !wifiChanEnabled(channels[channelIdx])) channelIdx++;
         esp_wifi_set_channel(channels[channelIdx], WIFI_SECOND_CHAN_NONE);
+        hopSeq = hopSeq + 1;
         lastChannelHop = millis();
         wifiActive = true;
     }
@@ -2059,6 +2044,7 @@ static void detectorLoop(void) {
             channelIdx = (channelIdx + 1) % channelCount;
         } while (!wifiChanEnabled(channels[channelIdx]) && ++guard < channelCount);
         esp_wifi_set_channel(channels[channelIdx], WIFI_SECOND_CHAN_NONE);
+        hopSeq = hopSeq + 1;
         lastChannelHop = millis();
         if (meshIsEnabled() && channels[channelIdx] == meshChannel()) meshNoteOnHome();
     }

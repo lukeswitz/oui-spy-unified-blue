@@ -143,9 +143,11 @@ void main() {
             engine: Engine.detector,
             method: 'deauth_storm',
             ssid: '',
-            detector: const DetectorExtension(filterDescription: 'Deauth flood', confidence: 2)));
+            detector: const DetectorExtension(filterDescription: '34 frames in 6s', confidence: 2)));
     expect(find.textContaining('WHAT THIS LOOKS LIKE', findRichText: true), findsWidgets);
     expect(find.textContaining(RegExp('low confidence', caseSensitive: false)), findsNothing);
+    expect(find.textContaining(RegExp('^deauth frames\$', caseSensitive: false)), findsOneWidget);
+    expect(find.text('34 frames in 6s'), findsOneWidget);
     await _release(tester, container);
   });
 
