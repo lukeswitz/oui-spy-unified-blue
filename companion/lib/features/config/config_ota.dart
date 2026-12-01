@@ -154,8 +154,6 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
   List<_FleetItem> _fleet = const [];
   bool _fleetRunning = false;
   bool _mgrReconnecting = false;
-  bool _autoWifiUpdate = true;
-  static const String _autoWifiPrefKey = 'ota_auto_wifi_update';
   String _nodeBoard = 'xiao_s3';
   static const String _nodeBoardPrefKey = 'ota_node_board';
   static const List<String> _nodeBoards = [
@@ -185,22 +183,9 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
       }
     });
     _readWifiState();
-    _loadAutoWifi();
     _loadNodeBoard();
     // Poll WiFi status every 3s so user sees connection state change
     _wifiPoll = Timer.periodic(const Duration(seconds: 3), (_) => _readWifiState());
-  }
-
-  Future<void> _loadAutoWifi() async {
-    final prefs = await SharedPreferences.getInstance();
-    final v = prefs.getBool(_autoWifiPrefKey);
-    if (v != null && mounted) setState(() => _autoWifiUpdate = v);
-  }
-
-  Future<void> _setAutoWifi(bool v) async {
-    setState(() => _autoWifiUpdate = v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_autoWifiPrefKey, v);
   }
 
   Future<void> _loadNodeBoard() async {
@@ -222,10 +207,6 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
     if (boards.contains('')) return _nodeBoard;
     final reported = boards.where((b) => _nodeBoards.contains(b));
     return reported.isNotEmpty ? reported.first : _nodeBoard;
-  }
-
-  Future<void> _ensureWifiForUpdate() async {
-    return;
   }
 
   Future<void> _readWifiState() async {
@@ -433,7 +414,6 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
     final release = _availableRelease;
     if (release == null) return;
     final ota = ref.read(otaServiceProvider);
-    await _ensureWifiForUpdate();
     await ota.performWifiUpdate(release);
   }
 
@@ -693,40 +673,6 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
             child: Text(_checkStatus!,
                 style: TextStyle(color: t.textSecondary, fontSize: 11)),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: Row(
-            children: [
-              Icon(Icons.wifi_tethering,
-                  size: 18,
-                  color: _autoWifiUpdate ? AppTheme.accent : t.textDim),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Auto-connect WiFi for firmware update',
-                        style: TextStyle(
-                            color: t.textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600)),
-                    Text(
-                      _wifiConfigured
-                          ? 'Manager joins saved WiFi to download the update'
-                          : 'Save WiFi credentials in the WIFI NETWORK section above to use this',
-                      style: TextStyle(color: t.textSecondary, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: _autoWifiUpdate,
-                onChanged: _setAutoWifi,
-                activeThumbColor: AppTheme.accent,
-              ),
-            ],
-          ),
-        ),
         if (_availableRelease != null && !busy) ...[
           if (_wifiConfigured) ...[
             Padding(
@@ -885,15 +831,22 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
         out.add(Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(icon, size: 15, color: c),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(f.label,
-                    style: TextStyle(color: t.textPrimary, fontSize: 12)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(f.label,
+                        style: TextStyle(color: t.textPrimary, fontSize: 12)),
+                    const SizedBox(height: 2),
+                    Text(f.detail,
+                        style: TextStyle(color: c, fontSize: 11)),
+                  ],
+                ),
               ),
-              Text(f.detail,
-                  style: TextStyle(color: c, fontSize: 10)),
             ],
           ),
         ));
