@@ -11,6 +11,7 @@ import 'package:oui_spy/core/ble/ble_manager.dart';
 import 'package:oui_spy/core/board_caps.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
 import 'package:oui_spy/core/debug_log.dart';
+import 'package:oui_spy/core/engine_control.dart';
 import 'package:oui_spy/core/link/wifi_adapter_controller.dart';
 import 'package:oui_spy/core/gps/gps_provider.dart';
 import 'package:oui_spy/core/models/engine.dart';
@@ -299,6 +300,36 @@ class SessionStartButton extends ConsumerWidget {
       minimumSize: const Size(0, 46),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
     );
+    final engaged = wd.isActive ? const <Engine>[] : engagedEngines(ref.watch(appStateProvider));
+    if (!wd.isActive && engaged.isNotEmpty) {
+      final fg = AppTheme.contrast(AppTheme.error, Colors.black) >= 4.5 ? Colors.black : Colors.white;
+      return SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: ElevatedButton(
+          key: const ValueKey('session-stop-engines'),
+          style: shape.copyWith(
+            backgroundColor: WidgetStatePropertyAll(AppTheme.error),
+            foregroundColor: WidgetStatePropertyAll(fg),
+          ),
+          onPressed: () {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            DebugLog.log('ENGINE: stop all from scan button -> ${engaged.map((e) => e.name).join(',')}');
+            stopEngagedEngines(ref).catchError((Object e) {
+              DebugLog.log('ENGINE: stop all FAILED: $e');
+              messenger?.showSnackBar(SnackBar(content: Text('Stop failed: $e')));
+            });
+          },
+          child: Row(
+            children: [
+              const Text('STOP'),
+              const Spacer(),
+              Icon(Icons.stop, size: 18, color: fg),
+            ],
+          ),
+        ),
+      );
+    }
     if (!wd.isActive) {
       final startFg = AppTheme.contrast(AppTheme.wardrive, Colors.black) >= 4.5 ? Colors.black : Colors.white;
       return SizedBox(

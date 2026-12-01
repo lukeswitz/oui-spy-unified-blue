@@ -11,6 +11,7 @@ import 'package:oui_spy/core/ble/ble_manager.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
 import 'package:oui_spy/core/link/sdr.dart';
 import 'package:oui_spy/core/link/wifi_adapter_controller.dart';
+import 'package:oui_spy/core/engine_control.dart';
 import 'package:oui_spy/core/models/engine.dart';
 import 'package:oui_spy/core/wardrive_state.dart';
 import 'package:oui_spy/core/wigle/wigle_api.dart';
@@ -433,12 +434,14 @@ class _ConnectedView extends ConsumerWidget {
                           wd.radioTransition != null
                               ? '${wd.radioTransition![0].toUpperCase()}${wd.radioTransition!.substring(1)}…'
                               : switch (wd.state) {
+                                  WardriveState.idle when engagedEngines(state).isNotEmpty => 'Running',
                                   WardriveState.idle => 'Idle',
                                   WardriveState.running => 'Running',
                                   WardriveState.paused => 'Paused',
                                 },
                           style: TextStyle(
-                            color: wd.state == WardriveState.running && wd.radioTransition == null
+                            color: (wd.state == WardriveState.running || (!wd.isActive && engagedEngines(state).isNotEmpty)) &&
+                                    wd.radioTransition == null
                                 ? AppTheme.accent
                                 : AppTheme.of(context).textSecondary,
                           ),

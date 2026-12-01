@@ -1203,9 +1203,11 @@ final phoneBleSourceProvider = ChangeNotifierProvider<PhoneBleSource>((ref) {
   ref.read(wardriveProvider).recordsWithoutBoard = () =>
       src.scanning || ref.read(wifiAdapterControllerProvider).state == WifiAdapterState.running;
   bool sessionRunning() => ref.read(wardriveProvider).state == WardriveState.running;
-  bool boardAllows(AppState s) => sessionRunning() || (s.isConnected && s.activeEngines != 0);
+  bool boardAllows(AppState s) =>
+      sessionRunning() || (s.isConnected && s.activeEngines != 0) || s.phoneEngines.isNotEmpty;
   void sync(AppState s) {
     final wd = ref.read(wardriveProvider);
+    if (!sessionRunning() && s.phoneEngines.isNotEmpty) src.setRadioMask(0x03);
     src.setDuty(s.isConnected ? (on: wd.bleScanDuration, every: wd.bleScanInterval) : null);
     src.setBoardLinked(s.isConnected);
     src.setBoardAllows(boardAllows(s));

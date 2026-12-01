@@ -767,6 +767,10 @@ class AppState extends ChangeNotifier {
     _subs.add(_ble.connectionState.listen((state) {
       connectionState = state;
       if (state == NodeConnectionState.ready) {
+        if (_phoneEngines.isNotEmpty) {
+          DebugLog.log('ENGINE: board connected, phone engines handed back: ${_phoneEngines.map((e) => e.name).join(',')}');
+          _phoneEngines.clear();
+        }
         nodeId = canonicalNodeId(_ble.nodeId);
         _assignAutoName(nodeId, _ble.board);
         if (nodeId.isNotEmpty) _recordSeenNode(nodeId);
@@ -922,8 +926,19 @@ class AppState extends ChangeNotifier {
     DebugLog.log('AppState: initialized');
   }
 
+  final Set<Engine> _phoneEngines = {};
+  Set<Engine> get phoneEngines => isConnected ? const {} : Set.unmodifiable(_phoneEngines);
+
+  void setPhoneEngine(Engine engine, bool on) {
+    final changed = on ? _phoneEngines.add(engine) : _phoneEngines.remove(engine);
+    if (!changed) return;
+    DebugLog.log('ENGINE: phone ${engine.name} -> $on (phone engines: ${_phoneEngines.map((e) => e.name).join(',')})');
+    notifyListeners();
+  }
+
   bool isEngineActive(Engine engine) {
     if (engine == Engine.foxhunter && foxhuntViaPhone) return true;
+    if (phoneEngines.contains(engine)) return true;
     return (activeEngines & engine.bitmask) != 0;
   }
 
@@ -1252,7 +1267,9 @@ final appStateProvider = ChangeNotifierProvider<AppState>((ref) {
   final liveActivity = ref.watch(liveActivityServiceProvider);
   final atak = ref.read(atakConnectorProvider.notifier);
   final droneLog = ref.read(droneLogProvider);
-  return AppState(ble, gps, allowlist, geofence, notif, liveActivity)
+  final app = AppState(ble, gps, allowlist, geofence, notif, liveActivity)
     ..onAccepted = atak.send
     ..onDroneReport = droneLog.add;
+  ble.phoneFlockWifiOn = () => app.phoneEngines.contains(Engine.flockWifi);
+  return app;
 });

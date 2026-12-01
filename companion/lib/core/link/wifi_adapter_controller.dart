@@ -5,7 +5,9 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:oui_spy/core/app_state.dart';
 import 'package:oui_spy/core/ble/ble_manager.dart';
+import 'package:oui_spy/core/models/engine.dart';
 import 'package:oui_spy/core/debug_log.dart';
 import 'package:oui_spy/core/link/wifi_adapter.dart';
 import 'package:oui_spy/core/wardrive_state.dart';
@@ -226,14 +228,20 @@ final wifiAdapterControllerProvider = Provider<WifiAdapterController>((ref) {
         picked: ref.read(usbAdapterRadioProvider),
         mask: ref.read(wardriveProvider).radioBitmask,
       );
-  bool scans(WardriveController wd) => wd.isRunning && !wd.inExclusion;
-  var running = scans(ref.read(wardriveProvider));
+  bool scans() {
+    final wd = ref.read(wardriveProvider);
+    return (wd.isRunning && !wd.inExclusion) || ref.read(appStateProvider).phoneEngines.contains(Engine.flockWifi);
+  }
+  var running = scans();
   if (running) startForSession();
-  ref.listen<WardriveController>(wardriveProvider, (_, wd) {
-    if (scans(wd) == running) return;
-    running = scans(wd);
+  void sync() {
+    if (scans() == running) return;
+    running = scans();
+    DebugLog.log('WIFI-ADAPTER: ${running ? 'start' : 'stop'} (session or phone Flock WiFi)');
     running ? startForSession() : c.stop();
-  });
+  }
+  ref.listen<WardriveController>(wardriveProvider, (_, _) => sync());
+  ref.listen<AppState>(appStateProvider, (_, _) => sync());
   final devSub = c.deviceStream.listen((_) {
     if (running) startForSession();
   });

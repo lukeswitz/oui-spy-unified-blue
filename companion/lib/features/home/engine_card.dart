@@ -10,6 +10,8 @@ import 'package:oui_spy/core/app_state.dart';
 import 'package:oui_spy/core/ble/ble_manager.dart';
 import 'package:oui_spy/core/debug_log.dart';
 import 'package:oui_spy/core/engine_control.dart';
+import 'package:oui_spy/core/link/wifi_adapter_controller.dart';
+import 'package:oui_spy/core/privacy.dart';
 import 'package:oui_spy/core/models/engine.dart';
 import 'package:oui_spy/core/wardrive_state.dart';
 import 'package:oui_spy/features/pcap/pcap_stats.dart';
@@ -113,10 +115,12 @@ class _EngineCardState extends ConsumerState<EngineCard> {
     super.dispose();
   }
 
-  bool get _canToggle =>
-      widget.engine == Engine.wardrive ||
-      widget.engine == Engine.foxhunter ||
-      ref.watch(appStateProvider).isConnected;
+  bool get _canToggle {
+    ref.watch(appStateProvider);
+    ref.watch(rxOnlyProvider);
+    ref.watch(wifiAdapterDevicesProvider);
+    return engineBlockedReasonOf(ref, widget.engine) == null;
+  }
 
   void _toggleEngine(bool value) {
     if (widget.engine == Engine.wardrive) {
@@ -349,14 +353,25 @@ class _EngineCardState extends ConsumerState<EngineCard> {
   }
 
   Widget _engineSwitch(bool active) {
-    return SizedBox(
+    final can = _canToggle;
+    final sw = SizedBox(
       height: 28,
       child: FittedBox(
         child: Switch(
           value: active,
-          onChanged: _canToggle ? _toggleEngine : null,
+          onChanged: can ? _toggleEngine : null,
         ),
       ),
+    );
+    if (can) return sw;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        final why = engineBlockedReasonOf(ref, widget.engine);
+        if (why == null) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(why)));
+      },
+      child: sw,
     );
   }
 

@@ -615,6 +615,8 @@ class BleManager {
 
   final Map<String, String> clientAp = {};
 
+  bool Function()? phoneFlockWifiOn;
+
   void addPhoneWifiDetection(String bssid, String ssid, int rssi, int channel, int authMode,
       {String nodeId = phoneNodeId, bool client = false, String? ap}) {
     bssid = bssid.toLowerCase();
@@ -642,7 +644,7 @@ class BleManager {
     );
     if (client && ap != null) detectionClientAp[det] = ap.toLowerCase();
     _detections.add(det);
-    if ((_flockOuiOnlyGetter?.call() ?? false) && FlockOui.match(bssid)) {
+    if (((_flockOuiOnlyGetter?.call() ?? false) || (phoneFlockWifiOn?.call() ?? false)) && FlockOui.match(bssid)) {
       _detections.add(Detection(
         id: '${bssid}_flock_${now.millisecondsSinceEpoch}',
         sessionId: _sessionId,
