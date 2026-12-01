@@ -370,7 +370,7 @@ The app saves every session. Open one to replay it on the map or to read its rep
 
 ### Accounts and capture database
 
-Link your WiGLE and WDGWars accounts in Settings → Data → **Accounts** to upload sessions. Settings → Data → **Capture Database** totals everything your own wardrives have logged.
+Link your WiGLE and WDGWars accounts in Settings → Data → **Accounts** to upload sessions. Once one is linked, the bottom of Home shows it under **Wardrive accounts** with its rank and counts. Tap it to open Settings → Data. Settings → Data → **Capture Database** totals everything your own wardrives have logged.
 
 <table>
   <tr>
@@ -528,7 +528,8 @@ Settings → Node → **Firmware** shows the connected board and holds its Wi-Fi
 <p align="center"><img width="300" src="docs/screenshots/tour/33-firmware.png" alt="Firmware settings: board info and Wi-Fi network" /></p>
 <ol>
   <li><b>Manager info</b> (or <b>Node info</b>): firmware version, board, ID and free memory. It also shows the boot count and chip temperature when the board reports them, and a warning when the app and the board speak different protocol versions.</li>
-  <li><b>WiFi network</b>: the network the board joins to download updates. The top line says whether it is connected, joining, saved or empty.</li>
+  <li><b>WiFi network and WiFi STA</b>: the network the board joins to download updates. The top line says whether it is connected, joining, saved or empty, with the board's address and signal once it is on.</li>
+  <li><b>WiFi SSID, Password, Save, Disconnect and Wipe</b>: set, drop or erase the network, as below.</li>
 </ol>
 
 To give a board your Wi-Fi network:
@@ -1230,14 +1231,14 @@ A board can update three ways after its first USB flash:
 
 Every way checks the OUI-SPY signature on the image before the board installs it.
 
-<p align="center"><img width="300" src="docs/screenshots/tour/46-firmware-updates.png" alt="Firmware page: Bluetooth PIN, updates and danger zone" /></p>
+<p align="center"><img width="300" src="docs/screenshots/tour/46-firmware-updates.png" alt="Firmware page during a Wi-Fi update: update available, remote nodes and the progress bar on Download" /></p>
 <ol>
-  <li><b>Bluetooth PIN</b>: the code a phone enters to pair.</li>
   <li><b>Check for Update</b>: compares the board's version with the newest GitHub release for its board and role.</li>
+  <li><b>Update available</b>: the newer version, with <b>Install via WiFi</b> for this board and <b>Update All</b> for the manager and its nodes.</li>
   <li><b>Remote nodes</b>: with a manager connected, each node with its board and version. A version in color is older than the newest release.</li>
-  <li><b>Update nodes</b>: opens the mesh update page.</li>
+  <li><b>Update nodes and Update N nodes over WiFi</b>: open the mesh update page, or send the Wi-Fi update to every live node.</li>
   <li><b>Flash local .bin</b>: picks a firmware file on the phone and sends it to the connected board over Bluetooth. The button names the board and role the file must match.</li>
-  <li><b>Danger zone</b>: restart the board, or erase its settings.</li>
+  <li><b>Progress</b>: here the board has joined Wi-Fi and is on <b>Download</b>, with the amount downloaded so far.</li>
 </ol>
 
 #### Update over Wi-Fi
@@ -1253,6 +1254,11 @@ With a manager connected, two more buttons update the mesh over Wi-Fi after **Ch
 - **Update N nodes over WiFi** sends the manager's saved Wi-Fi network and the node download link to every live node. Each node restarts, downloads its own board's image, and rejoins after about 60 to 90 seconds.
 - **Update All — manager + nodes (WiFi)** does the nodes first, then updates the manager and reconnects to it. A list shows each step.
 
+<p align="center"><img width="400" src="docs/screenshots/tour/52-fleet-wifi.png" alt="Fleet update list: the nodes were sent the Wi-Fi update" /></p>
+<ol>
+  <li><b>Fleet update</b>: each step of the run. Here the nodes got the update and are restarting to download it.</li>
+</ol>
+
 If a node on old firmware doesn't report its board, pick it in **Board for nodes on older firmware**.
 
 #### Update from a file
@@ -1263,7 +1269,7 @@ Tap **Flash local .bin** and pick the file. If the file name doesn't contain the
 
 **Update nodes** updates the nodes you pick with no Wi-Fi at all. Open it from Settings → Node → Mesh → **Fleet control** or from the Firmware page.
 
-<p align="center"><img width="300" src="docs/screenshots/tour/45-update-nodes.png" alt="Update nodes: a signed node image loaded and one node picked" /></p>
+<p align="center"><img width="300" src="docs/screenshots/tour/45-update-nodes.png" alt="Update nodes: a signed node image loaded and two nodes picked" /></p>
 <ol>
   <li><b>A .bin file</b>: picks a node firmware file on the phone.</li>
   <li><b>Link</b>: or paste an http or https link to a <code>.bin</code> and tap the download button.</li>
@@ -1283,7 +1289,16 @@ How a run goes:
 
 1. **Step 1 of 2** uploads the file to the manager over Bluetooth. The manager checks it and saves it.
 2. **Step 2 of 2** sends it to one node at a time. Each row shows the percentage, speed and time left. A node waiting its turn says so.
-3. Each node checks the image, restarts into it and rejoins. Its row then says **DONE** with the version it runs.
+3. Each node checks the image, restarts into it and rejoins. Its row then says **DONE** with the version it runs, or **restarting into the new build** until the node reports its new version.
+
+<p align="center"><img width="300" src="docs/screenshots/tour/51-mesh-update-running.png" alt="Update nodes during a run: one node done, one at 50 percent" /></p>
+<ol>
+  <li><b>Done</b>: this node took the image and runs it.</li>
+  <li><b>Sending</b>: step 2 of 2 for the next node, with the percentage, speed and time left.</li>
+  <li><b>STOP</b>: cancels the run.</li>
+</ol>
+
+When the run ends, the line under the button says **Firmware: all selected nodes updated**, or how many nodes need attention.
 
 **STOP** cancels the run. You can update up to 8 nodes in one run. A XIAO ESP32-C3 or ESP32 WROOM manager restarts with Bluetooth off to send, so the app loses it for a while. Allow about 4 minutes per node. When the manager reconnects, the app asks it for the results.
 
