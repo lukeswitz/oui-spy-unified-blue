@@ -176,7 +176,7 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
+          CommandChipGrid(
             spacing: 8,
             runSpacing: 8,
             children: [

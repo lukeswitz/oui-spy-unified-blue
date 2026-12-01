@@ -557,40 +557,77 @@ class CommandChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gap = barGap(context);
-    final radius = BorderRadius.circular(kMinInteractiveDimension);
-    final base = Theme.of(context).textTheme.labelLarge ?? const TextStyle();
-    final style = base.copyWith(color: color, fontWeight: FontWeight.w700, letterSpacing: 0.6);
+    final t = AppTheme.of(context);
+    final radius = BorderRadius.circular(AppRadius.chip);
+    final fg = selected
+        ? (AppTheme.contrast(color, Colors.black) >= 4.5 ? Colors.black : Colors.white)
+        : t.textSecondary;
+    final style = TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.6);
     return Material(
-      color: selected ? color.withValues(alpha: 0.22) : color.withValues(alpha: 0.06),
+      color: selected ? color : t.surfaceLight,
       borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: radius,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
-          padding: EdgeInsets.symmetric(horizontal: gap * 2.5, vertical: gap),
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              color: selected ? color : color.withValues(alpha: 0.55),
-              width: selected ? 1.6 : 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Center(
+              widthFactor: 1,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label, style: style),
+                    if (count != null) ...[
+                      const SizedBox(width: 6),
+                      Text('$count', style: style.copyWith(color: fg.withValues(alpha: 0.7), fontWeight: FontWeight.w500)),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selected) ...[Icon(Icons.check, size: base.fontSize ?? 14, color: color), SizedBox(width: gap * 0.75)],
-              Text(label, style: style),
-              if (count != null) ...[
-                SizedBox(width: gap * 0.75),
-                Text('$count', style: style.copyWith(color: color.withValues(alpha: 0.65), fontWeight: FontWeight.w600)),
-              ],
-            ],
           ),
         ),
       ),
     );
+  }
+}
+
+class CommandChipGrid extends StatelessWidget {
+  const CommandChipGrid({super.key, required this.children, this.spacing = 8, this.runSpacing = 8});
+
+  final List<Widget> children;
+  final double spacing;
+  final double runSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, c) {
+      final minCell = MediaQuery.textScalerOf(context).scale(96);
+      final fit = ((c.maxWidth + spacing) / (minCell + spacing)).floor().clamp(2, 6);
+      final rowCount = (children.length / fit).ceil();
+      final cols = (children.length / rowCount).ceil();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var r = 0; r < rowCount; r++) ...[
+            if (r > 0) SizedBox(height: runSpacing),
+            Row(
+              children: [
+                for (var i = r * cols; i < min((r + 1) * cols, children.length); i++) ...[
+                  if (i > r * cols) SizedBox(width: spacing),
+                  Expanded(child: children[i]),
+                ],
+              ],
+            ),
+          ],
+        ],
+      );
+    });
   }
 }
 
@@ -681,9 +718,7 @@ Future<void> showSortSheet<T>({
                 children: [
                   CommandSheetGroup(
                     label: 'ORDER BY',
-                    child: Wrap(
-                      spacing: barGap(ctx),
-                      runSpacing: barGap(ctx),
+                    child: CommandChipGrid(
                       children: [
                         for (var i = 0; i < options.length; i++)
                           CommandChip(

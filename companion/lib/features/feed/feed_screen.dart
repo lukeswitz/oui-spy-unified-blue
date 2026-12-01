@@ -579,7 +579,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
               children: [
                 CommandSheetGroup(
                   label: 'PRESET',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: gap,
                     runSpacing: gap,
                     children: [
@@ -607,7 +607,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 if (sourceNodes.isNotEmpty)
                   CommandSheetGroup(
                     label: 'SOURCE',
-                    child: Wrap(
+                    child: CommandChipGrid(
                       spacing: gap,
                       runSpacing: gap,
                       children: [
@@ -694,7 +694,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 if (_classesPresent().isNotEmpty)
                   CommandSheetGroup(
                     label: 'CLASS',
-                    child: Wrap(
+                    child: CommandChipGrid(
                       spacing: gap,
                       runSpacing: gap,
                       children: [

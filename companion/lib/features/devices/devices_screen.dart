@@ -259,7 +259,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               children: [
                 CommandSheetGroup(
                   label: 'HEARD BY',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: gap,
                     runSpacing: gap,
                     children: [
@@ -284,7 +284,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 ),
                 CommandSheetGroup(
                   label: 'MOVEMENT',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: gap,
                     runSpacing: gap,
                     children: [
@@ -305,7 +305,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 ),
                 CommandSheetGroup(
                   label: 'RADIO',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: gap,
                     runSpacing: gap,
                     children: [
@@ -329,7 +329,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 ),
                 CommandSheetGroup(
                   label: 'CLASS',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: gap,
                     runSpacing: gap,
                     children: [

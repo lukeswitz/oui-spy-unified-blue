@@ -524,7 +524,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
               children: [
                 CommandSheetGroup(
                   label: 'SOURCE',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: barGap(ctx),
                     runSpacing: barGap(ctx),
                     children: [
@@ -581,7 +581,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
                 ),
                 CommandSheetGroup(
                   label: 'FLOCK CONFIDENCE',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: barGap(ctx),
                     runSpacing: barGap(ctx),
                     children: [
@@ -607,7 +607,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
                 if (_classesPresent().isNotEmpty)
                   CommandSheetGroup(
                     label: 'CLASS',
-                    child: Wrap(
+                    child: CommandChipGrid(
                       spacing: barGap(ctx),
                       runSpacing: barGap(ctx),
                       children: [
@@ -632,7 +632,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
                   ),
                 CommandSheetGroup(
                   label: 'RADIO',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: barGap(ctx),
                     runSpacing: barGap(ctx),
                     children: [
@@ -657,7 +657,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
                 ),
                 CommandSheetGroup(
                   label: 'LOCATION',
-                  child: Wrap(
+                  child: CommandChipGrid(
                     spacing: barGap(ctx),
                     runSpacing: barGap(ctx),
                     children: [
