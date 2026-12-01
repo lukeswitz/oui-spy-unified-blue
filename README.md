@@ -12,7 +12,6 @@
 
 _Huge thanks to col.panic for his work and support_
 
-<a href="#get-started"><b>Get started</b></a> &middot; <a href="#using-the-app"><b>Using the app</b></a> &middot; <a href="#what-it-detects"><b>What it detects</b></a> &middot; <a href="#hardware"><b>Hardware</b></a> &middot; <a href="#mesh"><b>Mesh</b></a> &middot; <a href="#privacy"><b>Privacy</b></a>
 
 > Runs OUI-SPY ecosystem by [colonelpanichacks](https://colonelpanic.tech) with additional features
 >
@@ -32,23 +31,26 @@ _Huge thanks to col.panic for his work and support_
 1. The **firmware** goes on an [OUI-SPY](https://colonelpanic.tech) board or another small ESP32 board. The board does the scanning.
 2. The **app** goes on your phone. It controls the boards, shows what they find, and uploads your wardrives to WiGLE and WDGWars. The phone can also scan by itself, with less detail.
 
+> You can also run it without a phone using the [web dashboard](#home-dashboard)
+
 ## Contents
 
 1. [What you need](#what-you-need)
 2. [Get started](#get-started)
 3. [Using the app](#using-the-app)
-4. [Settings](#settings)
-5. [What it detects](#what-it-detects)
-6. [Alerts and watches](#alerts-and-watches)
-7. [Map and drones](#map-and-drones)
-8. [Captures and special receivers](#captures-and-special-receivers)
-9. [Hardware](#hardware)
-10. [Mesh](#mesh)
-11. [Integrations & Data](#connect-to-other-tools)
-12. [Updates](#updates)
-13. [Privacy](#privacy)
-14. [Internet services](#internet-services)
-15. [Build](#build) · [Credits](#credits) · [Disclaimer](#disclaimer)
+4. [Web dashboard](#home-dashboard)
+5. [Settings](#settings)
+6. [What it detects](#what-it-detects)
+7. [Alerts and watches](#alerts-and-watches)
+8. [Map and drones](#map-and-drones)
+9. [Captures and special receivers](#captures-and-special-receivers)
+10. [Hardware](#hardware)
+11. [Mesh](#mesh)
+12. [Integrations & Data](#connect-to-other-tools)
+13. [Updates](#updates)
+14. [Privacy](#privacy)
+15. [Internet services](#internet-services)
+16. [Build](#build) · [Credits](#credits) · [Disclaimer](#disclaimer)
 
 ## What you need
 
