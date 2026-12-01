@@ -90,10 +90,10 @@ void main() {
     await _pump(
         tester,
         WardriveStats(
-            alertDevices: 3,
             stats: _stats(wifi: 1204, wifiTotal: 4000, ble: 3, bleTotal: 9, flock: 2, drone: 1, detector: 4)));
+    expect(find.byKey(const Key('count-alerts')), findsNothing);
+    expect(find.text('ALERTS'), findsNothing);
     for (final (key, value, label) in [
-      ('alerts', '3', 'ALERTS'),
       ('wifi', '1204', 'WIFI'),
       ('flock', '2', 'FLOCK'),
       ('drone', '1', 'DRONE'),

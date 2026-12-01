@@ -29,7 +29,6 @@ import 'package:oui_spy/core/models/engine.dart';
 import 'package:oui_spy/core/notifications/notification_service.dart';
 import 'package:oui_spy/core/radio_classifier.dart';
 import 'package:oui_spy/core/zigbee.dart';
-import 'package:oui_spy/core/watch_alert_log.dart';
 import 'package:oui_spy/core/watchlist_state.dart';
 
 import 'package:oui_spy/core/oui/oui_lookup_service.dart';
@@ -1105,13 +1104,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
                       setState(() => _statsHeight = h);
                     }
                   },
-                  child: WardriveStats(
-                    stats: wd.currentStats,
-                    alertDevices: {
-                      for (final r in ref.watch(alertsFeedProvider).rows)
-                        if (r['sessionId'] == wd.sessionId) r['macAddress'] as String,
-                    }.length,
-                  ),
+                  child: WardriveStats(stats: wd.currentStats),
                 ),
               ),
 
