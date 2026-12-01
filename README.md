@@ -352,7 +352,7 @@ The app saves every session. Open one to replay it on the map or to read its rep
     <td width="50%" valign="top"><img width="300" src="docs/screenshots/tour/13-sessions.png" alt="Saved sessions list" />
       <ol>
         <li><b>Select, Import, Clear all</b>: pick several sessions, load a WiGLE CSV, or delete them all.</li>
-        <li><b>A session</b>: when, how long, how far, and its Wi-Fi, BLE, Flock, drone and detector counts. Tap it to replay it on the map.</li>
+        <li><b>A session</b>: when, how long, how far, and its Wi-Fi, BLE, Flock, drone and detector counts. Tap it to replay it on the map. <b>CSV</b> shares two files: <code>ouispy_all_…csv</code> holds every hit, iPhone hits included, and <code>ouispy_wardrive_…csv</code> holds only hits with a MAC address and a GPS fix. Upload the wardrive file if you upload to WiGLE or WDGWars by hand. The app's upload buttons send that file for you.</li>
       </ol></td>
     <td width="50%" valign="top"><img width="300" src="docs/screenshots/tour/14-report.png" alt="Wardrive report, top" />
       <ol>
