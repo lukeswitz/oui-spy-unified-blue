@@ -26,7 +26,6 @@ import 'package:oui_spy/features/home/status_bar.dart';
 import 'package:oui_spy/features/wardrive/session_launch.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/d/d_header.dart';
-import 'package:oui_spy/widgets/d/d_spec_row.dart';
 import 'package:oui_spy/widgets/d/d_stats_strip.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -707,28 +706,43 @@ class _WardriveAccountsStrip extends ConsumerWidget {
     final rows = <Widget>[];
     if (wigle.isLoggedIn) {
       final s = wigle.stats;
-      rows.add(DSpecRow(
-        label: 'WiGLE',
-        mono: true,
-        divider: false,
+      rows.add(_AccountCard(
+        key: const ValueKey('account-wigle'),
+        icon: Icons.language,
+        color: AppTheme.warning,
+        name: 'WiGLE',
+        rank: s == null ? null : '#${s.rank}',
+        note: wigle.rateLimited ? WigleApi.rateLimitMessage : s == null ? 'Loading…' : null,
+        stats: s == null || wigle.rateLimited
+            ? const []
+            : [
+                (Icons.wifi, _fmt(s.discoveredWiFi), 'WiFi', AppTheme.accent),
+                (Icons.bluetooth, _fmt(s.discoveredBt), 'BT', AppTheme.detector),
+                (Icons.cell_tower, _fmt(s.discoveredCell), 'Cell', AppTheme.success),
+                (Icons.trending_up, '#${s.monthRank}', 'Month', AppTheme.warning),
+              ],
         onTap: open,
-        value: wigle.rateLimited
-            ? WigleApi.rateLimitMessage
-            : s == null
-            ? 'Loading…'
-            : '#${s.rank} · ${_fmt(s.discoveredWiFi)} WiFi · ${_fmt(s.discoveredBt)} BT',
       ));
     }
     if (wdg.isLoggedIn) {
       final s = wdg.stats;
-      rows.add(DSpecRow(
-        label: 'WDGWars',
-        mono: true,
-        divider: false,
+      rows.add(_AccountCard(
+        key: const ValueKey('account-wdgwars'),
+        icon: Icons.sports_esports,
+        color: AppTheme.wdgwars,
+        name: 'WDGWars',
+        rank: s == null ? null : '#${s.rank}',
+        chip: s == null || s.gang.isEmpty ? null : s.gang,
+        note: s == null ? 'Loading…' : null,
+        stats: s == null
+            ? const []
+            : [
+                (Icons.wifi, _fmt(s.wifi), 'WiFi', AppTheme.wdgwars),
+                (Icons.bluetooth, _fmt(s.ble), 'BLE', AppTheme.wdgwarsAlt),
+                (Icons.flight, _fmt(s.aircraft), 'Air', AppTheme.skySpy),
+                (Icons.devices, _fmt(s.total), 'Total', AppTheme.success),
+              ],
         onTap: open,
-        value: s == null
-            ? 'Loading…'
-            : '${_fmt(s.total)} devices${s.gang.isNotEmpty ? ' · ${s.gang}' : ''}',
       ));
     }
 
@@ -752,7 +766,7 @@ class _WardriveAccountsStrip extends ConsumerWidget {
             children: [
               for (var i = 0; i < rows.length; i++) ...[
                 if (i > 0) Divider(height: 1, thickness: 1, indent: 14, color: t.border),
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: rows[i]),
+                rows[i],
               ],
             ],
           ),
@@ -765,6 +779,125 @@ class _WardriveAccountsStrip extends ConsumerWidget {
     if (count >= 1000000) return '${(count / 1000000).toStringAsFixed(1)}M';
     if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}K';
     return '$count';
+  }
+}
+
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.name,
+    required this.stats,
+    required this.onTap,
+    this.rank,
+    this.chip,
+    this.note,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String name;
+  final String? rank;
+  final String? chip;
+  final String? note;
+  final List<(IconData, String, String, Color)> stats;
+  final VoidCallback onTap;
+
+  Widget _pill(IconData i, String text, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          border: Border.all(color: c.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(i, size: 11, color: c),
+            const SizedBox(width: 3),
+            Flexible(
+              child: Text(text,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w700, fontFamily: AppTheme.mono)),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTheme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 8),
+                Text(name,
+                    style: TextStyle(color: t.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (rank != null) _pill(Icons.emoji_events, rank!, color),
+                      if (chip != null) ...[
+                        const SizedBox(width: 6),
+                        Flexible(child: _pill(Icons.groups, chip!, AppTheme.wdgwarsAlt)),
+                      ],
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 18, color: t.textDim),
+              ],
+            ),
+            if (note != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(note!, style: TextStyle(color: t.textDim, fontSize: 12)),
+              ),
+            if (stats.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final (i, value, label, c) in stats)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(i, size: 14, color: c),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(value,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color: t.textPrimary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        fontFamily: AppTheme.mono)),
+                              ),
+                            ],
+                          ),
+                          Text(label,
+                              style: TextStyle(color: t.textDim, fontSize: 10, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
