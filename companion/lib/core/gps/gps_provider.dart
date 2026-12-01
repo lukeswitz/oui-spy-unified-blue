@@ -160,13 +160,14 @@ class GpsProvider {
     _hasAlwaysPermission = permission == LocationPermission.always;
     DebugLog.log('GPS: foreground permission=$permission');
 
-    // Start stream — whileInUse is enough for foreground GPS
-    _positionSub?.cancel();
+    if (_positionSub != null) return true;
+
     _positionSub = Geolocator.getPositionStream(
       locationSettings: _platformSettings(),
     ).listen(_onPosition, onError: (e) {
       DebugLog.log('GPS: stream error $e');
     });
+    await _seedFromLastKnown();
 
     _pushTimer?.cancel();
     _pushTimer = Timer.periodic(const Duration(seconds: 2), (_) {
@@ -175,6 +176,21 @@ class GpsProvider {
 
     DebugLog.log('GPS: started (always=$_hasAlwaysPermission)');
     return true;
+  }
+
+  static const lastKnownMaxAge = Duration(minutes: 3);
+
+  Future<void> _seedFromLastKnown() async {
+    if (_phonePosition != null) return;
+    try {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last == null || _phonePosition != null) return;
+      if (DateTime.now().difference(last.timestamp) > lastKnownMaxAge) return;
+      DebugLog.log('GPS: seeded from the OS last known fix');
+      _onPosition(last);
+    } catch (e) {
+      DebugLog.log('GPS: last known fix unavailable: $e');
+    }
   }
 
   LocationSettings _platformSettings() {
