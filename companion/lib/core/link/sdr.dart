@@ -292,11 +292,13 @@ class SdrController {
         _record(d);
       } else {
         if (idx >= 0) {
-          final prev = _detections.removeAt(idx);
+          final prev = _detections[idx];
           d.fields['count'] = ((prev.fields['count'] as int?) ?? 1) + 1;
           sdrTrackUsage(d.fields, prev.fields, DateTime.now().millisecondsSinceEpoch);
+          _detections[idx] = d;
+        } else {
+          _detections.insert(0, d);
         }
-        _detections.insert(0, d);
         if (d.kind == 'adsb') _mergeAdsb(d);
         _record(d);
       }
