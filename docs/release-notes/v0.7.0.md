@@ -1,6 +1,6 @@
 # OUI-APEX v0.7.0
 
-There's a lot in this one: 412 commits since v0.6.1 came out on October 3. The app and the firmware are both version 0.7.0.
+There's a lot in this one: 502 commits since v0.6.1 came out on October 3. The app and the firmware are both version 0.7.0.
 
 Here's what changed the most:
 
@@ -43,12 +43,17 @@ A few smaller things you'll notice:
 - Most screens and section headers have an ⓘ button that explains what's on them.
 - If your board can't use a control, the control stays on screen, dimmed, with the reason. For example, a board without a buzzer says "This board has no buzzer."
 - The search box on Live searches devices, alerts, drones, nodes and wardrive rows all at once.
-- A strip above Live counts the nodes online, the devices you're hearing right now, live drones and unread alerts.
+- A strip above Live counts the nodes online, the devices you're hearing right now, live drones and unread alerts. Tap its arrow to fold it to one line.
+- The WiGLE and WDGWars accounts on Home are now cards with icons and counts.
 - SETTINGS → About now lists the open-source licenses.
 
 ## Your phone scans on its own
 
 You don't need a board to get started anymore. Tap **USE THIS DEVICE** on Home and the phone scans with its own radios. It uses Bluetooth on Android, iPhone and Mac, and Android scans Wi-Fi too. Whatever the phone hears shows up under the node name **PHONE**.
+
+With no board connected, START scans with the phone, and the Drone and Flock switches on Home run on the phone too. Flock needs Android Wi-Fi scanning or a USB Wi-Fi adapter, because iPhones can't scan Wi-Fi. A switch that can't run says what it needs.
+
+You can run the phone, a board, a USB Wi-Fi adapter and an RTL-SDR all at the same time.
 
 With no board connected, **Foxhunt this device** uses the phone's own Bluetooth to lead you to the signal.
 
@@ -118,6 +123,12 @@ The app recognizes a lot more than before:
 - Samsung SmartTags. A tag away from its owner keeps its track even when its address changes.
 - Google Fast Pair devices in pairing mode, which now show their model name.
 - Device makers, from the full IEEE vendor database that's now built in.
+- Apple models. While scanning, boards connect for a moment to each nearby Apple device and read its model, such as `Watch6,1`, so an Apple Watch shows as an Apple Watch. **Receive only** turns this off.
+
+Two classes now need more evidence before they match:
+
+- A Meta glasses alert now needs a sign that only the glasses give: the Luxottica Bluetooth ID or address, a Ray-Ban or Oakley Meta name, or the `META_RB_GLASS` tag in the advertisement. A Quest headset or other Meta device no longer raises a glasses alert, and a Meta Platforms Wi-Fi address now reads as a Meta device, such as a Quest.
+- The default Bluetooth names of hobby boards, such as ESP32, HM-10 and JDY modules, no longer count as pentest tools. Flipper, Pineapple and Marauder still do.
 
 **Live** now shows one row per network name. Open a row to see every MAC address behind that name. Small icons mark a random MAC, a hidden network, and a device that's moving with you.
 
@@ -147,7 +158,11 @@ From the details you can also:
 
 - Give the device your own name, a group and notes.
 - Export every sighting of it as CSV, JSON, KML or KMZ.
-- Make a tracker ring. Tap **Make it play a sound**, and the board connects to the tracker and asks it to play its sound.
+- Make a tracker ring. Tap **Make it play a sound**, and the board connects to the tracker and asks it to play its sound. Finder tags in **Devices** have the same button.
+- Tap **Make a signature from this device** to turn its traits, such as its maker, Bluetooth company or service, into your own signature.
+- Tap **Foxhunt this device** to open the Foxhunter page with the device already set as the target.
+
+The action buttons now sit above the details, in rows that fill the sheet.
 
 ## Alerts and watches
 
@@ -165,7 +180,8 @@ New watches look for patterns instead of single devices:
 - **Trusted networks**: tap **Trust this network** on your own Wi-Fi, and the app warns you if a lookalike shows up.
 - On Android, **Cell network watch** warns you when the phone drops to 2G or 3G, or when a new tower appears at a place you know. **GPS spoofing & jamming** warns you about faked GPS.
 - Movement alerts tell you when a drone is loitering near you, an aircraft is circling you, a car seems to be following you, or a device is moving across your mesh. The car alert works from tire sensors, so it needs an RTL-SDR.
-- Boards now catch Wi-Fi beacon floods, where one radio fakes a crowd of networks, and deauth attacks, counted per sender. A beacon flood you only hear for a moment while driving is ignored.
+- Boards now catch Wi-Fi beacon floods, where one radio fakes a crowd of networks. A beacon flood you only hear for a moment while driving is ignored.
+- Deauth attacks are now counted per sender, and the count carries across channel hops, including while you wardrive. Retransmits, WPA3-protected deauths and an access point kicking several clients once no longer alert. The alert shows how many frames the board saw, such as "34 frames in 6s".
 - Draw an alert zone with the fence button on the map. **In your zone** then alerts you when a drone or device is inside it.
 
 You can pick the tune your board plays for each kind of alert in SETTINGS → Detection & Alerts → Notifications → **Alert sounds**, or under SETTINGS → Node → Sound & Lights. Each alert shows the tune it plays now, and the play button tries any tune on the board. Choose a built-in tune such as Chime, Siren or Charge, pick Silent, or compose your own. What you set in the app goes to your board and to every node in its mesh, defaults included.
@@ -212,7 +228,7 @@ The map picked up pins, a ruler, offline areas and triangulation.
 - **SHOW ALL** puts every detection of one class on the map.
 - Tap a cluster to list what's in it, or tap an alert pin to open the alert.
 - If the board drops during a wardrive, a banner counts down from 5 minutes. Reconnect before it runs out and the session keeps going.
-- If you start a session inside a quiet zone, the radios stay off.
+- If you start a session inside a quiet zone, the radios stay off. The phone scan and USB adapters also stop inside a quiet zone.
 - The map lists every live mesh node.
 
 ## Wardriving and sessions
@@ -232,6 +248,7 @@ Every saved session now has a **Wardrive Report**. It shows the route, new and k
 - Wardriving boards now report Wi-Fi clients, take a network's channel from its beacon, and learn hidden network names from probe responses.
 - WiGLE CSV files now follow WiGLE's format, with altitude, Bluetooth rows and WPA3 security types. A session that's already on WiGLE won't upload twice. **Donate data to WiGLE** is off by default.
 - WDGWars uploads now tell you how many networks were imported, how many were new, and how many were merged.
+- The WiGLE and WDGWars buttons only show on sessions that have rows to upload.
 - SETTINGS → Data → Capture Database → **Backup, restore or delete** saves your database to a file, loads one back, or erases it.
 
 ## Drones
@@ -273,7 +290,10 @@ You can now move the whole mesh to another channel from the app. Go to SETTINGS 
 
 - **Fleet control** has **Identify all**, **Read all** and **Reboot all nodes**. It shows each node's build, filters, uptime, peers and temperature.
 - **Signal** shows how strongly each node hears every other node, one row per direction.
-- You can update node firmware over the mesh, with no Wi-Fi. Pick the nodes, and they update one at a time.
+- You can update node firmware over the mesh, with no Wi-Fi. Pick the nodes under SETTINGS → Node → Firmware → **Update nodes**, and they update one at a time. A manager can update nodes of any chip. A XIAO ESP32-C3 manager restarts with Bluetooth off to send the update, and the app shows each node's result when it reconnects.
+- SETTINGS → Scanning → **Split Between Nodes** gives each mesh node its own Wi-Fi channels. It's off by default. On C5 nodes you also pick the band.
+- With Drone on, a manager sets one node aside for drones only when the mesh has 3 or more nodes.
+- The Connect screen tags a manager **MANAGER**, from the role the board reports, and hides paired nodes while a manager is around.
 - The Mesh page now shows the board's actual mode, broadcast or encrypted. Before, it showed the app's default.
 - Nodes now send wardrive batches straight to the manager instead of broadcasting them.
 - The XIAO ESP32-C5 can run as a manager.
@@ -294,6 +314,8 @@ Boards now ask for a PIN when you pair, and they only install firmware signed wi
 - A new board's PIN is 123456. The app asks you to change it after you pair. You can change it later under SETTINGS → Node → Firmware → **Bluetooth PIN**.
 - A board only accepts a new phone for 2 minutes after it powers on.
 - Your phone stays paired when the board reboots, and pairing again after **Forget** works the first time.
+- If pairing fails, the app tells you how to forget the board. On iPhone, a stale pairing now says to use **Forget This Device** instead of telling you to check the PIN.
+- The **Auto-connect WiFi for firmware update** switch is gone.
 - If a new firmware image doesn't keep running for 60 seconds, the board goes back to the old one.
 - Boards advertise as OUI-SPY-S3, OUI-SPY-C5, OUI-SPY-C3 or OUI-SPY-32. Until you rename one, the app names it by its chip, such as OUISPY-C501. To rename a board, tap the pencil next to it on the Connect screen.
 - There are two new engines. **AXEOFF** is a passive Axon detector that only beeps. **BLE Sniff** captures every Bluetooth advertisement to a file Wireshark can open.
@@ -368,6 +390,9 @@ SETTINGS → About → **Check for update** looks for a newer release. The app o
 - Fixed the XIAO ESP32-C5 and T-Dongle-C5 failing to pair, or dropping right away, because they ran out of Bluetooth memory.
 - Fixed the C5 locking up when the mesh channel changed.
 - Fixed mesh nodes missing manager commands while they scanned Bluetooth.
+- Fixed a board crashing when an engine started or stopped during a Bluetooth scan.
+- Fixed nodes hunting for a new manager while their manager was idle on the channel.
+- Fixed the phone link dropping when the board and phone renegotiated the connection.
 - Nodes now find a manager that was powered on after them.
 - Fixed a manager showing fewer devices than a single node, and tone changes not reaching the nodes.
 - Fixed a board rebooting when it received an ignore list.
