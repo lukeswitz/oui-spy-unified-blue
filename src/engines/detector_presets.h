@@ -28,7 +28,7 @@ static const DetPresetRow PRESET_META[] = {
     {PR_OUI, "384712", "META/RAYBAN SMARTGLASSES"},
     {PR_PROBE, "384712", "META/RAYBAN SMARTGLASSES"},
     {PR_CID, "0D53", "Meta glasses (Luxottica)"},
-    {PR_SVC, "FD5F", "Meta glasses service"},
+    {PR_SVC, "FD5F", "Meta Quest or glasses service"},
     {PR_CID, "058E", "Meta Platforms (headsets)"},
     {PR_CID, "01AB", "Meta Platforms"},
     {PR_SVC, "FEB7", "Meta Platforms service"},

@@ -55,7 +55,7 @@ final List<DetectorPreset> detectorPresets = [
     _r(WatchlistMatchType.oui, '38:47:12', 'META/RAYBAN SMARTGLASSES'),
     _r(WatchlistMatchType.wifiProbe, '38:47:12', 'META/RAYBAN SMARTGLASSES'),
     _r(WatchlistMatchType.companyId, '0D53', 'Meta glasses (Luxottica)'),
-    _r(WatchlistMatchType.serviceUuid, 'FD5F', 'Meta glasses service'),
+    _r(WatchlistMatchType.serviceUuid, 'FD5F', 'Meta Quest or glasses service'),
     _r(WatchlistMatchType.companyId, '058E', 'Meta Platforms (headsets)'),
     _r(WatchlistMatchType.companyId, '01AB', 'Meta Platforms'),
     _r(WatchlistMatchType.serviceUuid, 'FEB7', 'Meta Platforms service'),

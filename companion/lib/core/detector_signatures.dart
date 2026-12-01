@@ -57,7 +57,7 @@ const List<DetectorSignature> detectorSignatures = [
   DetectorSignature(sigPwnagotchi, 'Pwnagotchi', 'Pwna-\ngotchi', Icons.smart_toy,
       'Pwnagotchi handshake-harvester beacons'),
   DetectorSignature(sigGlasses, 'Meta glasses', 'Meta glasses', Icons.visibility,
-      'Ray-Ban / Oakley Meta smart glasses — Luxottica CID 0x0D53, service 0xFD5F, name or frame OUI (excludes Quest/Portal)'),
+      'Ray-Ban / Oakley Meta smart glasses — Luxottica CID 0x0D53, the META_RB_GLASS tag, the glasses name or a Luxottica address. Other Meta Bluetooth IDs show as a low-confidence "Meta glasses or Quest"'),
   DetectorSignature(sigAxon, 'Axon & duty equipment', 'Axon', Icons.local_police,
       'Axon Enterprise hardware (BLE CID 0x034D, service 0xFC81/0xFE6B/0xFE6C, OUI 00:25:DF). Motorola Solutions radios and body cams by BLE CID 0x04EC or service 0xFD8E/0xFE04. Also Motorola Solutions, Harris, Kenwood, Tait, Hytera, WatchGuard, Digital Ally, i-PRO, Utility and Skydio OUIs, reported as suspected because those vendors also sell non-police gear'),
   DetectorSignature(sigCamera, 'Security cameras & Amazon', 'Cameras', Icons.videocam,

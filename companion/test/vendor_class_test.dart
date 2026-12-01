@@ -54,6 +54,22 @@ void main() {
     expect(VendorClass.ruleFor('AzureWave Technology Inc.')!.label, contains('laptop or PC'));
   });
 
+  test('only Luxottica addresses read as Meta glasses; a Meta Platforms address is not glasses', () {
+    VendorClass.loadTable([for (final a in VendorClass.tableAssets) File(a).readAsStringSync()]);
+    for (final v in ['Luxottica Group S.P.A.', 'Luxottica Tristar (Dongguan) Optical Co.,Ltd']) {
+      expect(VendorClass.ruleForKind(v, RadioKind.wifi)?.bucket, 'glasses', reason: v);
+      expect(VendorClass.ruleForKind(v, RadioKind.ble)?.bucket, 'glasses', reason: v);
+    }
+    for (final v in ['Meta Platforms, Inc.', 'Oculus VR, LLC']) {
+      expect(VendorClass.ruleForKind(v, RadioKind.wifi)?.bucket, isNot('glasses'), reason: v);
+      expect(VendorClass.ruleForKind(v, RadioKind.ble)?.bucket, isNot('glasses'), reason: v);
+    }
+    const o = Observation(key: 'W:1', kind: RadioKind.wifi, mac: 'B4:17:A8:00:00:01');
+    final h = VendorClass.hint(o, 'Meta Platforms, Inc.');
+    expect(h?.bucket, 'wearable');
+    expect(h?.label, isNot(contains('glasses')));
+  });
+
   test('every Wi-Fi vendor rule matches a real IEEE or Bluetooth SIG company name', () {
     final names = {...vendors, ...BtSigRegistry.companies.values}.map((n) => n.toLowerCase()).toList();
     expect([for (final r in VendorClass.wifiRules) if (!names.any((n) => VendorClass.wordMatch(n, r.token))) r.token], isEmpty);

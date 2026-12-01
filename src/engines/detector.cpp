@@ -11,6 +11,7 @@
 #include "wifi_auth.h"
 #include "detector_presets.h"
 #include "deauth_track.h"
+#include "glasses_match.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>
@@ -808,43 +809,36 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
         }
     }
     if (sigMask & SIG_GLASSES) {
-        bool metaMfg = false;
-        if (dev->haveManufacturerData()) {
-            std::string gm = dev->getManufacturerData();
-            if (gm.size() >= 2) {
-                uint16_t cid = (uint16_t)((uint8_t)gm[0] | ((uint8_t)gm[1] << 8));
-                metaMfg = (cid == 0x0D53);
-            }
+        std::string gm = dev->haveManufacturerData() ? dev->getManufacturerData() : std::string();
+        std::string nm = dev->haveName() ? dev->getName() : std::string();
+        GlassesEvidence ge = glassesEvaluate(mac, (const uint8_t*)gm.data(), gm.size(),
+                                             nm.empty() ? nullptr : nm.c_str());
+        uint16_t gv;
+        for (int i = 0, n = dev->getServiceUUIDCount(); i < n; i++) {
+            if (uuid16Of(dev->getServiceUUID(i), &gv)) glassesAddId(ge, gv);
         }
-        bool metaSvc = dev->isAdvertisingService(NimBLEUUID((uint16_t)0xFD5F));
-        bool metaName = false;
-        if (dev->haveName()) {
-            std::string nm = dev->getName();
-            metaName = nm.find("Ray-Ban") != std::string::npos ||
-                       nm.find("Wayfarer") != std::string::npos ||
-                       nm.find("Oakley Meta") != std::string::npos;
+        for (int i = 0, n = dev->getServiceDataCount(); i < n; i++) {
+            if (uuid16Of(dev->getServiceDataUUID(i), &gv)) glassesAddId(ge, gv);
         }
-        static const uint8_t META_OUIS[][3] = {
-            {0x98, 0x59, 0x49}, {0x80, 0xAA, 0x1C}, {0x38, 0x47, 0x12}};
-        bool metaMac = false;
-        for (const auto& oui : META_OUIS) {
-            if (memcmp(mac, oui, 3) == 0) { metaMac = true; break; }
-        }
-        if ((metaMfg || metaSvc || metaName || metaMac) && !sigDedup.check(mac)) {
+        GlassesVerdict verdict = glassesVerdict(ge);
+        if (verdict != GLASSES_NONE && !sigDedup.check(mac)) {
+            bool specific = verdict == GLASSES_SPECIFIC;
+            int sigs = glassesSpecificCount(ge) + (int)ge.metaId;
             DetectionEvent evt = {};
             evt.engine_id = ENGINE_DETECTOR;
             memcpy(evt.mac, mac, 6);
             evt.rssi = rssi;
             evt.timestamp_ms = millis();
             evt.method = METHOD_DET_GLASSES;
-            int sigs = (int)metaMfg + (int)metaSvc + (int)metaName + (int)metaMac;
-            evt.ext.detector.confidence = sigs >= 2 ? DET_CONF_VERIFIED
-                                        : metaMac ? DET_CONF_SUSPECTED : DET_CONF_HIGH;
-            strncpy(evt.ext.detector.filter_desc, "Meta smart glasses",
+            evt.ext.detector.confidence = !specific ? DET_CONF_SUSPECTED
+                                        : sigs >= 2 ? DET_CONF_VERIFIED
+                                        : ge.luxotticaMac ? DET_CONF_SUSPECTED : DET_CONF_HIGH;
+            strncpy(evt.ext.detector.filter_desc, specific ? "Meta smart glasses" : "Meta glasses or Quest",
                     sizeof(evt.ext.detector.filter_desc) - 1);
             pushDetection(&evt);
-            Serial.printf("[DETECTOR] SIG %02x:%02x:%02x:%02x:%02x:%02x RSSI:%d [Meta glasses]\n",
-                          mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], rssi);
+            Serial.printf("[DETECTOR] SIG %02x:%02x:%02x:%02x:%02x:%02x RSSI:%d [%s]\n",
+                          mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], rssi,
+                          specific ? "Meta glasses" : "Meta glasses or Quest");
         }
     }
     if (sigMask & SIG_AXON) {

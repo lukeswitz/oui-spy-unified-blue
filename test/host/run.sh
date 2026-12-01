@@ -23,3 +23,5 @@ clang++ -std=c++17 -Wall -Wextra -Isrc -o "$out/fpvtest" test/host/fpv_logic_tes
 "$out/fpvtest"
 clang++ -std=c++17 -Wall -Wextra -Isrc -o "$out/deauthtest" test/host/deauth_track_test.cpp
 "$out/deauthtest"
+clang++ -std=c++17 -Wall -Wextra -Isrc -o "$out/glassestest" test/host/glasses_match_test.cpp
+"$out/glassestest"
