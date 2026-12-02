@@ -20,7 +20,7 @@ class CaptureRecorder {
   CaptureRecorder(
     this._db,
     Stream<Detection> detections, {
-    required bool Function() recordingElsewhere,
+    required bool Function(Detection) recordingElsewhere,
     required bool Function(Detection) suppressed,
   })  : _recordingElsewhere = recordingElsewhere,
         _suppressed = suppressed {
@@ -32,7 +32,7 @@ class CaptureRecorder {
   static const flushEvery = Duration(seconds: 2);
 
   final AppDatabase _db;
-  final bool Function() _recordingElsewhere;
+  final bool Function(Detection) _recordingElsewhere;
   final bool Function(Detection) _suppressed;
   late final StreamSubscription<Detection> _sub;
   late final Timer _timer;
@@ -61,7 +61,7 @@ class CaptureRecorder {
   }
 
   void _onDetection(Detection d) {
-    if (_recordingElsewhere() || _suppressed(d)) return;
+    if (_recordingElsewhere(d) || _suppressed(d)) return;
     final now = d.appTimestamp.millisecondsSinceEpoch;
     final key = '${d.macAddress}|${d.engine.name}';
     final last = _lastLogged[key];
@@ -167,7 +167,7 @@ final captureRecorderProvider = Provider<CaptureRecorder>((ref) {
   final recorder = CaptureRecorder(
     ref.read(databaseProvider),
     ref.read(bleManagerProvider).detections,
-    recordingElsewhere: () => ref.read(wardriveProvider).state != WardriveState.idle,
+    recordingElsewhere: (d) => ref.read(wardriveProvider).ownsDetection(d),
     suppressed: (d) =>
         ignore.shouldSuppress(
           mac: d.macAddress,

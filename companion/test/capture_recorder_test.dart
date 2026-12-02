@@ -42,7 +42,7 @@ void main() {
   });
 
   CaptureRecorder make() => CaptureRecorder(db, feed.stream,
-      recordingElsewhere: () => elsewhere, suppressed: (d) => suppress.contains(d.macAddress));
+      recordingElsewhere: (_) => elsewhere, suppressed: (d) => suppress.contains(d.macAddress));
 
   test('every device seen outside a session is stored in a capture session', () async {
     final r = make();
@@ -102,7 +102,7 @@ void main() {
 
   test('rows survive a failed flush and are written on the next one', () async {
     final flaky = _FailOnceDb();
-    final r = CaptureRecorder(flaky, feed.stream, recordingElsewhere: () => false, suppressed: (_) => false);
+    final r = CaptureRecorder(flaky, feed.stream, recordingElsewhere: (_) => false, suppressed: (_) => false);
     feed.add(_det('02:00:00:00:00:01', 0));
     await r.flush();
     expect(r.pending, 1);

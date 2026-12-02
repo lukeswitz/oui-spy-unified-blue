@@ -295,6 +295,7 @@ class WardriveController extends ChangeNotifier {
         _pushWifiBand();
       } else if (connState == NodeConnectionState.disconnected ||
           connState == NodeConnectionState.reconnecting) {
+        if (state == WardriveState.idle && _tailSessionId != null) unawaited(_endTail());
         if (state == WardriveState.running) {
           _droppedWhileRunning = true;
           if (!_ble.offlineScanEnabled && _boardLostAt == null) {
@@ -314,6 +315,7 @@ class WardriveController extends ChangeNotifier {
         }
       }
     });
+    _tailStateSub = _ble.engineStates.listen((s) => _onTailEngineStates(s.states));
     _importedDetSub = _ble.importedDetections.listen(_onImportedDetection);
     _wdLogSub = _ble.wdLogFrames.listen((frame) {
       _wdLogChain = _wdLogChain.then((_) => _onWdLogFrame(frame));
@@ -405,6 +407,7 @@ class WardriveController extends ChangeNotifier {
   final LiveActivityService _liveActivity;
   StreamSubscription<NodeConnectionState>? _connSub;
   StreamSubscription<Detection>? _importedDetSub;
+  StreamSubscription<({int available, int active, List<EngineState> states})>? _tailStateSub;
   StreamSubscription<WdLogFrame>? _wdLogSub;
   Future<void> _wdLogChain = Future<void>.value();
   final _wdLogKeys = <String>{};
@@ -733,11 +736,63 @@ class WardriveController extends ChangeNotifier {
   StreamSubscription<Detection>? _detSub;
   StreamSubscription<GpsPosition>? _gpsSub;
   Timer? _statsTimer;
+  String? _tailSessionId;
+  final Set<Engine> _tailEngines = {};
+  final Set<Engine> _tailSeenOff = {};
+  Timer? _tailSaveTimer;
+  Future<void> _finalizing = Future.value();
   bool _inExclusion = false;
   bool get inExclusion => _inExclusion;
 
   bool get isRunning => state == WardriveState.running;
   bool get isActive => state != WardriveState.idle;
+
+  bool ownsDetection(Detection d) => isActive || _ownsTail(d);
+
+  bool _ownsTail(Detection d) =>
+      _tailSessionId != null && _tailSessionId == sessionId && _tailEngines.contains(d.engine);
+
+  void _onTailEngineStates(List<EngineState> states) {
+    if (_tailEngines.isEmpty) return;
+    for (final e in _tailEngines.toList()) {
+      if (e.index >= states.length) continue;
+      if (states[e.index] == EngineState.disabled) {
+        _tailSeenOff.add(e);
+      } else if (_tailSeenOff.contains(e)) {
+        _tailEngines.remove(e);
+        DebugLog.log('WARDRIVE: ${e.name} started again — its detections leave session $_tailSessionId');
+      }
+    }
+    if (_tailEngines.isEmpty) unawaited(_endTail());
+  }
+
+  void _scheduleTailSave() {
+    _tailSaveTimer ??= Timer(_store.flushEvery, () {
+      _tailSaveTimer = null;
+      DebugLog.log('WARDRIVE: late rows after stop, re-saving $_tailSessionId');
+      _finalizeQueued();
+    });
+  }
+
+  Future<void> _finalizeQueued() => _finalizing = _finalizing.then((_) => _finalizeSession());
+
+  Future<void> _endTail() async {
+    final pending = _tailSaveTimer != null;
+    _tailSaveTimer?.cancel();
+    _tailSaveTimer = null;
+    if (pending) {
+      await _finalizeQueued();
+    } else {
+      await _finalizing;
+    }
+    _tailSessionId = null;
+    _tailEngines.clear();
+    _tailSeenOff.clear();
+    if (state == WardriveState.idle) {
+      await _detSub?.cancel();
+      _detSub = null;
+    }
+  }
   int get flockCount => _flockMacs.length;
   int get detectorCount => _detectorMacs.length;
 
@@ -965,6 +1020,7 @@ class WardriveController extends ChangeNotifier {
       DebugLog.log('WARDRIVE: start ignored — no targets selected');
       return;
     }
+    await _endTail();
     final gpsOk = await _gps.start();
     if (!gpsOk) {
       DebugLog.log('WARDRIVE: GPS failed to start — check permissions/services');
@@ -1072,12 +1128,19 @@ class WardriveController extends ChangeNotifier {
     _boardLostTimer?.cancel();
     _boardLostTimer = null;
     _boardLostAt = null;
+    _tailSessionId = sessionId.isNotEmpty && _detSub != null ? sessionId : null;
+    _tailEngines
+      ..clear()
+      ..addAll(_tailSessionId == null ? const <Engine>{} : _teardownTargets());
+    _tailSeenOff.clear();
+    if (_tailSessionId == null) {
+      _detSub?.cancel();
+      _detSub = null;
+    }
     notifyListeners();
 
-    _detSub?.cancel();
     _gpsSub?.cancel();
     _statsTimer?.cancel();
-    _detSub = null;
     _gpsSub = null;
     _statsTimer = null;
 
@@ -1093,7 +1156,7 @@ class WardriveController extends ChangeNotifier {
     radioTransition = null;
     notifyListeners();
 
-    await _finalizeSession();
+    await _finalizeQueued();
   }
 
   int _preSessionEngineMask = 0;
@@ -1127,16 +1190,25 @@ class WardriveController extends ChangeNotifier {
     SharedPreferences.getInstance().then((p) => p.setBool('wd_session_open', open));
   }
 
+  static const _wardriveEngines = [
+    Engine.wardrive,
+    Engine.flockWifi,
+    Engine.flockBle,
+    Engine.skySpy,
+    Engine.detector,
+    Engine.pcap,
+  ];
+
+  bool get _teardownDisablesAll => _ble.board.toLowerCase().contains('c5');
+
+  Set<Engine> _teardownTargets() => {
+        for (final e in _wardriveEngines)
+          if (_teardownDisablesAll || e == Engine.wardrive || (_preSessionEngineMask & e.bitmask) == 0) e,
+      };
+
   Future<void> _teardownEngines() async {
-    const wardriveEngines = [
-      Engine.wardrive,
-      Engine.flockWifi,
-      Engine.flockBle,
-      Engine.skySpy,
-      Engine.detector,
-      Engine.pcap,
-    ];
-    if (_ble.board.toLowerCase().contains('c5')) {
+    const wardriveEngines = _wardriveEngines;
+    if (_teardownDisablesAll) {
       await _ble.disableAllEngines();
     } else {
       for (final engine in wardriveEngines) {
@@ -1332,6 +1404,7 @@ class WardriveController extends ChangeNotifier {
   /// Load a previously saved wardrive session onto the map.
   Future<void> loadSession(String sid) async {
     if (isActive) return;
+    await _endTail();
 
     final dbRows = await _db.getDetectionMapsForSession(sid);
     _dedupedByMac.clear();
@@ -1743,6 +1816,7 @@ class WardriveController extends ChangeNotifier {
   }
 
   Future<void> _ensureLoggingAttached() async {
+    await _endTail();
     if (_detSub != null) return;
     sessionId = await _resolveSpoolSessionId();
     startTime ??= DateTime.now();
@@ -2065,7 +2139,9 @@ class WardriveController extends ChangeNotifier {
   }
 
   void _onDetection(Detection detection) {
-    if (state != WardriveState.running) return;
+    final tail = state == WardriveState.idle && _ownsTail(detection);
+    if (state != WardriveState.running && !tail) return;
+    if (tail) _scheduleTailSave();
 
     final isBle = detection.isBleDetection;
     if (_ignoreList.shouldSuppress(
@@ -2235,6 +2311,8 @@ class WardriveController extends ChangeNotifier {
     _boardLostTimer?.cancel();
     _notifyTimer?.cancel();
     _importedDetSub?.cancel();
+    _tailStateSub?.cancel();
+    _tailSaveTimer?.cancel();
     _wdLogSub?.cancel();
     _awayLiveSub?.cancel();
     _spoolImportSub?.cancel();
