@@ -2,20 +2,16 @@
 
 [![Release](https://img.shields.io/github/v/tag/lukeswitz/oui-spy-unified-blue?sort=semver&label=pre-release&color=green)](https://github.com/lukeswitz/oui-spy-unified-blue/releases)
 [![TestFlight](https://img.shields.io/badge/TestFlight-Join-blue.svg?logo=apple)](https://testflight.apple.com/join/5RCKgnJ2)
-![Platforms](https://img.shields.io/badge/iOS%20%7C%20macOS%20%7C%20Android-1BA1E2)
+![Platforms](https://img.shields.io/badge/iOS%20%7C%20macOS%20%7C%20Android%20%7C%20Linux-1BA1E2)
 ![Firmware](https://img.shields.io/badge/firmware-ESP32-ff6600)
 [![CodeQL](https://github.com/lukeswitz/oui-spy-unified-blue/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/lukeswitz/oui-spy-unified-blue/actions/workflows/github-code-scanning/codeql)
 
-# OUI-APEX
+## `OUI-APEX Detection Suite`
 
-<b>OUI-APEX is firmware for small ESP32 boards plus a phone app. Together they find surveillance cameras, tracker tags, drones and other radios around you.</b> It also wardrives, uses USB Wi-Fi adapters and RTL-SDR dongles on Android, and can send its alerts to a Meshtastic radio or ATAK.
+Firmware, app, web dashboard. Together or alone they find surveillance devices around you. Supports USB Wi-Fi adapters and RTL-SDR dongles on Android. Alert via Meshtastic radio or ATAK.
 
 _Huge thanks to col.panic for his work and support_
 
-
-> Runs OUI-SPY ecosystem by [colonelpanichacks](https://colonelpanic.tech) with additional features
->
-> Beta, possible unexpected behavior. *Not officially affiliated with OUI-SPY*
 
 <table>
   <tr>
@@ -25,6 +21,10 @@ _Huge thanks to col.panic for his work and support_
 </table>
 
 </div>
+
+> Runs OUI-SPY ecosystem by [colonelpanichacks](https://colonelpanic.tech) with additional features
+>
+> Beta, possible unexpected behavior. *Not officially affiliated with OUI-SPY*
 
 
 **OUI-APEX has two parts:**
