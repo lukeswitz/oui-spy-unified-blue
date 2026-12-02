@@ -137,8 +137,6 @@ You need the app and, for full detection, at least one ESP32 board.
 >
 > Menu paths vary by phone. USB Wi-Fi adapters are not limited.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### First launch
 
 The app asks for each permission on its own screen, then opens Home. The screens in this README are the app itself on Android, filled with made-up devices along a made-up drive through Greenwich, London. The numbers on each screen match its key.
@@ -165,8 +163,6 @@ The app asks for each permission on its own screen, then opens Home. The screens
 
 The signature prompt shows once per app version. Change these later in Settings → Detection & Alerts → Your Lists → Signature sets.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Connect your hardware
 
 | Hardware | How to connect it |
@@ -189,8 +185,6 @@ After pairing, the board hides its name, changes its Bluetooth address every 5 t
 
 The app has four tabs: **Home** (start and stop a session, one card per engine), **Detections** (Live, Devices and Alerts), **Map**, and **Settings**.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Start a scan
 
 Pick what to look for and which radios to use, then tap Start.
@@ -206,8 +200,6 @@ While a session runs, Home shows **Pause** and **Stop**, and each engine's hit c
 When you tap **Start** with a mesh, a board, phone scanning or a USB adapter that also does Bluetooth, the app first asks which radio each one uses for this session: **WiFi**, **BLE** or **Both**. To give each node its own Wi-Fi channels instead, use [Split channels between mesh nodes](#split-channels-between-mesh-nodes).
 
 While a session runs, an iPhone shows live counts and alerts on the Lock Screen, in the Dynamic Island, and in CarPlay on iOS 26. Android shows them in an ongoing notification, along with the last alert.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Detections
 
@@ -251,8 +243,6 @@ The info button at the right end of the Detections tab row explains each tab and
 | **Crossed-out eye** on a row | The network hides its name. |
 | **Walking person** on a row | A loud Bluetooth device that keeps moving with you. |
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Sort
 
 Tap the arrow on Live, Devices or Alerts to sort. A new order starts descending. Tap the same order again, or the **Descending** / **Ascending** pill, to reverse it.
@@ -272,8 +262,6 @@ Tap the arrow on Live, Devices or Alerts to sort. A new order starts descending.
 
 On Live, tapping a vendor under **Top vendors** switches the order to **VENDOR** and lists that vendor's devices first.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Alerts
 
 The Alerts tab lists every alert and every Flock, Detector, drone and SDR hit, newest first. You choose which device types alert you in [What to Watch For](#choose-what-alerts-you).
@@ -284,8 +272,6 @@ The Alerts tab lists every alert and every Flock, Detector, drone and SDR hit, n
 </ol>
 
 If notifications pile up within a minute, the app offers to turn them off for the noisiest type. It still logs those detections. [Alerts and watches](#alerts-and-watches) covers the watchlist, alert sounds and muting.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Map
 
@@ -300,8 +286,6 @@ A drone shows its flight path and its pilot. Tap a cluster to list the devices t
 
 [Map and drones](#map-and-drones) covers pins, offline maps, map layers, the drone list and zones.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Sessions and reports
 
 The app saves every session. Open one to replay it on the map or to read its report.
@@ -310,8 +294,6 @@ The app saves every session. Open one to replay it on the map or to read its rep
 - Each session shows when, how long, how far, and its Wi-Fi, BLE, Flock, drone and detector counts. Tap it to replay it on the map.
 - **CSV** shares two files: `ouispy_all_…csv` holds every hit, iPhone hits included, and `ouispy_wardrive_…csv` holds only hits with a MAC address and a GPS fix. Upload the wardrive file if you upload to WiGLE or WDGWars by hand. The app's upload buttons send that file for you.
 - The report shows the session's Wi-Fi networks, how many were new, Bluetooth devices, Flock, drone and watchlist hits, every alert kind raised, and whether it was uploaded to WiGLE and WDGWars.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Accounts and capture database
 
@@ -323,8 +305,6 @@ Link your WiGLE and WDGWars accounts in Settings → Data → **Accounts** to up
   <li><b>Donate data to WiGLE</b>: lets WiGLE license an anonymized copy of your uploads. Off keeps them for non-commercial use.</li>
   <li><b>WDGWars</b>: enter your API key to link it. Once linked, it shows your rank, gang, counts and the daily new-AP quota.</li>
 </ol>
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Scan timing and channels
 
@@ -344,8 +324,6 @@ In Settings → Scanning you set how long the board listens on each Wi-Fi channe
 | **2.4 GHz scan** (C5 boards) | Every channel in the range, or only 1, 6 and 11 | All | All, 1·6·11 |
 | **WiFi band** (C5 boards or a USB Wi-Fi adapter) | Which bands every Wi-Fi engine scans | Both | 2.4 GHz, 5 GHz, Both |
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Split channels between mesh nodes
 
 With a manager connected, Settings → Scanning → **Split Between Nodes** decides whether your mesh nodes share out the Wi-Fi channels. It is off by default, and then every node scans the whole channel range from Channels & Band.
@@ -357,8 +335,6 @@ When you turn on **Split channels between nodes**, the app lists each live node 
   <li><b>Split evenly</b>: divides the range between the live nodes again.</li>
   <li><b>Band</b>: shows only for a C5 node.</li>
 </ol>
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Phone scan
 
@@ -405,13 +381,9 @@ Settings opens on six menus. Most pages are described where their feature is:
 
 Most pages under **Node** need a connected board. Without one they show **NO NODE CONNECTED**. A setting the connected board can't use stays on screen, dimmed, with the reason under it.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### External adapters
 
 Settings → Scanning → **External Adapters** lists the USB radios plugged into an Android phone. **OPEN** next to RTL-SDR opens the SDR screen. Each Wi-Fi adapter has a card with its USB ID, **START** or **STOP**, and how many access points it has heard. If an adapter is plugged in but missing, tap **REFRESH**. See [USB radios on Android](#usb-radios-on-android).
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Your lists
 
@@ -425,8 +397,6 @@ Settings → Detection & Alerts → **Your Lists** holds everything you add by h
 
 To add to the ignore list, open **Ignore list** and tap **+**. Pick **SSID** (a network name), **MAC** (one address) or **OUI** (every address from one maker), type the value, and add a label if you like. Under **APPLIES TO**, pick **WiFi + BLE**, **WiFi only** or **BLE only**, then tap **ADD**. A matching device is left out of the feed, CSV exports, the database and alerts. Each entry has a switch to pause it, and you swipe an entry left to delete it.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### This phone
 
 Settings → Detection & Alerts → **This Phone** sets what the phone watches by itself.
@@ -434,8 +404,6 @@ Settings → Detection & Alerts → **This Phone** sets what the phone watches b
 - **Also scan with this phone** adds the phone's own Bluetooth scan to your boards. It is off at launch. While [Receive only](#receive-only) is on, the phone starts no scans of its own.
 - **Cell network watch** (Android) warns on a drop to 2G or 3G, or a new tower at a place you have been before. Off by default.
 - **GPS spoofing & jamming** (Android) warns when GPS looks faked or jammed. Off by default.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Firmware page
 
@@ -454,8 +422,6 @@ To give a board your Wi-Fi network:
 **Bluetooth PIN** changes the code a phone enters to pair. A new board uses `123456`.
 
 Under **Danger zone**, **Reboot Device** restarts the board and keeps its settings. **Factory Reset** asks first, then erases the board's watchlists, Wi-Fi network, hardware settings and mesh keys, and restarts it.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Triangulation
 
@@ -506,8 +472,6 @@ The boards run detection programs called engines. You turn each engine on from H
 > [!IMPORTANT]
 > The Flock OUI list comes from upstream FlockYou and matches Ubiquiti, Espressif and other common consumer parts. Check a hit with your own eyes before reporting it anywhere.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Choose what alerts you
 
 Settings → **Detection & Alerts** → **What to Watch For** lists every kind of device the app can alert on. Each row has a switch and a bell. With the switch on and the bell on, the device alerts you with a notification and a map pin. Tap the bell to only log it. With the switch off, the app doesn't look for it.
@@ -539,8 +503,6 @@ Settings → **Detection & Alerts** → **What to Watch For** lists every kind o
 
 **More device types** at the bottom adds everyday radios, all off by default: Wearables, Health, Audio, Phones / PCs, Home IoT, Thermostats, Access control, Vehicle, ISP / routers, Mesh, Beacons, Signage and Other.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Flock confidence
 
 Each Flock hit gets a tier that says how much evidence matched. Detections → Alerts can filter by tier.
@@ -553,8 +515,6 @@ Each Flock hit gets a tier that says how much evidence matched. Detections → A
 
 Settings → Node → **Flock Detection** adds two board options for more Flock hits. **Extended OUI set** roughly doubles the Flock maker prefixes. **Report OUI-only WiFi hits** reports a Wi-Fi device on its maker prefix alone. Both give more false positives.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Classification
 
 Every device the app hears gets a class, such as tracker, camera, public safety & fleet, drone, glasses, hacking tool, router, or home & office.
@@ -564,8 +524,6 @@ Every device the app hears gets a class, such as tracker, camera, public safety 
 - **Make a signature from this device** (tap a device in Devices) lists what the device sends: its Bluetooth services, company data, name, vendor prefix and address. Check the traits to match, pick **Any trait** or **All traits**, and the sheet counts the radios that match right now. **Save signature** adds it to My signatures.
 - **Suggested signatures** (Devices → More) groups 3+ unclassified radios that share a name, service, vendor prefix or company. **Save** turns a group into your own signature, with an optional alert on new matches.
 - **Signature sets** (Settings → Detection & Alerts → Your Lists) adds the Fieldwatch stock catalog, Home Assistant's Bluetooth device list, or your own set from an https link or file (Fieldwatch JSON). A set adds only what the built-in catalog lacks. **Export** in My signatures shares yours as a set. The first launch of each new app version lists every signature source, with the extended Flock OUI set off, and asks which ones you want.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Make a tracker tag play its sound
 
@@ -602,8 +560,6 @@ The button is off while [Receive only](#receive-only) is on, because ringing a t
 - **Cell and GPS watch** (Android, Settings → Detection & Alerts → This Phone): warns on a drop to 2G or 3G, a new tower at a known place, or faked GPS.
 - **Movement alerts** (off by default): a car following you (needs an RTL-SDR), an aircraft circling, a drone hovering near you, or a device moving between nodes.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Watchlist
 
 The watchlist holds devices you want the Detector engine to catch. Each rule matches one way of recognizing a device.
@@ -631,8 +587,6 @@ The watchlist lives in Settings → Detection & Alerts → [Your Lists](#your-li
 - Phone-only maker name
 
 </details>
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Sounds and muting
 
@@ -665,8 +619,6 @@ To write your own tune, open **Alert sounds** and compose one:
 - **Mapped ALPRs** marks a Flock hit `ON MAP` when OpenStreetMap lists a plate camera within 75 m of it.
 - **WDG territory** shows the WDGWars territory of your linked account.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Drones
 
 - **Drones list** (Sky Spy → history): every drone in a time window. Tap one for its tag, notes, flight map, pilot, FAA record and kit.
@@ -676,8 +628,6 @@ To write your own tune, open **Alert sounds** and compose one:
 - You can tag a drone Friendly, Neutral, Suspicious or Hostile. The tag sets its marker color.
 - The app keeps Remote ID reports for 90 days. **Export logs** saves them as CSV or KML.
 - Under **Drone kit** you can link a drone's controller, goggles, pilot phone and other devices. The app suggests likely ones.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Zones
 
@@ -697,8 +647,6 @@ The app saves Wi-Fi, BLE or 802.15.4 traffic as PCAP files that Wireshark opens.
 - Saved captures are in Settings → Data → Captures.
 - **Probes** (top of the PCAP screen): the network names nearby phones ask for, by device or by network.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### 802.15.4 wardrive (C5 boards)
 
 802.15.4 is the radio that Zigbee and Thread smart-home devices use. C5 boards can log these devices during a wardrive.
@@ -707,8 +655,6 @@ The app saves Wi-Fi, BLE or 802.15.4 traffic as PCAP files that Wireshark opens.
 - The board listens on channels 11–26 for about 2.4 s of every 8 s, and pauses Wi-Fi and BLE meanwhile.
 - Sightings show in lime in the feed and on the map, with PAN ID, source address, beacon info, channel and LQI.
 - Receive only, never transmits. Sightings go in the detections CSV, not in WiGLE exports.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### FPV receiver
 
@@ -750,14 +696,10 @@ Pick the flasher target that matches your board. Node targets scan. Manager targ
 - **Manager boards:** XIAO ESP32-S3 (`mgr-xiao_s3`), ESP32-S3 DevKitC (`mgr-s3_devkitc`), XIAO ESP32-C5 (`mgr-xiao_c5`), XIAO ESP32-C3 (`mgr-xiao_c3`), ESP32 WROOM (`mgr-wroom`).
 - **No mesh:** the M5StickC, PLUS and PLUS2 skip mesh to fit their RAM. They connect straight to the phone or run standalone.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Offline scan and the JCMK node hub
 
 - **Offline scan** (Settings → Node → Offline Scan): the board keeps scanning without the phone, even after a reboot, and uploads hits on reconnect. A directly connected board with a GPS module fix also wardrives, one row per device every 5 min, up to 1 MB. It stops after 60 s without a fix. **Tag away detections with last GPS** gives detections from while you were away the phone's last known position.
 - **JCMK node hub** (Settings → Node → JCMK Node Hub): the board adds Wi-Fi networks from [Piglet](https://github.com/hamspiced/piglet) ESP-NOW nodes to your wardrive. Tap **Start hub**, power on a Piglet, and tap **Pair** under **Nearby nodes**. The hub board leaves the mesh while it runs. The wardrive radio picker can leave out any paired node. A passphrase is optional, and **Record node traffic** copies node traffic to the app log.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### USB radios on Android
 
@@ -803,8 +745,6 @@ Tap a decoded device for its details and to foxhunt it.
 - **ADS-B:** each aircraft's callsign, altitude, speed and photo, with its flight path on the map. One button uploads them to WDGWars.
 - **Help:** the info button at the top of the SDR screen explains the mode you are in.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Optional GPS module
 
 A serial GPS (NEO-6M / NEO-8M, 9600 baud) gives the board its own position. Its fix overrides phone GPS. After 5 s with no module data, the board uses phone GPS.
@@ -817,8 +757,6 @@ A serial GPS (NEO-6M / NEO-8M, 9600 baud) gives the board its own position. Its 
 Other boards: set `-DPIN_GPS_RX=` / `-DPIN_GPS_TX=`.
 
 In Settings → Node → **GPS Source**, **On-board GPS module** records from the module and falls back to the phone when it has no fix. **Phone** is the default.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Standalone controls
 
@@ -879,8 +817,6 @@ Detector MAC, OUI and UUID targets, their labels, and signatures set in the app 
 
 A mesh lets several boards cover a wider area. One board, the manager, connects to your phone. Node boards up to about 200 m from it scan and send their hits to the manager, and the app shows them all together.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### How it works
 
 - One manager connects to the phone; up to 6 nodes report to it over ESP-NOW on 2.4 GHz channel 1 until you move them (see **Channel** under [Fleet control](#fleet-control)).
@@ -891,8 +827,6 @@ A mesh lets several boards cover a wider area. One board, the manager, connects 
 - The manager pushes buzzer, LED, alert, alert-sound, ignore-list, wardrive-radio and Wi-Fi-band settings to every node.
 - Any mix of node boards works under one manager.
 - **Mode** on Settings → Node → Mesh is off, broadcast (plaintext) or encrypted (AES-256-GCM).
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Manage nodes
 
@@ -918,8 +852,6 @@ With a manager connected, scroll down Settings → Node → Mesh. Below the stat
 
 The control buttons show only for a live node. Tapping the manager's own row opens the name and position only.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Node watchlists
 
 - **Presets** (Settings → Detection & Alerts → Your Lists → Watchlist → **Add a preset set**) are ten signature sets: Axon, Meta glasses, i-PRO, Verkada, Trackers, Drones, Vehicles, Wearables, Flipper and Police. Tap one for **Watch on phone** or **Install on nodes**. A node takes the rules it can hold, and the message counts the rest as skipped.
@@ -935,8 +867,6 @@ The control buttons show only for a live node. Tapping the manager's own row ope
 </ol>
 
 A node on older firmware doesn't answer filter edits, and the dialog says so.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Fleet control
 
@@ -963,8 +893,6 @@ Settings → Data → **Export** holds the exports and the links to other tools.
 
 **OUI database**, at the bottom of the page, is the list the app uses to name a device's maker from its address. **Check for Update** downloads Wireshark's newest list, at most once every 7 days.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Meshtastic radio
 
 Pair your own Meshtastic radio to send a message or your position by LoRa when you have no network. Settings → Data → **Meshtastic radio**.
@@ -981,8 +909,6 @@ Pair your own Meshtastic radio to send a message or your position by LoRa when y
 - **Heard on the radio** lists recent messages on the private channel.
 - An automatic alert goes out as text with the device's address and never a position. By default the app waits 60 s between messages and sends at most 50 a day.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### ATAK
 
 The app sends catches and Remote ID drones to ATAK as Cursor-on-Target markers over UDP. Turn it on in Settings → Data → Export → **Send to ATAK**.
@@ -990,8 +916,6 @@ The app sends catches and Remote ID drones to ATAK as Cursor-on-Target markers o
 - By default the app sends to `127.0.0.1:4242`, which is ATAK on the same phone. In ATAK, add a UDP input on that port.
 - It sends Remote ID drones with their pilots, and other catches at the phone's position. It doesn't send wardrive rows.
 - **SA multicast** is off by default. When on, the app also sends to `239.2.3.1:6969`, which anyone on your Wi-Fi can read.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Home dashboard
 
@@ -1016,8 +940,6 @@ To link the app to it, turn on Settings → Data → Export → **Home dashboard
 - **Meshtastic settings** pick the dashboard radio's port, channel and nodes, and which events go out. **Send a test** sends one message.
 - **History kept** is how many days of detections the dashboard keeps. 0 keeps everything. **Clear detection history** asks twice before it deletes.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Assistant
 
 A language model can read what the app has seen and, when you allow it, change things. It is off by default. Turn it on in Settings → Data → **Assistant**, pick a model provider, then tap **Open the assistant**.
@@ -1038,8 +960,6 @@ A language model can read what the app has seen and, when you allow it, change t
 
 You flash a board over USB once. After that, the app updates it over Wi-Fi or over the mesh.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### App updates
 
 Settings → About → **Check for update**. **Check at launch** is off by default.
@@ -1049,8 +969,6 @@ Settings → About → **Check for update**. **Check at launch** is off by defau
 - On macOS, tap **Save to Downloads**, then replace the app yourself.
 - On iOS, update through TestFlight.
 - For maintainers: `python3 sign_ota.py release <apk> <macos zip>` writes the signed manifest, and `python3 sign_ota.py verify-release <folder>` checks it.
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Firmware updates
 
@@ -1151,8 +1069,6 @@ This is what each part does with the switch on and off:
 
 The app keeps the switch and writes it to each board every time the board connects. A manager passes it on to its mesh nodes. USB Wi-Fi adapters and RTL-SDR dongles only receive, whichever way the switch is set.
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Other privacy settings
 
 - After pairing, a board hides its name and changes its Bluetooth address every 5 to 15 minutes. See [Connect your hardware](#connect-your-hardware).
@@ -1213,8 +1129,6 @@ Over-the-air updates must be signed with the release key. A board flashed over U
 >
 > **Not affiliated with OUI-SPY.**
 
-<sub>[Back to contents](#contents)</sub>
-
 ### Code and techniques
 
 - Upstream engines: [Detector](https://github.com/colonelpanichacks/ouispy-detector), [Foxhunter](https://github.com/colonelpanichacks/ouispy-foxhunter), [Flock You](https://github.com/colonelpanichacks/flock-you), [Sky-Spy](https://github.com/colonelpanichacks/Sky-Spy), [UniPwn](https://github.com/colonelpanichacks/Oui-Spy-UniPwn) by **colonelpanichacks**.
@@ -1226,8 +1140,6 @@ Over-the-air updates must be signed with the release key. A board flashed over U
 - **DeFlockJoplin** ([flock-you](https://github.com/DeflockJoplin/flock-you)): wildcard-probe signature.
 - **OffGridPete** ([Fieldwatch](https://github.com/OffGridPete/Fieldwatch), MIT): the app's signature catalog starts from Fieldwatch catalog 92. The advertisement decoder, device explanations, signature engine, field decoder, pairing-flood and co-travel code are Dart ports of Fieldwatch. Details in [companion/NOTICE](companion/NOTICE).
 - **Twotoz** ([C5VRX](https://github.com/Twotoz/C5VRX), GPL-3.0): the FPV receiver uses its published technique for tuning the C5 and reading the receiver data. We wrote our own code. Details in [companion/NOTICE](companion/NOTICE).
-
-<sub>[Back to contents](#contents)</sub>
 
 ### Data and libraries
 
