@@ -15,10 +15,12 @@ _Huge thanks to col.panic for his work and support_
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img width="200" src="docs/screenshots/tour/00-map.png" alt="Map after a short wardrive: hits along the route, a drone, Flock and detector hits" /></td>
-    <td width="50%" valign="top"><img width="349" src="docs/screenshots/ui/home-photo.jpg" alt="Phone running OUI-APEX on the Home screen with an RTL-SDR connected" /></td>
+    <td width="50%" align="center" valign="top"><img width="240" src="docs/screenshots/tour/00-map.png" alt="Map after a short wardrive: hits along the route, a drone, Flock and detector hits" /></td>
+    <td width="50%" align="center" valign="top"><img width="300" src="docs/screenshots/ui/home-photo.jpg" alt="Phone running OUI-APEX on the Home screen with an RTL-SDR connected" /></td>
   </tr>
 </table>
+
+<td align="center" width="100%" valign="top"><img width="600" src="https://github.com/lukeswitz/oui-spy-unified-blue/blob/17baa2e368a50316e09f739369073318d7273e78/docs/screenshots/dashboard/overview.jpg"/></td>
 
 </div>
 
@@ -31,7 +33,7 @@ _Huge thanks to col.panic for his work and support_
 1. The **firmware** goes on an [OUI-SPY](https://colonelpanic.tech) board or another small ESP32 board. The board does the scanning.
 2. The **app** goes on your phone. It controls the boards, shows what they find, and uploads your wardrives to WiGLE and WDGWars. The phone can also scan by itself, with less detail.
 
-> You can also run it without a phone using the [web dashboard](#home-dashboard)
+You can also run it without a phone using the [dashboard](https://github.com/lukeswitz/oui-spy-unified-blue/blob/companion/tools/home-dashboard/README.md)
 
 ## Contents
 
