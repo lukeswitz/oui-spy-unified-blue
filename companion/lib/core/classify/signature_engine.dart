@@ -21,7 +21,7 @@ enum SignatureClass {
   health('Health'),
   home('Home IoT'),
   isp('ISP / routers'),
-  mesh('Mesh'),
+  mesh('Mesh radios'),
   phone('Phones / PCs'),
   toy('Adult toys'),
   ieee802154('802.15.4 (Zigbee, Thread)'),
