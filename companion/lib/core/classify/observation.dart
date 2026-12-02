@@ -195,6 +195,11 @@ Set<String> uuidAliases(String raw) {
   final hex = hexOnly(raw);
   final out = <String>{raw.toUpperCase(), hex};
   const tail = '00001000800000805F9B34FB';
+  if (hex.length == 8) {
+    out.add('$hex$tail');
+  } else if (hex.length == 32) {
+    out.add(hex.substring(0, 8));
+  }
   String? short;
   if (hex.length == 4) {
     short = hex;

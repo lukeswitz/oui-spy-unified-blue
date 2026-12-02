@@ -137,6 +137,8 @@ class VendorClass {
   }
 
   static const rules = <VendorRule>[
+    VendorRule('heltec', 'mesh', 'a Heltec LoRa board, often running Meshtastic', 3),
+    VendorRule('rakwireless', 'mesh', 'a RAKwireless LoRa board, often running Meshtastic', 3),
     VendorRule('hikvision', 'camera', 'a Hikvision camera or recorder', 3),
     VendorRule('zhejiang dahua', 'camera', 'a Dahua camera or recorder', 3),
     VendorRule('axis communications', 'camera', 'an Axis network camera', 3),
