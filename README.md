@@ -919,40 +919,41 @@ The app sends catches and Remote ID drones to ATAK as Cursor-on-Target markers o
 
 ### Home dashboard
 
-The home dashboard is a web page you run on your own computer, from the `tools/home-dashboard/` folder. A board plugged into that computer by USB feeds it the mesh's data. The page shows the nodes, their signal to each other, a map, drones, and a searchable detection history. It can read a node's status, make a node beep and flash, and reboot a node. Filters, presets and firmware stay in the app.
+A web page you run on your own computer. A board plugged into it by USB feeds it the mesh: nodes, map, drones and a searchable detection history. It can also make a node beep, flash or reboot.
 
 <p align="center"><img width="720" src="docs/screenshots/dashboard/overview.jpg" alt="Home dashboard in demo mode: the mesh fleet, the map with nodes and a drone flight, live detections and the detection history" /></p>
 
-- **Run it** from that folder: `python3 -m venv .venv`, then `.venv/bin/pip install -r requirements.txt`, then `.venv/bin/python ouispymesh.py`. Open <http://127.0.0.1:5077> and plug in a board. See [its README](tools/home-dashboard/README.md).
-- **Try it without a board** with `.venv/bin/python ouispymesh.py --demo`. It shows a five-node sample mesh, a drone flying a loop and a day of history, in its own database.
-- **Network:** it listens on `127.0.0.1` only. `--lan` lets other devices in, and then every one of them needs the access token. Only the token's hash is kept.
-- Nothing starts by itself, and nothing goes online unless you turn on a map layer, a TAK server, Reticulum or an optional download.
-- **TAK server** and **Reticulum** links and **MQTT** are set on the dashboard. The app turns them on and off.
-- **Meshtastic:** sends alerts through a Meshtastic radio on the dashboard computer, at most one a minute per event type. Off until you turn it on.
+**Run it**
 
-To link the app to it, turn on Settings → Data → Export → **Home dashboard**. It is off by default.
+```sh
+cd tools/home-dashboard
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python ouispymesh.py          # open http://127.0.0.1:5077, plug in a board
+.venv/bin/python ouispymesh.py --demo   # sample mesh, no board needed
+```
 
-- In **Address**, type the dashboard's address, with a port if it isn't 5077. The dashboard must be started with `--lan`.
-- **Find on this network** is off by default. It finds a dashboard started with `--lan --advertise`.
-- In **Access token**, paste the token the dashboard printed. The app keeps it in secure storage.
-- **Link** shows the connection state, such as **Live**, **Home down** or **Refused**.
-- **Connectors** turn **MQTT**, **TAK server**, **Reticulum** and **Meshtastic** on or off. You set them up on the dashboard.
-- **Meshtastic settings** pick the dashboard radio's port, channel and nodes, and which events go out. **Send a test** sends one message.
-- **History kept** is how many days of detections the dashboard keeps. 0 keeps everything. **Clear detection history** asks twice before it deletes.
+- It listens on this computer only.
+  - `--lan` lets other devices in. They need the access token it prints.
+- Nothing goes online unless you turn on a map layer, TAK, Reticulum, MQTT or Meshtastic.
+- More in [its README](tools/home-dashboard/README.md).
+
+**Link the app**
+
+1. Start the dashboard with `--lan`.
+2. In the app, open Settings → Data → Export → **Home dashboard**.
+3. Enter its address and paste the token.
+
+---
 
 ### Assistant
 
-A language model can read what the app has seen and, when you allow it, change things. It is off by default. Turn it on in Settings → Data → **Assistant**, pick a model provider, then tap **Open the assistant**.
+An AI model answers questions about what the app has seen, explains a device, and writes reports. Turn it on in Settings → Data → **Assistant**. It is off by default.
 
-- **Automatic:** alert lookups and scheduled reports. Both are off until you turn them on. The ⓘ next to it says what they send and when.
-- **Providers:** Ollama on your network, or Claude, OpenAI or Gemini. A cloud provider asks for your OK once. On Android, use https if **Check** fails on a LAN address.
-- **API keys** stay in the phone's secure storage and go only to their provider.
-- **Ask** is a chat that shows every tool the model runs. **Stop** cancels.
-- **Intel** explains one device. It never sees where the device was.
-- **Reports** sums up the last 6 to 48 hours.
-- **Grants:** Devices, Drones, Wardrive, Mesh, Captures, Location, Control and Irreversible are each off until you allow them. With Location off, the model sees no positions.
-- **Changes:** Control can name devices, switch some engines, run captures and restart the board. Irreversible can ask for a factory reset. Every board change waits for your OK.
-- **Untrusted text:** device and network names reach the model as data, never as instructions.
+- **Models:** Ollama on your network, or Claude, OpenAI or Gemini.
+- **What it sees:** only what you allow.
+  - Each kind of data (devices, drones, location and so on) has its own switch, all off to start.
+  - Any change to a board waits for your OK.
+  - Your API key stays on the phone.
 
 <sub>[Back to contents](#contents)</sub>
 
