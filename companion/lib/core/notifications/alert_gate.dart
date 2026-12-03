@@ -41,6 +41,8 @@ class AlertGate {
 
   bool isDeviceMuted(String mac) => mutedDevices.contains(keyOf(mac));
 
+  void clearHeard() => _heard.clear();
+
   bool due(String key, int nowMs, {int? lastSeenMs}) {
     final prev = _heard[key];
     if (_heard.length > heardCap) _heard.clear();

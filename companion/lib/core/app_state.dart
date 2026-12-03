@@ -1271,5 +1271,6 @@ final appStateProvider = ChangeNotifierProvider<AppState>((ref) {
     ..onAccepted = atak.send
     ..onDroneReport = droneLog.add;
   ble.phoneFlockWifiOn = () => app.phoneEngines.contains(Engine.flockWifi);
+  ble.phoneDetectorOn = () => app.phoneEngines.contains(Engine.detector);
   return app;
 });

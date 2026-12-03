@@ -503,6 +503,19 @@ class WigleImportResult {
   final int skipped;
 }
 
+class WatchlistMatcher {
+  WatchlistMatcher(List<WatchlistEntry> entries, [String? Function(String mac)? maker])
+      : _index = _WatchlistIndex.build(entries, maker);
+
+  final _WatchlistIndex _index;
+
+  ({bool isFullMac, bool byName, String description})? match(String mac, String name) {
+    final hit = _index.match(mac, name);
+    if (hit == null) return null;
+    return (isFullMac: hit.isFullMac, byName: hit.byName, description: hit.description);
+  }
+}
+
 class _WatchlistIndex {
   _WatchlistIndex._(
     this._fullMacs,

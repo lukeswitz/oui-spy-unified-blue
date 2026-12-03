@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:oui_spy/core/app_state.dart';
 import 'package:oui_spy/core/ble/ble_manager.dart';
 import 'package:oui_spy/core/device_notes.dart';
 import 'package:oui_spy/core/drone_flights.dart';
@@ -255,6 +256,7 @@ class _FpvReceiverCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ble = ref.watch(bleManagerProvider);
+    ref.watch(appStateProvider.select((s) => s.connectionState));
     if (!(ble.board.toLowerCase().contains('c5') && ble.fpvAvailable)) return const SizedBox.shrink();
     final t = AppTheme.of(context);
     return StreamBuilder<FpvState>(

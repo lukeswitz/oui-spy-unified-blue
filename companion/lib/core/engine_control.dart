@@ -35,6 +35,11 @@ String? engineBlockedReasonOf(WidgetRef ref, Engine e) => engineBlockedReason(
       adapterAttached: ref.read(wifiAdapterControllerProvider).devices.isNotEmpty,
     );
 
+String? targetBlockedReasonOf(WidgetRef ref, WardriveTarget t) => switch (t.phoneEngine) {
+      Engine.wardrive || Engine.detector => null,
+      final e => engineBlockedReasonOf(ref, e),
+    };
+
 Future<void> setEngineEnabled(WidgetRef ref, Engine e, bool on, {String? targetNodeId}) async {
   final wd = ref.read(wardriveProvider);
   if (!on && wd.ownsEngine(e)) return wd.stopOwnedEngine(e);

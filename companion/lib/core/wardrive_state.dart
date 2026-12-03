@@ -95,8 +95,13 @@ enum WardriveTarget {
   /// Whether this target includes flock detection engines.
   bool get includesFlock => this == flock || this == wigleFlock;
 
-  /// Targets that only switch on board engines; a phone alone records nothing for them.
-  bool get needsBoard => this != wigle;
+  /// The engine whose phone path backs this target when no board is connected.
+  Engine get phoneEngine => switch (this) {
+    WardriveTarget.flock || WardriveTarget.wigleFlock => Engine.flockWifi,
+    WardriveTarget.drone => Engine.skySpy,
+    WardriveTarget.detector => Engine.detector,
+    WardriveTarget.wigle => Engine.wardrive,
+  };
 }
 
 enum WardriveRadio {
@@ -584,9 +589,10 @@ class WardriveController extends ChangeNotifier {
   }
 
   List<Engine> get activeEngines {
+    final phoneOnly = !_ble.isConnected;
     final set = <Engine>{};
     for (final t in selectedTargets) {
-      set.addAll(t.engines(radio));
+      set.addAll(phoneOnly ? t.engines(radio).where((e) => e != Engine.flockBle) : t.engines(radio));
     }
     return wardriveFirst(set);
   }
@@ -847,14 +853,41 @@ class WardriveController extends ChangeNotifier {
     _savePrefs();
   }
 
-  /// With no board, the phone records only the scan target; keep that one on.
-  void dropBoardOnlyTargets() {
-    if (selectedTargets.length == 1 && selectedTargets.contains(WardriveTarget.wigle)) return;
+  /// With no board, the phone always records the scan target and keeps the targets its own radios can run.
+  void dropBoardOnlyTargets(bool Function(WardriveTarget) phoneCanRun) {
+    final next = {...selectedTargets.where(phoneCanRun), WardriveTarget.wigle};
+    if (next.length == selectedTargets.length && next.containsAll(selectedTargets)) return;
     selectedTargets
-      ..removeWhere((t) => t.needsBoard)
-      ..add(WardriveTarget.wigle);
+      ..clear()
+      ..addAll(next);
     DebugLog.log('WARDRIVE: no board, session targets -> $activeLabel');
     notifyListeners();
+  }
+
+  bool get phoneFlockOn =>
+      state == WardriveState.running && selectedTargets.any((t) => t.includesFlock);
+
+  bool get phoneDetectOn => state == WardriveState.running && selectedTargets.contains(WardriveTarget.detector);
+
+  WatchlistMatcher? _phoneWatch;
+
+  static bool _isPhoneSource(String id) =>
+      id == BleManager.phoneNodeId || BleManager.isUsbWifiNode(id) || BleManager.isUsbBleNode(id);
+
+  void _matchPhoneWatchlist(Detection d) {
+    final watch = _phoneWatch;
+    if (watch == null || d.engine != Engine.wardrive || _ble.isConnected || !_isPhoneSource(d.sourceNodeId)) return;
+    final hit = watch.match(d.macAddress, d.deviceName.isNotEmpty ? d.deviceName : d.ssid);
+    if (hit == null) return;
+    _onDetection(d.copyWith(
+      id: '${d.id}_watch',
+      engine: Engine.detector,
+      method: d.isBleDetection ? (hit.byName ? 'name_match' : 'ble_watchlist') : 'wifi_watchlist',
+      detector: DetectorExtension(
+        filterDescription: hit.description.isEmpty ? null : hit.description,
+        isFullMac: hit.isFullMac,
+      ),
+    ));
   }
 
   Future<void> onChipTap(WardriveTarget t, Set<WardriveTarget> liveTargets) async {
@@ -1065,9 +1098,14 @@ class WardriveController extends ChangeNotifier {
     distanceKm = 0;    lastGpsForDistance = null;
     foxhuntTarget = null;
 
+    _phoneWatch = !_ble.isConnected && selectedTargets.contains(WardriveTarget.detector)
+        ? WatchlistMatcher(_watchlistGetter?.call() ?? const <WatchlistEntry>[], _makerLookup)
+        : null;
+
     // Reload geofence exclusion zones at session start
     await _geofenceFilter.reload();
     _notificationService.resetMilestones();
+    _notificationService.resetSeen();
 
     _db.insertSession(SessionsCompanion(
       id: drift.Value(sessionId),
@@ -1119,6 +1157,7 @@ class WardriveController extends ChangeNotifier {
     DebugLog.log('WARDRIVE: stop requested (state=$state)');
     radioTransition = 'stopping';
     state = WardriveState.idle;
+    _phoneWatch = null;
     _userStopped = true;
     _droppedWhileRunning = false;
     pendingReconnectPrompt = false;
@@ -2163,6 +2202,7 @@ class WardriveController extends ChangeNotifier {
       return;
     }
 
+    if (!tail) _matchPhoneWatchlist(detection);
     rawDetectionCount++;
     final isZigbee = detection.isZigbeeDetection;
     if (isZigbee) {
@@ -2363,6 +2403,8 @@ final wardriveProvider = ChangeNotifierProvider<WardriveController>((ref) {
   final controller = WardriveController(ble, gps, db, allowlist, geofence, notif, liveActivity);
   controller.setWatchlistGetter(() => ref.read(watchlistProvider).enabledEntries);
   controller.setMakerLookup(ref.read(ouiLookupProvider).lookup);
+  ble.sessionFlockWifiOn = () => !ble.isConnected && controller.phoneFlockOn;
+  ble.sessionDetectorOn = () => controller.phoneDetectOn;
   controller.meshHas802154 = () => ref.read(appStateProvider).meshHas802154;
   controller.isImperial = ref.read(unitSystemProvider) == UnitSystem.imperial;
   ref.listen<UnitSystem>(unitSystemProvider, (_, next) {

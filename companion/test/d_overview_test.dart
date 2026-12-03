@@ -490,11 +490,11 @@ void main() {
       ..radio = WardriveRadio.both;
     wd.notifyListeners();
     await tester.pump();
-    for (final e in [Engine.flockWifi, Engine.flockBle]) {
-      expect(_word(tester, e).text, 'Scanning');
-      expect(tester.widget<Switch>(find.descendant(of: _cardFinder(e), matching: find.byType(Switch))).value,
-          isTrue);
-    }
+    expect(_word(tester, Engine.flockWifi).text, 'Scanning');
+    expect(
+        tester.widget<Switch>(find.descendant(of: _cardFinder(Engine.flockWifi), matching: find.byType(Switch))).value,
+        isTrue);
+    expect(_word(tester, Engine.flockBle).text, 'Off');
 
     wd.radio = WardriveRadio.wifi;
     wd.notifyListeners();

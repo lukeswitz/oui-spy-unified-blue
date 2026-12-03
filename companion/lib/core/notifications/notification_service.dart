@@ -588,6 +588,8 @@ class NotificationService extends ChangeNotifier {
     _lastMilestone = 0;
   }
 
+  void resetSeen() => gate.clearHeard();
+
   /// Fire a foxhunt proximity alert when signal crosses threshold.
   void onFoxhuntProximity({
     required String mac,

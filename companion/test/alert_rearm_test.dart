@@ -85,6 +85,14 @@ void main() {
     });
   });
 
+  test('clearHeard re-arms a device seen inside the cooldown', () {
+    final g = AlertGate(gapSeconds: 300);
+    expect(g.due('aa:bb:cc:dd:ee:ff', 1000), isTrue);
+    expect(g.due('aa:bb:cc:dd:ee:ff', 2000), isFalse);
+    g.clearHeard();
+    expect(g.due('aa:bb:cc:dd:ee:ff', 3000), isTrue);
+  });
+
   group('AlertGate mute, watch and silence', () {
     test('a muted device is blocked, a watched one is not', () {
       final g = AlertGate()..mutedDevices.add(mac);

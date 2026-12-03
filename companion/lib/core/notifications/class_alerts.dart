@@ -55,6 +55,28 @@ const _detectorBitClass = {
   sigAxon: SignatureClass.lawEnforcement,
 };
 
+int? detectorBitOf(Signature s) => switch (s.kind.folded) {
+      SignatureClass.finder => sigTracker,
+      SignatureClass.hacking => s.name.toLowerCase().contains('pwnagotchi') ? sigPwnagotchi : sigFlipper,
+      SignatureClass.glasses => sigGlasses,
+      SignatureClass.lawEnforcement => sigAxon,
+      SignatureClass.camera || SignatureClass.surveillance => sigCamera,
+      SignatureClass.mesh => sigMesh,
+      SignatureClass.wearable => sigWearable,
+      SignatureClass.vehicle => sigVehicle,
+      SignatureClass.drone => sigDrone,
+      _ => null,
+    };
+
+({String method, String description})? detectorHitOf(ClassifiedDevice d, int sigMask) {
+  for (final s in d.signatures) {
+    if (isFlockSignature(s)) continue;
+    final bit = detectorBitOf(s);
+    if (bit != null && sigMask & bit != 0) return (method: detectorMethodsByBit[bit]!.first, description: s.name);
+  }
+  return null;
+}
+
 final detectorMethodClass = {
   for (final e in detectorMethodsByBit.entries)
     if (_detectorBitClass[e.key] case final c?)

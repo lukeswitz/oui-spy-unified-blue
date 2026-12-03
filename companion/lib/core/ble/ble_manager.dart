@@ -229,7 +229,8 @@ class BleManager {
   PcapStats get latestBleSniffStats => _latestBleSniffStats;
   Stream<FpvState> get fpvState => _fpvStateStream.stream;
   FpvState get latestFpvState => _latestFpvState;
-  bool get fpvAvailable => _fpvControl != null && _fpvState != null;
+  bool get fpvAvailable =>
+      _currentState == NodeConnectionState.ready && _fpvControl != null && _fpvState != null;
 
   File? _pcapFile;
   IOSink? _pcapSink;
@@ -591,7 +592,7 @@ class BleManager {
     final now = DateTime.now();
     final ext = WardriveExtension(deviceName: name);
     if (adv.isNotEmpty) wardriveAdvRaw[ext] = adv;
-    _detections.add(Detection(
+    _addWithPhoneDetector(Detection(
       id: '${mac}_${now.millisecondsSinceEpoch}',
       sessionId: _sessionId,
       nodeId: nodeId,
@@ -616,6 +617,26 @@ class BleManager {
   final Map<String, String> clientAp = {};
 
   bool Function()? phoneFlockWifiOn;
+  bool Function()? sessionFlockWifiOn;
+  bool Function()? phoneDetectorOn;
+  bool Function()? sessionDetectorOn;
+  ({String method, String description})? Function(Detection d)? classifyDetector;
+
+  void _addWithPhoneDetector(Detection det) {
+    _detections.add(det);
+    if (isConnected ||
+        !((phoneDetectorOn?.call() ?? false) || (sessionDetectorOn?.call() ?? false))) {
+      return;
+    }
+    final hit = classifyDetector?.call(det);
+    if (hit == null) return;
+    _detections.add(det.copyWith(
+      id: '${det.id}_det',
+      engine: Engine.detector,
+      method: hit.method,
+      detector: DetectorExtension(filterDescription: hit.description),
+    ));
+  }
 
   void addPhoneWifiDetection(String bssid, String ssid, int rssi, int channel, int authMode,
       {String nodeId = phoneNodeId, bool client = false, String? ap}) {
@@ -643,8 +664,11 @@ class BleManager {
       wardrive: WardriveExtension(ssid: ssid, authMode: authMode),
     );
     if (client && ap != null) detectionClientAp[det] = ap.toLowerCase();
-    _detections.add(det);
-    if (((_flockOuiOnlyGetter?.call() ?? false) || (phoneFlockWifiOn?.call() ?? false)) && FlockOui.match(bssid)) {
+    _addWithPhoneDetector(det);
+    if (((_flockOuiOnlyGetter?.call() ?? false) ||
+            (phoneFlockWifiOn?.call() ?? false) ||
+            (sessionFlockWifiOn?.call() ?? false)) &&
+        FlockOui.match(bssid)) {
       _detections.add(Detection(
         id: '${bssid}_flock_${now.millisecondsSinceEpoch}',
         sessionId: _sessionId,
@@ -859,6 +883,7 @@ class BleManager {
       return;
     }
     _connecting = true;
+    final done = _connectDone = Completer<void>();
     _lastPairingFailure = null;
     try {
       await _doConnect(device, sessionId: sessionId, autoConnect: autoConnect);
@@ -882,6 +907,7 @@ class BleManager {
     } finally {
       _connecting = false;
       _isReconnect = false;
+      done.complete();
     }
   }
 
@@ -913,8 +939,18 @@ class BleManager {
     required String sessionId,
   }) async {
     if (_connecting) {
-      DebugLog.log('USB: connect in flight — ignoring $label');
-      return;
+      final bleAttempt = _connectDone;
+      if (_usbSession != null || _device == null || bleAttempt == null) {
+        DebugLog.log('USB: connect in flight — ignoring $label');
+        return;
+      }
+      DebugLog.log('USB: $label attached during a Bluetooth connect — USB takes over');
+      await disconnectQuiet();
+      await bleAttempt.future;
+      if (_connecting) {
+        DebugLog.log('USB: connect in flight — ignoring $label');
+        return;
+      }
     }
     _connecting = true;
     try {
@@ -2688,6 +2724,7 @@ class BleManager {
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
   bool _connecting = false;
+  Completer<void>? _connectDone;
 
   void _startReconnect() {
     if (_device == null) return;

@@ -106,8 +106,10 @@ class SessionTargets extends ConsumerWidget {
 
     Widget chip(WardriveTarget m) {
       final phoneOnly = !app.isConnected;
-      final blocked = m.needsBoard && phoneOnly;
-      final sel = phoneOnly ? !m.needsBoard : wd.isTargetSelected(m);
+      final blockedWhy = phoneOnly ? targetBlockedReasonOf(ref, m) : null;
+      final blocked = blockedWhy != null;
+      final fixed = phoneOnly && m == WardriveTarget.wigle;
+      final sel = fixed || (!blocked && wd.isTargetSelected(m));
       final fg = sel ? t.background : t.textPrimary;
       final iconColor = sel ? t.background : t.textSecondary;
       return Expanded(
@@ -116,11 +118,8 @@ class SessionTargets extends ConsumerWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadius.chip),
             onTap: blocked
-                ? () => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-                      content: Text('${m.label} needs a connected board. '
-                          'This phone records ${wigleLabel ?? WardriveTarget.wigle.label} only.'),
-                    ))
-                : phoneOnly
+                ? () => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(blockedWhy)))
+                : fixed
                     ? null
                     : () => wd.onChipTap(m, live),
             child: Container(
@@ -412,7 +411,9 @@ Future<bool> startWardriveSession(BuildContext context, WidgetRef ref, {bool req
 Future<bool> _startWardriveSession(BuildContext context, WidgetRef ref, {required bool requireLocation}) async {
   DebugLog.log('WARDRIVE: start requested');
   final messenger = ScaffoldMessenger.maybeOf(context);
-  if (!ref.read(appStateProvider).isConnected) ref.read(wardriveProvider).dropBoardOnlyTargets();
+  if (!ref.read(appStateProvider).isConnected) {
+    ref.read(wardriveProvider).dropBoardOnlyTargets((t) => targetBlockedReasonOf(ref, t) == null);
+  }
   if (ref.read(wardriveProvider).selectedTargets.isEmpty) {
     DebugLog.log('WARDRIVE: start aborted — no targets');
     messenger?.showSnackBar(const SnackBar(content: Text('Nothing selected to scan. Tap one of the buttons above START first.')));
