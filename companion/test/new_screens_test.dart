@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -262,6 +263,59 @@ void main() {
     await tester.tap(find.text('Delete'));
     await _settle(tester);
     expect(find.text('NO ALERTS YET'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await db.close();
+  });
+
+  testWidgets('Alerts tab row shows the device name of a class alert', (tester) async {
+    const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(storage, (call) async => null);
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(storage, null));
+    final (c, db) = await _container();
+    await tester.runAsync(() async {
+      await db.insertClassAlert(
+        macAddress: 'AA:BB:CC:DD:EE:01',
+        deviceName: 'Test Tag',
+        alertClass: 'finder',
+        title: 'Trackers: AirTag',
+        reason: 'Signature match',
+        isBle: true,
+        rssi: -60,
+        channel: 0,
+        alertedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+    });
+    await _pump(tester, c, const Scaffold(body: DetectionHistoryView()));
+    await _settle(tester);
+    expect(find.text('Test Tag'), findsOneWidget);
+    expect(find.textContaining('Trackers: AirTag'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await db.close();
+  });
+
+  testWidgets('Alerts tab row shows the device name of a board detector hit', (tester) async {
+    const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(storage, (call) async => null);
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(storage, null));
+    final (c, db) = await _container();
+    await tester.runAsync(() async {
+      await db.insertDetection(DetectionsCompanion(
+        sessionId: const drift.Value('s1'),
+        nodeId: const drift.Value('n'),
+        macAddress: const drift.Value('AA:BB:CC:DD:EE:02'),
+        deviceName: const drift.Value('Test Node'),
+        engine: const drift.Value('detector'),
+        detectionMethod: const drift.Value('name_match'),
+        rssi: const drift.Value(-70),
+        channel: const drift.Value(0),
+        deviceTimestampMs: const drift.Value(0),
+        appTimestamp: drift.Value(DateTime.now().millisecondsSinceEpoch),
+      ));
+    });
+    await _pump(tester, c, const Scaffold(body: DetectionHistoryView()));
+    await _settle(tester);
+    expect(find.text('Test Node'), findsOneWidget);
+    expect(find.textContaining('BLE NAME'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await db.close();
   });

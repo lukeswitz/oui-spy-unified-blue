@@ -400,14 +400,22 @@ class AlertHistoryRow extends ConsumerWidget {
     final alias = DeviceNotesNotifier.nameFor(d.macAddress);
     final uav = d.odid?.uavId ?? '';
     final name = d.ssid;
+    final rawAlert = alertTitle ?? d.deviceName;
+    final alertLine = priv && name.isNotEmpty ? rawAlert.replaceAll(name, maskName(name, true)) : rawAlert;
+    final nameMissing = alertOnly && name.isNotEmpty && !rawAlert.contains(name);
+    final detLine = !alertOnly && d.engine == Engine.detector ? detectorTitle(d) : '';
+    final detName = d.deviceName.isNotEmpty ? d.deviceName : name;
     final String title;
     if (alias != null) {
       title = alias;
+    } else if (nameMissing) {
+      title = maskName(name, priv);
     } else if (alertOnly) {
-      final raw = alertTitle ?? d.deviceName;
-      title = priv && name.isNotEmpty ? raw.replaceAll(name, maskName(name, true)) : raw;
+      title = alertLine;
+    } else if (detLine.isNotEmpty && detName.isNotEmpty && detName != detLine) {
+      title = maskName(detName, priv);
     } else if (d.engine == Engine.detector) {
-      title = detectorTitle(d);
+      title = detLine;
     } else if (d.engine == Engine.skySpy && uav.isNotEmpty) {
       title = 'Drone $uav';
     } else {
@@ -418,7 +426,7 @@ class AlertHistoryRow extends ConsumerWidget {
 
     final String lead;
     if (alertOnly) {
-      lead = alertKindName(kind);
+      lead = title == alertLine ? alertKindName(kind) : alertLine;
     } else if (alertTitle != null && !alertTitle!.contains(title)) {
       lead = alertTitle!;
     } else if (kind != null) {
@@ -439,6 +447,7 @@ class AlertHistoryRow extends ConsumerWidget {
     final flock = d.flock;
     final alt = d.odid?.altitudeMsl;
     final facts = <(String, Color?)>[
+      if (detLine.isNotEmpty && title != detLine && lead != detLine) (detLine, null),
       if (alertOnly && d.method.isNotEmpty) (d.method, null),
       if (flock != null) (flock.confidence(d.method).label(d.method), null),
       if (flock?.isRaven ?? false)

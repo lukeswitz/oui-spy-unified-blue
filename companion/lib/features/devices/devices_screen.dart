@@ -847,9 +847,9 @@ class DeviceRow extends ConsumerWidget {
         ? alias
         : o.name.isNotEmpty
         ? maskName(o.name, priv)
-        : network != null
-            ? (label == null ? network : '$network · $label')
-            : (label ?? (o.mac.isNotEmpty ? maskMac(o.mac, priv) : o.key));
+        : o.gattModel.isNotEmpty
+            ? o.gattModel
+            : network ?? (o.mac.isNotEmpty ? maskMac(o.mac, priv) : o.key);
     final withYou = reg.withYou(device);
     final live = [
       for (final s in device.signatures)
@@ -875,6 +875,7 @@ class DeviceRow extends ConsumerWidget {
           text: kinds.first.label.toUpperCase(),
           style: barLabelStyle(context, classColor(kinds.first)).copyWith(fontSize: tagSize),
         ),
+      if (label != null && label != title) TextSpan(text: label),
       for (final f in live)
         TextSpan(
           text: f.display.toUpperCase(),
