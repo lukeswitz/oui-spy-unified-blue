@@ -103,7 +103,7 @@ static void modelTask(void*) {
         if (xQueueReceive(s_queue, &job, portMAX_DELAY) != pdTRUE) continue;
         uint32_t since = millis() - last;
         if (last != 0 && since < APPLE_MODEL_GAP_MS) vTaskDelay(pdMS_TO_TICKS(APPLE_MODEL_GAP_MS - since));
-        if (!bleCoexActiveScanAllowed()) continue;
+        if (!bleCoexActiveScanAllowed() || !bleCoexActive()) continue;
         char model[APPLE_MODEL_MAX + 1];
         bool ok = readModel(job, model);
         last = millis();
