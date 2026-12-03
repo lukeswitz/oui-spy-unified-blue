@@ -18,10 +18,25 @@
 
 #define MAX_UAVS 32
 
-static ODID_UAS_Data UAS_data_ble;
-static ODID_UAS_Data UAS_data_wifi;
+#if defined(OUISPY_XIAO_C5) || defined(OUISPY_TDONGLE_C5)
+static ODID_UAS_Data* uasBle = nullptr;
+static ODID_UAS_Data* uasWifi = nullptr;
+static DroneData* drones = nullptr;
 
-static DroneData drones[MAX_UAVS];
+template <typename T>
+static T* skyspyPsramCalloc(size_t n) {
+    void* mem = heap_caps_calloc(n, sizeof(T), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!mem) mem = heap_caps_calloc(n, sizeof(T), MALLOC_CAP_8BIT);
+    return static_cast<T*>(mem);
+}
+#else
+static ODID_UAS_Data uasBleStatic;
+static ODID_UAS_Data uasWifiStatic;
+static DroneData droneTable[MAX_UAVS];
+static ODID_UAS_Data* const uasBle = &uasBleStatic;
+static ODID_UAS_Data* const uasWifi = &uasWifiStatic;
+static DroneData* const drones = droneTable;
+#endif
 static DroneData* g_lastBleDrone = nullptr;
 static NimBLEScan* bleScan = nullptr;
 static bool scanning = false;
@@ -168,7 +183,7 @@ class SkySkyBLECallback : public NimBLEAdvertisedDeviceCallbacks {
                 }
             }
         }
-        ODID_UAS_Data& UAS_data = UAS_data_ble;
+        ODID_UAS_Data& UAS_data = *uasBle;
 #ifdef OUISPY_NIMBLE2_API
         const std::vector<uint8_t>& _pl = dev->getPayload();
         int len = (int)_pl.size();
@@ -224,7 +239,7 @@ static SkySkyBLECallback bleCb;
 static void IRAM_ATTR wifiCallback(void* buf, wifi_promiscuous_pkt_type_t type) {
     g_engRawSeen++;
     if (type != WIFI_PKT_MGMT) return;
-    ODID_UAS_Data& UAS_data = UAS_data_wifi;
+    ODID_UAS_Data& UAS_data = *uasWifi;
 
     wifi_promiscuous_pkt_t* pkt = (wifi_promiscuous_pkt_t*)buf;
     uint8_t* payload = pkt->payload;
@@ -283,7 +298,16 @@ static void IRAM_ATTR wifiCallback(void* buf, wifi_promiscuous_pkt_type_t type) 
 }
 
 static void skyspyInit(void) {
-    memset(drones, 0, sizeof(drones));
+#if defined(OUISPY_XIAO_C5) || defined(OUISPY_TDONGLE_C5)
+    if (!drones) drones = skyspyPsramCalloc<DroneData>(MAX_UAVS);
+    if (!uasBle) uasBle = skyspyPsramCalloc<ODID_UAS_Data>(1);
+    if (!uasWifi) uasWifi = skyspyPsramCalloc<ODID_UAS_Data>(1);
+    if (!drones || !uasBle || !uasWifi) {
+        Serial.println("[SKYSPY] table alloc failed");
+        return;
+    }
+#endif
+    memset(drones, 0, sizeof(DroneData) * MAX_UAVS);
     g_lastBleDrone = nullptr;
     bleScan = NimBLEDevice::getScan();
     bleScan->setActiveScan(bleCoexActiveScanAllowed());
@@ -295,6 +319,10 @@ static void skyspyInit(void) {
 }
 
 static void skyspyStart(void) {
+    if (!drones || !uasBle || !uasWifi) {
+        Serial.println("[SKYSPY] not started, no drone table");
+        return;
+    }
     bool wantWifi = (skyspyRadioMask & 0x01) != 0;
     bool wantBle  = (skyspyRadioMask & 0x02) != 0;
     if (wantWifi) {
