@@ -1246,6 +1246,11 @@ class WardriveController extends ChangeNotifier {
       };
 
   Future<void> _teardownEngines() async {
+    final enabling = _enabling;
+    if (enabling != null) {
+      DebugLog.log('WARDRIVE: waiting for the in-flight engine enable before teardown');
+      await enabling.then((_) {}, onError: (_) {});
+    }
     const wardriveEngines = _wardriveEngines;
     if (_teardownDisablesAll) {
       await _ble.disableAllEngines();
@@ -1726,7 +1731,18 @@ class WardriveController extends ChangeNotifier {
 
   int get wardriveWireRadio => radioBitmask | (zigbeeActive ? zigbeeRadioBit : 0);
 
-  Future<void> _enableEnginesSequentially(List<Engine> engineList) async {
+  Future<void>? _enabling;
+
+  Future<void> _enableEnginesSequentially(List<Engine> engineList) {
+    final run = _enableEnginesInOrder(engineList);
+    _enabling = run;
+    run.whenComplete(() {
+      if (identical(_enabling, run)) _enabling = null;
+    }).ignore();
+    return run;
+  }
+
+  Future<void> _enableEnginesInOrder(List<Engine> engineList) async {
     if (engineList.any((e) => e.isWifi)) {
       await _ble.sendWifiBand(wifiBandMask);
       await Future.delayed(const Duration(milliseconds: 80));
