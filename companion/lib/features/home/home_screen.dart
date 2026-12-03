@@ -28,6 +28,8 @@ import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/d/d_header.dart';
 import 'package:oui_spy/widgets/d/d_stats_strip.dart';
 
+final homeSourceUsedProvider = StateProvider<bool>((ref) => false);
+
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -35,6 +37,18 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppTheme.of(context);
     final state = ref.watch(appStateProvider);
+    final live = state.isConnected ||
+        ref.watch(phoneBleSourceProvider).active ||
+        (ref.watch(sdrPresentProvider).valueOrNull ?? false) ||
+        const {
+          WifiAdapterState.present,
+          WifiAdapterState.starting,
+          WifiAdapterState.running,
+        }.contains(ref.watch(wifiAdapterStateProvider).valueOrNull ?? ref.watch(wifiAdapterControllerProvider).state);
+    final usedSource = ref.watch(homeSourceUsedProvider);
+    if (live && !usedSource) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(homeSourceUsedProvider.notifier).state = true);
+    }
 
     return Scaffold(
       backgroundColor: t.background,
@@ -43,15 +57,7 @@ class HomeScreen extends ConsumerWidget {
           children: [
             const StatusBar(),
             Expanded(
-              child: state.isConnected ||
-                      ref.watch(phoneBleSourceProvider).active ||
-                      (ref.watch(sdrPresentProvider).valueOrNull ?? false) ||
-                      const {
-                        WifiAdapterState.present,
-                        WifiAdapterState.starting,
-                        WifiAdapterState.running,
-                      }.contains(ref.watch(wifiAdapterStateProvider).valueOrNull ??
-                          ref.watch(wifiAdapterControllerProvider).state)
+              child: live || usedSource
                   ? _ConnectedView(state: state)
                   : _DisconnectedView(state: state),
             ),

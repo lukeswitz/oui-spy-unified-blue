@@ -438,6 +438,27 @@ void main() {
     await _release(tester);
   });
 
+  testWidgets('board disconnect keeps the home dashboard, not the connect page', (tester) async {
+    final c = await _pump(tester);
+    await tester.pump();
+    expect(_cardFinder(Engine.flockWifi), findsOneWidget);
+    c.read(appStateProvider).connectionState = NodeConnectionState.disconnected;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(theme: AppTheme.darkTheme, home: const HomeScreen()),
+    ));
+    await tester.pump();
+    expect(find.byKey(const Key('home-connect-row')), findsNothing);
+    expect(_cardFinder(Engine.flockWifi), findsOneWidget);
+    await _release(tester);
+  });
+
+  testWidgets('home shows the connect page before any source was used', (tester) async {
+    await _pump(tester, conn: NodeConnectionState.disconnected);
+    expect(find.byKey(const Key('home-connect-row')), findsOneWidget);
+    await _release(tester);
+  });
+
   testWidgets('CANCEL is an error-colored outlined button', (tester) async {
     await _pump(tester, conn: NodeConnectionState.connecting);
     final btn = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
