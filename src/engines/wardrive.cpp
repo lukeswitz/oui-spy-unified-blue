@@ -967,7 +967,8 @@ static void wardriveLoop(void) {
 
     if (wardriveRadio & 0x02) {
         if (pWardriveScan != nullptr) {
-            if (now - lastBleScan >= bleScanIntervalMs && !pWardriveScan->isScanning()) {
+            if (now - lastBleScan >= bleScanIntervalMs && !pWardriveScan->isScanning() &&
+                !bleCoexScansHeld()) {
                 lastBleScan = now;
                 bool bleOk = pWardriveScan->start(0, wardriveBleOnComplete, false);
                 if (!bleOk) {

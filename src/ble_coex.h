@@ -13,3 +13,5 @@ void bleCoexPauseForMesh(void);
 void bleCoexSetPassiveOnly(bool passive);
 bool bleCoexActiveScanAllowed(void);
 void bleScanStop(bool clearResults);
+void bleCoexHoldScans(bool hold);
+bool bleCoexScansHeld(void);

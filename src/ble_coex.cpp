@@ -146,8 +146,12 @@ void bleCoexPauseForMesh(void) {
     bleScanStop(false);
 }
 
+static volatile bool g_scansHeld = false;
+void bleCoexHoldScans(bool hold) { g_scansHeld = hold; }
+bool bleCoexScansHeld(void) { return g_scansHeld; }
+
 void bleCoexEnsureScanning(void) {
-    if (g_count == 0) return;
+    if (g_count == 0 || g_scansHeld) return;
 #if CONFIG_IDF_TARGET_ESP32
     if (meshIsEnabled() && meshInMeshWindow()) return;
 #endif
