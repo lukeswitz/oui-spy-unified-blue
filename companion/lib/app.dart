@@ -39,6 +39,7 @@ import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/core/link/sdr.dart';
 import 'package:oui_spy/core/link/wifi_adapter_controller.dart';
 import 'package:oui_spy/core/device_notes.dart';
+import 'package:oui_spy/core/debug_log.dart';
 
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -309,6 +310,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   static const _routes = ['/home', '/detections', '/wardrive', '/config'];
   static const _configIndex = 3;
   bool _sdrAutoOpened = false;
+  static bool _reconnectPromptOpen = false;
   bool _pinPromptOpen = false;
   StreamSubscription<NodeConnectionState>? _pinSub;
 
@@ -393,6 +395,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   Future<void> _showReconnectPrompt(WardriveController wd) async {
+    if (_reconnectPromptOpen) {
+      DebugLog.log('WARDRIVE: reconnect prompt already open, not stacking another');
+      return;
+    }
+    _reconnectPromptOpen = true;
+    DebugLog.log('WARDRIVE: reconnect prompt shown');
     final t = AppTheme.of(context);
     final cont = await showDialog<bool>(
       context: context,
@@ -417,7 +425,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         ],
       ),
     );
-    if (!mounted) return;
+    _reconnectPromptOpen = false;
+    DebugLog.log('WARDRIVE: reconnect prompt answered ${cont == true ? 'continue' : 'stop'}');
     if (cont == true) {
       await wd.continueAfterReconnect();
     } else {
