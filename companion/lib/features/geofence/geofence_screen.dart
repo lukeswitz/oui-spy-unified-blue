@@ -669,7 +669,7 @@ class _ZoneSheetState extends ConsumerState<_ZoneSheet> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text('When you are in this zone',
+              Text('What this zone does',
                   style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               SegmentedButton<bool>(
