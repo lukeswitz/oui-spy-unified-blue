@@ -788,7 +788,7 @@ class BleManager {
     return (p.getStringList(_managerNodesPref) ?? const <String>[]).toSet();
   }
 
-  static Future<void> _rememberRole(String nodeId, bool manager) async {
+  static Future<void> rememberRole(String nodeId, bool manager) async {
     final id = AppState.canonicalNodeId(nodeId);
     if (id.isEmpty) return;
     final p = await SharedPreferences.getInstance();
@@ -1278,7 +1278,7 @@ class BleManager {
     _nodeId = parts.length > 1 ? parts[1] : '';
     _board = parts.length > 2 ? parts[2] : '';
     _role = parts.length > 3 ? parts[3] : '';
-    unawaited(_rememberRole(_nodeId, _role == 'mgr'));
+    unawaited(rememberRole(_nodeId, _role == 'mgr'));
     final kv = deviceInfoKeyed(parts);
     _protoVersion = int.tryParse(kv['proto'] ?? '');
     _bootCount = int.tryParse(kv['boot'] ?? '');

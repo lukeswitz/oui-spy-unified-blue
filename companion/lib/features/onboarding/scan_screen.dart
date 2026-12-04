@@ -182,6 +182,16 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
           final id = r.device.remoteId.toString();
           if (pairedIds.contains(id)) {
             _pairedSeen[id] = r;
+            final adv = r.advertisementData.advName.toUpperCase();
+            final node = _pairedNodes[id];
+            if (adv.startsWith('OUI-SPY-') && node != null) {
+              final mgr = adv.contains('-MGR');
+              final key = AppState.canonicalNodeId(node);
+              if (_managerNodes.contains(key) != mgr) {
+                _managerNodes = mgr ? {..._managerNodes, key} : ({..._managerNodes}..remove(key));
+                unawaited(BleManager.rememberRole(node, mgr));
+              }
+            }
             continue;
           }
           final name = r.device.platformName.toUpperCase();
@@ -495,10 +505,10 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     final usbLive = ready && ble.isUsbLinked;
     final liveId = !ready ? null : usbLive ? (ble.usbDevice?.id ?? _net?.label ?? 'USB') : ble.targetDeviceId;
     bool pairedIsMgr(({String id, String name}) b) {
+      final adv = _pairedSeen[b.id]?.advertisementData.advName.toUpperCase() ?? '';
+      if (adv.startsWith('OUI-SPY-')) return adv.contains('-MGR');
       final n = _pairedNodes[b.id];
-      if (n != null) return _managerNodes.contains(AppState.canonicalNodeId(n));
-      final seen = _pairedSeen[b.id];
-      return seen != null && seen.advertisementData.advName.toUpperCase().contains('-MGR');
+      return n != null && _managerNodes.contains(AppState.canonicalNodeId(n));
     }
     final liveIsMgr = liveId != null && !usbLive && ble.isManagerConnected;
     final pairedIds = {for (final b in _paired) b.id};
