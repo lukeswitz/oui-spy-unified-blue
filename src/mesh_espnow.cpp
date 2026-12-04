@@ -2729,7 +2729,9 @@ void meshInit(void) {
     if (!meshRxQueue) {
         Serial.println("[MESH] rx queue create FAIL");
     }
-#if defined(OUISPY_LOWRAM) || defined(OUISPY_NIMBLE2)
+#if defined(OUISPY_NIMBLE2)
+    detRecQueue = MESH_QUEUE_CREATE(256, sizeof(DetRec));
+#elif defined(OUISPY_LOWRAM)
     detRecQueue = MESH_QUEUE_CREATE(24, sizeof(DetRec));
 #else
     detRecQueue = xQueueCreate(128, sizeof(DetRec));
