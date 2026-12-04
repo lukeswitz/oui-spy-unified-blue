@@ -34,8 +34,11 @@ _SigRule _eq(String name, String bucket, String label, int w) => _SigRule((n) =>
 _SigRule _any(List<String> subs, String bucket, String label, int w) =>
     _SigRule((n) => subs.any(n.contains), bucket, label, w);
 
+final _tileWord = RegExp(r'\btile\b');
+final _dultWord = RegExp(r'\bdult\b');
+
 final List<_SigRule> _sigRules = [
-  _SigRule((n) => n.contains('airtag') || n == 'find my' || n.contains('find hub') || n.contains('dult'), 'tag', '', 8),
+  _SigRule((n) => n.contains('airtag') || n == 'find my' || n.contains('find hub') || _dultWord.hasMatch(n), 'tag', '', 8),
   _any(['apple watch'], 'wearable', 'an Apple Watch', 8),
   _any(['apple device'], 'phone', 'an iPhone, iPad, or Mac', 7),
   _any(['apple audio'], 'audio-personal', 'AirPods, Beats, or AirPlay', 7),
@@ -200,7 +203,7 @@ final List<_SigRule> _sigRules = [
   _eq('utility inc', 'hotspot', 'a Utility, Inc vehicle or public-safety radio', 6),
   _SigRule((n) => n.contains('gl.inet') || n == 'glinet', 'ap', 'a GL.iNet travel router', 6),
   _any(['smarttag'], 'tag', 'a Samsung SmartTag', 8),
-  _any(['tile'], 'tag', 'a Tile tracker', 8),
+  _SigRule((n) => _tileWord.hasMatch(n), 'tag', 'a Tile tracker', 8),
   _eq('ibeacon', 'beacon', 'an iBeacon', 7),
   _any(['atrius'], 'beacon', 'an Atrius cart tag', 8),
   _eq('minew', 'beacon', 'a Minew BLE beacon or sensor', 7),
@@ -461,7 +464,7 @@ class DeviceExplain {
       if (rule == null) {
         out.add(_Hint('named', raw, reason, 7));
       } else if (identical(rule, _sigRules.first)) {
-        final label = n.contains('dult')
+        final label = _dultWord.hasMatch(n)
             ? 'a DULT finder tag'
             : n.contains('find hub')
             ? 'a Google Find Hub tag'

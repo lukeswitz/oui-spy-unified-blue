@@ -55,14 +55,27 @@ const _detectorBitClass = {
   sigAxon: SignatureClass.lawEnforcement,
 };
 
-int? detectorBitOf(Signature s) => switch (s.kind.folded) {
+const _detectorBitById = {
+  'fleet-gopro': sigWearable,
+  'fleet-insta360': sigWearable,
+  'fleet-snap-spectacles': sigWearable,
+  'fleet-even-g1': sigWearable,
+  'fleet-vuzix': sigWearable,
+  'fleet-brilliant-frame': sigWearable,
+  'fleet-plaud': sigWearable,
+  'fleet-meta-glasses': sigGlasses,
+  'fleet-flipper': sigFlipper,
+  'fleet-pwnagotchi': sigPwnagotchi,
+  'fleet-osmo': sigDrone,
+};
+
+int? detectorBitOf(Signature s) =>
+    _detectorBitById[s.id] ??
+    switch (s.kind.folded) {
       SignatureClass.finder => sigTracker,
-      SignatureClass.hacking => s.name.toLowerCase().contains('pwnagotchi') ? sigPwnagotchi : sigFlipper,
-      SignatureClass.glasses => sigGlasses,
       SignatureClass.lawEnforcement => sigAxon,
       SignatureClass.camera || SignatureClass.surveillance => sigCamera,
       SignatureClass.mesh => sigMesh,
-      SignatureClass.wearable => sigWearable,
       SignatureClass.vehicle => sigVehicle,
       SignatureClass.drone => sigDrone,
       _ => null,

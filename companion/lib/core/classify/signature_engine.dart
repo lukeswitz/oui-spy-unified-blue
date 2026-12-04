@@ -418,6 +418,7 @@ class SignatureEngine {
       if (_fleetHits(o, _plans[idx], ouiHit.contains(idx))) matched.add(idx);
     }
     matched.sort();
+    if (matched.length > 1) _dropShadowed(o, matched);
     final hits = [for (final idx in matched) _plans[idx].sig.id];
     if (hits.contains('fleet-ibeacon') &&
         hits.any((id) => id != 'fleet-ibeacon' && byId[id]?.kind != SignatureClass.beacon)) {
@@ -453,7 +454,7 @@ class SignatureEngine {
   static const metaGlassesFleetId = 'fleet-meta-glasses';
   static const _metaGlassesTagHex = '4D4554415F52425F474C415353';
   static const _luxotticaOuis = {'985949', '80AA1C', '384712'};
-  static final _metaGlassesName = RegExp(r'ray-?ban|wayfarer|oakley meta|meta view', caseSensitive: false);
+  static final _metaGlassesName = RegExp(r'ray-?ban|wayfarer|oakley meta|meta view|meta rb display', caseSensitive: false);
 
   static bool hasMetaGlassesEvidence(Observation o) {
     if (o.mfgRecords.any((m) => m.companyId == 0x0D53)) return true;
@@ -607,6 +608,41 @@ class SignatureEngine {
 
   static bool _teslaIBeacon(Observation o) =>
       o.mfgRecords.any((m) => m.companyId == 0x004C && hexOnly(m.dataHex).startsWith(teslaIBeaconMfgPrefix));
+
+  static String? _patternKey(MatchRule r) => switch (r.kind) {
+    RuleKind.nameContains => 'n${r.text.toLowerCase()}',
+    RuleKind.nameGlob => 'n${r.text.toLowerCase().split(RegExp(r'[*?]')).first}',
+    RuleKind.manufacturerData => 'm${r.companyId}:${hexOnly(r.dataPrefixHex).toUpperCase()}',
+    _ => null,
+  };
+
+  List<String>? _patternHits(Observation o, int idx, bool ouiHit) {
+    final p = _plans[idx];
+    if (!p.sig.matchAny || ouiHit || brandRows.contains(p.sig.id)) return null;
+    final keys = <String>[];
+    for (final r in p.rules) {
+      if (!_ruleHits(o, r)) continue;
+      final k = _patternKey(r);
+      if (k == null || k.length < 2) return null;
+      keys.add(k);
+    }
+    return keys.isEmpty ? null : keys;
+  }
+
+  void _dropShadowed(Observation o, List<int> matched) {
+    final ouiHit = _ouiHits(o);
+    final keys = {for (final idx in matched) idx: _patternHits(o, idx, ouiHit.contains(idx))};
+    bool covers(String wide, String narrow) =>
+        wide.length > narrow.length &&
+        wide[0] == narrow[0] &&
+        (wide[0] == 'n' ? wide.contains(narrow.substring(1)) : wide.startsWith(narrow));
+    final drop = {
+      for (final a in matched)
+        if (keys[a] case final ak?)
+          if (ak.every((k) => matched.any((b) => b != a && (keys[b] ?? const []).any((w) => covers(w, k))))) a,
+    };
+    if (drop.length < matched.length) matched.removeWhere(drop.contains);
+  }
 
   bool _fleetHits(Observation o, _Plan p, bool ouiHit) {
     if (p.sig.id == 'fleet-ibeacon' && _teslaIBeacon(o)) return false;
