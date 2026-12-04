@@ -162,7 +162,7 @@ The screens in this README are the Android app with made-up devices on a made-up
   </tr>
 </table>
 
-The first time Home opens, it dims and points out six things one at a time: **Connect**, **Use this device**, the scanner list, and the **Detections**, **Map** and **Settings** tabs. Tap **Next** to go on or **Skip** to close it. It shows once.
+On first launch, Home walks you through its main controls. Tap **Skip** to close it.
 
 <p align="center"><img width="300" src="docs/screenshots/tour/18-signature-sources.png" alt="Signature sources prompt on first launch" /></p>
 <ol>
@@ -649,17 +649,14 @@ Devices you want the Detector engine to catch. Settings → Detection & Alerts �
 
 ### Zones
 
-Zones are areas you draw on the map. An alert zone tells you when a drone, its pilot or an aircraft is inside it. A hide zone keeps what you hear there out of your data.
+1. On the **Map** tab, tap the fence button.
+2. Tap **Circle** or **Shape** and draw on the map.
+3. Pick **Alert me** or **Hide it**, then tap **Save**.
 
-1. On the **Map** tab, tap the fence button next to **Sessions**. The first time, a short how-to explains zones.
-2. Tap **Circle**, tap the map, and drag the slider to size it, from 50 m to 5 km. For any other outline, tap **Shape** and tap three or more corners.
-3. Pick **Alert me** or **Hide it** and tap **Save**. The zone's settings open.
-
-- **Alert me** zone: alerts once when a drone, its pilot or an aircraft enters, and again after it leaves and comes back or goes unheard for 10 minutes. Pick **Drones**, **Drone pilots** and **Aircraft** for each zone. Aircraft need an RTL-SDR on ADS-B.
-- Only drones, their pilots and aircraft send their own position. Other devices can't be placed in a zone, because the app only knows where you were when it heard them.
+- **Alert me** zone: alerts when a drone, its pilot or an aircraft enters. Aircraft need an RTL-SDR on ADS-B.
+- Other devices don't send a position, so they can't trigger a zone.
 - **Hide it** zone: hides detections and stops scanning there during a session.
-- Tap a zone on the map or in the list to rename it, turn it off, change what it does or delete it.
-- Saving an alert zone turns on **Drone or aircraft in your zone** under Settings → Detection & Alerts → What to Watch For. Turn that off to silence every zone.
+- Tap a zone to rename it, turn it off, pick what it alerts on, or delete it.
 - The [home dashboard](#home-dashboard) has its own zones: press **Zones** on its map.
 
 <sub>[Back to contents](#contents)</sub>
