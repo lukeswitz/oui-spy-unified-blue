@@ -25,4 +25,16 @@ void main() {
     expect(z.onPosition('C', 'Cam C', null, 20.0, 0, zonesAt), isNull);
     expect(z.onPosition('C', 'Cam C', 0, 0, 0, zonesAt), isNull);
   });
+
+  test('a drone and its pilot inside alert once each, interleaved', () {
+    final z = ZoneEntry();
+    final alerts = <String>[];
+    for (var t = 0; t < 5; t++) {
+      final d = z.onPosition('D1', 'Drone D1', 10.5, 20.0, t * 1000, zonesAt);
+      final p = z.onPosition('pilot|D1', 'Pilot of drone D1', 10.4, 20.0, t * 1000, zonesAt);
+      if (d != null) alerts.add(d);
+      if (p != null) alerts.add(p);
+    }
+    expect(alerts, ['Drone D1 is inside Yard', 'Pilot of drone D1 is inside Yard']);
+  });
 }

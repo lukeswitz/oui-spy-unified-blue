@@ -177,20 +177,27 @@ class MeshCrossing {
 /// Alerts once when a drone, drone pilot or aircraft, by its own reported position, is first inside an alert zone.
 class ZoneEntry {
   static const forgetMs = 10 * 60 * 1000;
-  final _inside = <String, int>{};
+  final _inside = <String, Map<String, int>>{};
 
   String? onPosition(String subject, String label, double? lat, double? lon, int now,
       List<({String id, String name})> Function(double lat, double lon) zonesAt) {
     if (lat == null || lon == null || (lat == 0 && lon == 0)) return null;
-    _inside.removeWhere((_, t) => now - t > forgetMs);
+    for (final m in _inside.values) {
+      m.removeWhere((_, t) => now - t > forgetMs);
+    }
+    _inside.removeWhere((_, m) => m.isEmpty);
     final zones = zonesAt(lat, lon);
-    final here = {for (final z in zones) '${z.id}|$subject'};
-    _inside.removeWhere((k, _) => k.endsWith('|$subject') && !here.contains(k));
+    final was = _inside[subject] ?? const <String, int>{};
     String? warning;
+    final next = <String, int>{};
     for (final z in zones) {
-      final k = '${z.id}|$subject';
-      if (!_inside.containsKey(k)) warning ??= '$label is inside ${z.name}';
-      _inside[k] = now;
+      if (!was.containsKey(z.id)) warning ??= '$label is inside ${z.name}';
+      next[z.id] = now;
+    }
+    if (next.isEmpty) {
+      _inside.remove(subject);
+    } else {
+      _inside[subject] = next;
     }
     return warning;
   }
