@@ -111,12 +111,12 @@ The app, and for full detection at least one ESP32 board.
 | | Android | iPhone / macOS |
 |---|---|---|
 | Phone scans | Bluetooth, Wi-Fi | Bluetooth |
-| Detects on its own (no board) | Wi-Fi networks and Bluetooth devices. Drones that send Remote ID over Bluetooth or Wi-Fi / Wi-Fi Aware | Bluetooth devices, no drones |
+| Detects on its own (no board) | Wi-Fi networks and Bluetooth devices. Drones that send Remote ID over Bluetooth or Wi-Fi / Wi-Fi Aware | Bluetooth devices. Drones that send Remote ID over Bluetooth |
 | Full-feature hardware | ESP32 board(s), RTL-SDR, USB Wi-Fi adapter | ESP32 board(s) |
 
 | Setup | What you need | What you get |
 |---|---|---|
-| **Phone only** | The app, with **Use this device** on | Wardrive, classify, alert and foxhunt with the phone's own radios. Android also detects drones by Remote ID. |
+| **Phone only** | The app, with **Use this device** on | Wardrive, classify, alert and foxhunt with the phone's own radios. Drones by Remote ID: Android over Bluetooth and Wi-Fi, iPhone over Bluetooth only. |
 | **App + board** | The app connected to one ESP32 board over Bluetooth | The board runs the engines. The app controls it, shows the feed and map, adds phone GPS, and saves PCAPs. |
 | **Mesh** | One manager board connected to the phone, and up to 6 node boards up to about 200 m away | The manager collects every node's hits, and settings from the app reach all nodes. See [Mesh](#mesh). |
 | **Phone + USB radios** | Android, with an RTL-SDR and/or a USB Wi-Fi adapter plugged in | The SDR decodes 315 / 433 / 915 MHz devices and ADS-B aircraft. A USB Wi-Fi adapter scans Wi-Fi, and the MT7921AU also scans Bluetooth LE. Both run alongside the phone's radios. |
@@ -348,8 +348,9 @@ Settings → Scanning → **Split Between Nodes** (needs a manager). Off by defa
 
 The phone scans with its own radios, with or without a board. Start it with **Use this device** or the phone icon. Off at launch.
 
-- With no board, **Start** runs only the phone scan. **Flock**, **Drone** and **Detect** need a board.
+- With no board, **Start** runs only the phone scan. **Drone** runs on the phone too. **Flock** runs on Android with Wi-Fi scanning or a USB Wi-Fi adapter. **Detect** needs a board.
 - On an iPhone:
+  - With no board, the **Drone** button reads **BLE DRONE** and shows a Bluetooth mark. An iPhone can't scan Wi-Fi, so it misses drones that send Remote ID only over Wi-Fi, such as DJI. Connect a board to catch those.
   - iOS hides MAC addresses, so iPhone hits are left out of the WiGLE CSV.
   - Nearby Apple devices show as *Possibly Apple, hidden by iOS*. The app briefly connects to read the model (such as `Watch6,1`). It never does this to your boards.
 
