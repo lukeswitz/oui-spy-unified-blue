@@ -22,6 +22,7 @@ import 'package:oui_spy/features/detections/detections_screen.dart';
 import 'package:oui_spy/features/feed/detection_row.dart';
 import 'package:oui_spy/features/fpv/fpv_state.dart';
 import 'package:oui_spy/features/home/engine_card.dart';
+import 'package:oui_spy/features/home/home_tour.dart';
 import 'package:oui_spy/features/home/status_bar.dart';
 import 'package:oui_spy/features/wardrive/session_launch.dart';
 import 'package:oui_spy/theme/app_theme.dart';
@@ -83,6 +84,11 @@ class _DisconnectedView extends ConsumerWidget {
         state.connectionState == NodeConnectionState.reconnecting;
 
     final hPad = (MediaQuery.sizeOf(context).width * 0.08).clamp(24.0, 64.0);
+    if (!isConnecting && !isReconnecting) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) maybeShowHomeTour(context);
+      });
+    }
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 32),
@@ -138,6 +144,7 @@ class _DisconnectedView extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: SizedBox(
+                      key: HomeTourKeys.connect,
                       height: 52,
                       child: OutlinedButton.icon(
                         onPressed: () => context.push('/onboarding'),
@@ -158,6 +165,7 @@ class _DisconnectedView extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: SizedBox(
+                      key: HomeTourKeys.phone,
                       height: 52,
                       child: OutlinedButton.icon(
                         onPressed: () => ref.read(phoneBleSourceProvider).setActive(true),
@@ -216,7 +224,10 @@ class _DisconnectedView extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 48),
-            for (final e in Engine.values) _EnginePreviewRow(engine: e),
+            Column(
+              key: HomeTourKeys.scanners,
+              children: [for (final e in Engine.values) _EnginePreviewRow(engine: e)],
+            ),
             const SizedBox(height: 8),
             const _WardriveAccountsStrip(),
           ],

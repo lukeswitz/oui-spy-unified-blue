@@ -172,6 +172,10 @@ class Geofences extends Table {
       boolean().withDefault(const Constant(true))();
   BoolColumn get alertOnDrone =>
       boolean().withDefault(const Constant(true))();
+  BoolColumn get alertOnPilot =>
+      boolean().withDefault(const Constant(true))();
+  BoolColumn get alertOnAircraft =>
+      boolean().withDefault(const Constant(true))();
   BoolColumn get alertOnNew =>
       boolean().withDefault(const Constant(false))();
   BoolColumn get alertOnStalking =>

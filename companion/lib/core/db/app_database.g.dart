@@ -5957,6 +5957,36 @@ class $GeofencesTable extends Geofences
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _alertOnPilotMeta = const VerificationMeta(
+    'alertOnPilot',
+  );
+  @override
+  late final GeneratedColumn<bool> alertOnPilot = GeneratedColumn<bool>(
+    'alert_on_pilot',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("alert_on_pilot" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _alertOnAircraftMeta = const VerificationMeta(
+    'alertOnAircraft',
+  );
+  @override
+  late final GeneratedColumn<bool> alertOnAircraft = GeneratedColumn<bool>(
+    'alert_on_aircraft',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("alert_on_aircraft" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _alertOnNewMeta = const VerificationMeta(
     'alertOnNew',
   );
@@ -6051,6 +6081,8 @@ class $GeofencesTable extends Geofences
     corridorJson,
     alertOnFlock,
     alertOnDrone,
+    alertOnPilot,
+    alertOnAircraft,
     alertOnNew,
     alertOnStalking,
     alertMode,
@@ -6142,6 +6174,24 @@ class $GeofencesTable extends Geofences
         alertOnDrone.isAcceptableOrUnknown(
           data['alert_on_drone']!,
           _alertOnDroneMeta,
+        ),
+      );
+    }
+    if (data.containsKey('alert_on_pilot')) {
+      context.handle(
+        _alertOnPilotMeta,
+        alertOnPilot.isAcceptableOrUnknown(
+          data['alert_on_pilot']!,
+          _alertOnPilotMeta,
+        ),
+      );
+    }
+    if (data.containsKey('alert_on_aircraft')) {
+      context.handle(
+        _alertOnAircraftMeta,
+        alertOnAircraft.isAcceptableOrUnknown(
+          data['alert_on_aircraft']!,
+          _alertOnAircraftMeta,
         ),
       );
     }
@@ -6241,6 +6291,14 @@ class $GeofencesTable extends Geofences
         DriftSqlType.bool,
         data['${effectivePrefix}alert_on_drone'],
       )!,
+      alertOnPilot: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}alert_on_pilot'],
+      )!,
+      alertOnAircraft: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}alert_on_aircraft'],
+      )!,
       alertOnNew: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}alert_on_new'],
@@ -6285,6 +6343,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
   final String? corridorJson;
   final bool alertOnFlock;
   final bool alertOnDrone;
+  final bool alertOnPilot;
+  final bool alertOnAircraft;
   final bool alertOnNew;
   final bool alertOnStalking;
   final String alertMode;
@@ -6302,6 +6362,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
     this.corridorJson,
     required this.alertOnFlock,
     required this.alertOnDrone,
+    required this.alertOnPilot,
+    required this.alertOnAircraft,
     required this.alertOnNew,
     required this.alertOnStalking,
     required this.alertMode,
@@ -6332,6 +6394,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
     }
     map['alert_on_flock'] = Variable<bool>(alertOnFlock);
     map['alert_on_drone'] = Variable<bool>(alertOnDrone);
+    map['alert_on_pilot'] = Variable<bool>(alertOnPilot);
+    map['alert_on_aircraft'] = Variable<bool>(alertOnAircraft);
     map['alert_on_new'] = Variable<bool>(alertOnNew);
     map['alert_on_stalking'] = Variable<bool>(alertOnStalking);
     map['alert_mode'] = Variable<String>(alertMode);
@@ -6363,6 +6427,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
           : Value(corridorJson),
       alertOnFlock: Value(alertOnFlock),
       alertOnDrone: Value(alertOnDrone),
+      alertOnPilot: Value(alertOnPilot),
+      alertOnAircraft: Value(alertOnAircraft),
       alertOnNew: Value(alertOnNew),
       alertOnStalking: Value(alertOnStalking),
       alertMode: Value(alertMode),
@@ -6388,6 +6454,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
       corridorJson: serializer.fromJson<String?>(json['corridorJson']),
       alertOnFlock: serializer.fromJson<bool>(json['alertOnFlock']),
       alertOnDrone: serializer.fromJson<bool>(json['alertOnDrone']),
+      alertOnPilot: serializer.fromJson<bool>(json['alertOnPilot']),
+      alertOnAircraft: serializer.fromJson<bool>(json['alertOnAircraft']),
       alertOnNew: serializer.fromJson<bool>(json['alertOnNew']),
       alertOnStalking: serializer.fromJson<bool>(json['alertOnStalking']),
       alertMode: serializer.fromJson<String>(json['alertMode']),
@@ -6412,6 +6480,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
       'corridorJson': serializer.toJson<String?>(corridorJson),
       'alertOnFlock': serializer.toJson<bool>(alertOnFlock),
       'alertOnDrone': serializer.toJson<bool>(alertOnDrone),
+      'alertOnPilot': serializer.toJson<bool>(alertOnPilot),
+      'alertOnAircraft': serializer.toJson<bool>(alertOnAircraft),
       'alertOnNew': serializer.toJson<bool>(alertOnNew),
       'alertOnStalking': serializer.toJson<bool>(alertOnStalking),
       'alertMode': serializer.toJson<String>(alertMode),
@@ -6432,6 +6502,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
     Value<String?> corridorJson = const Value.absent(),
     bool? alertOnFlock,
     bool? alertOnDrone,
+    bool? alertOnPilot,
+    bool? alertOnAircraft,
     bool? alertOnNew,
     bool? alertOnStalking,
     String? alertMode,
@@ -6449,6 +6521,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
     corridorJson: corridorJson.present ? corridorJson.value : this.corridorJson,
     alertOnFlock: alertOnFlock ?? this.alertOnFlock,
     alertOnDrone: alertOnDrone ?? this.alertOnDrone,
+    alertOnPilot: alertOnPilot ?? this.alertOnPilot,
+    alertOnAircraft: alertOnAircraft ?? this.alertOnAircraft,
     alertOnNew: alertOnNew ?? this.alertOnNew,
     alertOnStalking: alertOnStalking ?? this.alertOnStalking,
     alertMode: alertMode ?? this.alertMode,
@@ -6476,6 +6550,12 @@ class Geofence extends DataClass implements Insertable<Geofence> {
       alertOnDrone: data.alertOnDrone.present
           ? data.alertOnDrone.value
           : this.alertOnDrone,
+      alertOnPilot: data.alertOnPilot.present
+          ? data.alertOnPilot.value
+          : this.alertOnPilot,
+      alertOnAircraft: data.alertOnAircraft.present
+          ? data.alertOnAircraft.value
+          : this.alertOnAircraft,
       alertOnNew: data.alertOnNew.present
           ? data.alertOnNew.value
           : this.alertOnNew,
@@ -6504,6 +6584,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
           ..write('corridorJson: $corridorJson, ')
           ..write('alertOnFlock: $alertOnFlock, ')
           ..write('alertOnDrone: $alertOnDrone, ')
+          ..write('alertOnPilot: $alertOnPilot, ')
+          ..write('alertOnAircraft: $alertOnAircraft, ')
           ..write('alertOnNew: $alertOnNew, ')
           ..write('alertOnStalking: $alertOnStalking, ')
           ..write('alertMode: $alertMode, ')
@@ -6526,6 +6608,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
     corridorJson,
     alertOnFlock,
     alertOnDrone,
+    alertOnPilot,
+    alertOnAircraft,
     alertOnNew,
     alertOnStalking,
     alertMode,
@@ -6547,6 +6631,8 @@ class Geofence extends DataClass implements Insertable<Geofence> {
           other.corridorJson == this.corridorJson &&
           other.alertOnFlock == this.alertOnFlock &&
           other.alertOnDrone == this.alertOnDrone &&
+          other.alertOnPilot == this.alertOnPilot &&
+          other.alertOnAircraft == this.alertOnAircraft &&
           other.alertOnNew == this.alertOnNew &&
           other.alertOnStalking == this.alertOnStalking &&
           other.alertMode == this.alertMode &&
@@ -6566,6 +6652,8 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
   final Value<String?> corridorJson;
   final Value<bool> alertOnFlock;
   final Value<bool> alertOnDrone;
+  final Value<bool> alertOnPilot;
+  final Value<bool> alertOnAircraft;
   final Value<bool> alertOnNew;
   final Value<bool> alertOnStalking;
   final Value<String> alertMode;
@@ -6584,6 +6672,8 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
     this.corridorJson = const Value.absent(),
     this.alertOnFlock = const Value.absent(),
     this.alertOnDrone = const Value.absent(),
+    this.alertOnPilot = const Value.absent(),
+    this.alertOnAircraft = const Value.absent(),
     this.alertOnNew = const Value.absent(),
     this.alertOnStalking = const Value.absent(),
     this.alertMode = const Value.absent(),
@@ -6603,6 +6693,8 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
     this.corridorJson = const Value.absent(),
     this.alertOnFlock = const Value.absent(),
     this.alertOnDrone = const Value.absent(),
+    this.alertOnPilot = const Value.absent(),
+    this.alertOnAircraft = const Value.absent(),
     this.alertOnNew = const Value.absent(),
     this.alertOnStalking = const Value.absent(),
     this.alertMode = const Value.absent(),
@@ -6625,6 +6717,8 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
     Expression<String>? corridorJson,
     Expression<bool>? alertOnFlock,
     Expression<bool>? alertOnDrone,
+    Expression<bool>? alertOnPilot,
+    Expression<bool>? alertOnAircraft,
     Expression<bool>? alertOnNew,
     Expression<bool>? alertOnStalking,
     Expression<String>? alertMode,
@@ -6644,6 +6738,8 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
       if (corridorJson != null) 'corridor_json': corridorJson,
       if (alertOnFlock != null) 'alert_on_flock': alertOnFlock,
       if (alertOnDrone != null) 'alert_on_drone': alertOnDrone,
+      if (alertOnPilot != null) 'alert_on_pilot': alertOnPilot,
+      if (alertOnAircraft != null) 'alert_on_aircraft': alertOnAircraft,
       if (alertOnNew != null) 'alert_on_new': alertOnNew,
       if (alertOnStalking != null) 'alert_on_stalking': alertOnStalking,
       if (alertMode != null) 'alert_mode': alertMode,
@@ -6666,6 +6762,8 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
     Value<String?>? corridorJson,
     Value<bool>? alertOnFlock,
     Value<bool>? alertOnDrone,
+    Value<bool>? alertOnPilot,
+    Value<bool>? alertOnAircraft,
     Value<bool>? alertOnNew,
     Value<bool>? alertOnStalking,
     Value<String>? alertMode,
@@ -6685,6 +6783,8 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
       corridorJson: corridorJson ?? this.corridorJson,
       alertOnFlock: alertOnFlock ?? this.alertOnFlock,
       alertOnDrone: alertOnDrone ?? this.alertOnDrone,
+      alertOnPilot: alertOnPilot ?? this.alertOnPilot,
+      alertOnAircraft: alertOnAircraft ?? this.alertOnAircraft,
       alertOnNew: alertOnNew ?? this.alertOnNew,
       alertOnStalking: alertOnStalking ?? this.alertOnStalking,
       alertMode: alertMode ?? this.alertMode,
@@ -6728,6 +6828,12 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
     if (alertOnDrone.present) {
       map['alert_on_drone'] = Variable<bool>(alertOnDrone.value);
     }
+    if (alertOnPilot.present) {
+      map['alert_on_pilot'] = Variable<bool>(alertOnPilot.value);
+    }
+    if (alertOnAircraft.present) {
+      map['alert_on_aircraft'] = Variable<bool>(alertOnAircraft.value);
+    }
     if (alertOnNew.present) {
       map['alert_on_new'] = Variable<bool>(alertOnNew.value);
     }
@@ -6765,6 +6871,8 @@ class GeofencesCompanion extends UpdateCompanion<Geofence> {
           ..write('corridorJson: $corridorJson, ')
           ..write('alertOnFlock: $alertOnFlock, ')
           ..write('alertOnDrone: $alertOnDrone, ')
+          ..write('alertOnPilot: $alertOnPilot, ')
+          ..write('alertOnAircraft: $alertOnAircraft, ')
           ..write('alertOnNew: $alertOnNew, ')
           ..write('alertOnStalking: $alertOnStalking, ')
           ..write('alertMode: $alertMode, ')
@@ -12502,6 +12610,8 @@ typedef $$GeofencesTableCreateCompanionBuilder =
       Value<String?> corridorJson,
       Value<bool> alertOnFlock,
       Value<bool> alertOnDrone,
+      Value<bool> alertOnPilot,
+      Value<bool> alertOnAircraft,
       Value<bool> alertOnNew,
       Value<bool> alertOnStalking,
       Value<String> alertMode,
@@ -12522,6 +12632,8 @@ typedef $$GeofencesTableUpdateCompanionBuilder =
       Value<String?> corridorJson,
       Value<bool> alertOnFlock,
       Value<bool> alertOnDrone,
+      Value<bool> alertOnPilot,
+      Value<bool> alertOnAircraft,
       Value<bool> alertOnNew,
       Value<bool> alertOnStalking,
       Value<String> alertMode,
@@ -12613,6 +12725,16 @@ class $$GeofencesTableFilterComposer
 
   ColumnFilters<bool> get alertOnDrone => $composableBuilder(
     column: $table.alertOnDrone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get alertOnPilot => $composableBuilder(
+    column: $table.alertOnPilot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get alertOnAircraft => $composableBuilder(
+    column: $table.alertOnAircraft,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12731,6 +12853,16 @@ class $$GeofencesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get alertOnPilot => $composableBuilder(
+    column: $table.alertOnPilot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get alertOnAircraft => $composableBuilder(
+    column: $table.alertOnAircraft,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get alertOnNew => $composableBuilder(
     column: $table.alertOnNew,
     builder: (column) => ColumnOrderings(column),
@@ -12806,6 +12938,16 @@ class $$GeofencesTableAnnotationComposer
 
   GeneratedColumn<bool> get alertOnDrone => $composableBuilder(
     column: $table.alertOnDrone,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get alertOnPilot => $composableBuilder(
+    column: $table.alertOnPilot,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get alertOnAircraft => $composableBuilder(
+    column: $table.alertOnAircraft,
     builder: (column) => column,
   );
 
@@ -12897,6 +13039,8 @@ class $$GeofencesTableTableManager
                 Value<String?> corridorJson = const Value.absent(),
                 Value<bool> alertOnFlock = const Value.absent(),
                 Value<bool> alertOnDrone = const Value.absent(),
+                Value<bool> alertOnPilot = const Value.absent(),
+                Value<bool> alertOnAircraft = const Value.absent(),
                 Value<bool> alertOnNew = const Value.absent(),
                 Value<bool> alertOnStalking = const Value.absent(),
                 Value<String> alertMode = const Value.absent(),
@@ -12915,6 +13059,8 @@ class $$GeofencesTableTableManager
                 corridorJson: corridorJson,
                 alertOnFlock: alertOnFlock,
                 alertOnDrone: alertOnDrone,
+                alertOnPilot: alertOnPilot,
+                alertOnAircraft: alertOnAircraft,
                 alertOnNew: alertOnNew,
                 alertOnStalking: alertOnStalking,
                 alertMode: alertMode,
@@ -12935,6 +13081,8 @@ class $$GeofencesTableTableManager
                 Value<String?> corridorJson = const Value.absent(),
                 Value<bool> alertOnFlock = const Value.absent(),
                 Value<bool> alertOnDrone = const Value.absent(),
+                Value<bool> alertOnPilot = const Value.absent(),
+                Value<bool> alertOnAircraft = const Value.absent(),
                 Value<bool> alertOnNew = const Value.absent(),
                 Value<bool> alertOnStalking = const Value.absent(),
                 Value<String> alertMode = const Value.absent(),
@@ -12953,6 +13101,8 @@ class $$GeofencesTableTableManager
                 corridorJson: corridorJson,
                 alertOnFlock: alertOnFlock,
                 alertOnDrone: alertOnDrone,
+                alertOnPilot: alertOnPilot,
+                alertOnAircraft: alertOnAircraft,
                 alertOnNew: alertOnNew,
                 alertOnStalking: alertOnStalking,
                 alertMode: alertMode,

@@ -13,9 +13,7 @@ import 'package:oui_spy/core/models/engine.dart';
 import 'package:oui_spy/core/radio_classifier.dart';
 import 'package:oui_spy/core/stops_report.dart' show StopsReport;
 import 'package:oui_spy/core/watch_alert_log.dart';
-import 'package:oui_spy/core/atak/cot.dart' show cotSends;
 import 'package:oui_spy/core/geofence/geofence_filter.dart';
-import 'package:oui_spy/features/feed/detection_row.dart' show detectionHeadline;
 
 class _Cooldown {
   _Cooldown(this.ms);
@@ -176,7 +174,7 @@ class MeshCrossing {
   }
 }
 
-/// Alerts once when a drone or caught device is first seen inside an alert zone.
+/// Alerts once when a drone, drone pilot or aircraft, by its own reported position, is first inside an alert zone.
 class ZoneEntry {
   static const forgetMs = 10 * 60 * 1000;
   final _inside = <String, int>{};
@@ -261,7 +259,20 @@ final watchAlertsProvider = ChangeNotifierProvider<WatchAlerts>((ref) {
         final owned = w.car.ownCars.length;
         alert('car_follow', 'Car following you', w.car.onTire(id, now, here?.latitude, here?.longitude), subject: id);
         if (w.car.ownCars.length != owned) w.saveOwnCars();
-      } else if (d.kind == 'adsb' && w.isOn('aircraft_circle')) {
+      }
+      if (d.kind == 'adsb' && w.isOn('zone_entry')) {
+        final zones = ref.read(geofenceFilterProvider);
+        final icao = (d.fields['icao'] as String?)?.toUpperCase() ?? '';
+        if (icao.isNotEmpty && zones.watches(ZoneTarget.aircraft)) {
+          final cs = (d.fields['callsign'] as String?)?.trim() ?? '';
+          alert('zone_entry', 'Aircraft in your zone',
+              w.zone.onPosition('adsb|$icao', 'Aircraft ${cs.isEmpty ? icao : '$cs ($icao)'}',
+                  (d.fields['lat'] as num?)?.toDouble(), (d.fields['lon'] as num?)?.toDouble(), now,
+                  (la, lo) => zones.alertZonesAt(ZoneTarget.aircraft, la, lo)),
+              subject: icao);
+        }
+      }
+      if (d.kind == 'adsb' && w.isOn('aircraft_circle')) {
         final icao = (d.fields['icao'] as String?)?.toUpperCase() ?? '';
         if (icao.isEmpty) return;
         final cs = (d.fields['callsign'] as String?)?.trim() ?? '';
@@ -293,17 +304,20 @@ final watchAlertsProvider = ChangeNotifierProvider<WatchAlerts>((ref) {
             subject: d.macAddress.toUpperCase(), isBle: true);
       }
       final zones = ref.read(geofenceFilterProvider);
-      if (w.isOn('zone_entry') && zones.alertZoneCount > 0 && cotSends(d)) {
-        final drone = d.engine == Engine.skySpy && odid != null && odid.droneLat != null;
-        final subject = drone ? (odid.uavId ?? d.macAddress) : d.macAddress.toUpperCase();
-        alert(
-          'zone_entry',
-          'Inside your zone',
-          w.zone.onPosition(subject, drone ? 'Drone $subject' : detectionHeadline(d),
-              drone ? odid.droneLat : d.latitude, drone ? odid.droneLon : d.longitude, now, zones.alertZonesAt),
-          subject: subject,
-          isBle: d.isBleDetection,
-        );
+      if (w.isOn('zone_entry') && zones.alertZoneCount > 0 && d.engine == Engine.skySpy && odid != null) {
+        final id = odid.uavId ?? d.macAddress;
+        if (zones.watches(ZoneTarget.drone)) {
+          alert('zone_entry', 'Drone in your zone',
+              w.zone.onPosition(id, 'Drone $id', odid.droneLat, odid.droneLon, now,
+                  (la, lo) => zones.alertZonesAt(ZoneTarget.drone, la, lo)),
+              subject: id);
+        }
+        if (zones.watches(ZoneTarget.pilot)) {
+          alert('zone_entry', 'Drone pilot in your zone',
+              w.zone.onPosition('pilot|$id', 'Pilot of drone $id', odid.pilotLat, odid.pilotLon, now,
+                  (la, lo) => zones.alertZonesAt(ZoneTarget.pilot, la, lo)),
+              subject: 'pilot|$id');
+        }
       }
     }),
   ];

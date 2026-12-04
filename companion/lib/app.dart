@@ -22,6 +22,7 @@ import 'package:oui_spy/features/engines/unipwn_screen.dart';
 import 'package:oui_spy/features/export/export_screen.dart';
 import 'package:oui_spy/features/fpv/fpv_screen.dart';
 import 'package:oui_spy/features/home/home_screen.dart';
+import 'package:oui_spy/features/home/home_tour.dart';
 import 'package:oui_spy/features/onboarding/scan_screen.dart';
 import 'package:oui_spy/features/pcap/pcap_screen.dart';
 import 'package:oui_spy/features/pcap/pcap_library_screen.dart';
@@ -487,21 +488,21 @@ class _AppShellState extends ConsumerState<AppShell> {
             child: BottomNavigationBar(
         currentIndex: index < 0 ? 0 : index,
         onTap: _onNavTap,
-        items: const [
-          BottomNavigationBarItem(
+        items: [
+          const BottomNavigationBarItem(
             icon: Icon(Icons.home_outlined),
             label: 'Home',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.list_alt_outlined),
+            icon: Icon(Icons.list_alt_outlined, key: HomeTourKeys.detections),
             label: 'Detections',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.map_outlined),
+            icon: Icon(Icons.map_outlined, key: HomeTourKeys.map),
             label: 'Map',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
+            icon: Icon(Icons.settings_outlined, key: HomeTourKeys.settings),
             label: 'Settings',
           ),
         ],

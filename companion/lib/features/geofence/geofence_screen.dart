@@ -10,11 +10,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:oui_spy/core/db/app_database.dart';
+import 'package:oui_spy/core/debug_log.dart';
 import 'package:oui_spy/core/geofence/geofence_filter.dart';
 import 'package:oui_spy/core/gps/gps_provider.dart';
+import 'package:oui_spy/core/watch_alerts.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/map_tiles.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+
+const kZonesHowToSeenKey = 'zones_howto_seen';
 
 class GeofenceScreen extends ConsumerStatefulWidget {
   const GeofenceScreen({super.key});
@@ -29,29 +34,35 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
   final _mapController = MapController();
   _DrawMode _mode = _DrawMode.none;
   String _name = '';
-  bool _alertZone = false;
+  bool _alertZone = true;
 
-  // Circle state
   LatLng? _circleCenter;
   double _circleRadiusM = 200;
 
-  // Polygon state
   final List<LatLng> _polyPoints = [];
 
-  // Existing geofences
   List<Geofence> _geofences = [];
   bool _loaded = false;
+  bool _howTo = false;
 
   @override
   void initState() {
     super.initState();
     _loadGeofences();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted && !(p.getBool(kZonesHowToSeenKey) ?? false)) setState(() => _howTo = true);
+    });
   }
 
   @override
   void dispose() {
     _mapController.dispose();
     super.dispose();
+  }
+
+  Future<void> _closeHowTo() async {
+    setState(() => _howTo = false);
+    await (await SharedPreferences.getInstance()).setBool(kZonesHowToSeenKey, true);
   }
 
   Future<void> _loadGeofences() async {
@@ -68,6 +79,7 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       _circleCenter = null;
       _circleRadiusM = 200;
       _polyPoints.clear();
+      _alertZone = true;
     });
   }
 
@@ -76,6 +88,7 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       _mode = _DrawMode.polygon;
       _circleCenter = null;
       _polyPoints.clear();
+      _alertZone = true;
     });
   }
 
@@ -92,6 +105,13 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       setState(() => _circleCenter = point);
     } else if (_mode == _DrawMode.polygon) {
       setState(() => _polyPoints.add(point));
+    } else if (_mode == _DrawMode.none) {
+      for (final g in _geofences) {
+        if (geofenceContains(g, point.latitude, point.longitude)) {
+          _openZone(g);
+          return;
+        }
+      }
     }
   }
 
@@ -122,7 +142,6 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       final json = jsonEncode(
         _polyPoints.map((p) => {'lat': p.latitude, 'lon': p.longitude}).toList(),
       );
-      // Compute centroid for display
       final cLat = _polyPoints.map((p) => p.latitude).reduce((a, b) => a + b) / _polyPoints.length;
       final cLon = _polyPoints.map((p) => p.longitude).reduce((a, b) => a + b) / _polyPoints.length;
       await db.upsertGeofence(GeofencesCompanion(
@@ -140,37 +159,55 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       return;
     }
 
+    if (_alertZone) await ref.read(watchAlertsProvider).set('zone_entry', true);
     _cancelDraw();
     _name = '';
     await _loadGeofences();
     ref.read(geofenceFilterProvider).reload();
     HapticFeedback.mediumImpact();
+    final saved = _geofences.where((g) => g.id == id).firstOrNull;
+    if (saved != null && mounted) _openZone(saved);
   }
 
-  Future<void> _toggleGeofence(Geofence g) async {
+  Future<void> _updateZone(Geofence g, GeofencesCompanion change) async {
     final db = ref.read(databaseProvider);
-    await db.upsertGeofence(GeofencesCompanion(
-      id: drift.Value(g.id),
-      name: drift.Value(g.name),
-      zoneType: drift.Value(g.zoneType),
-      centerLat: drift.Value(g.centerLat),
-      centerLon: drift.Value(g.centerLon),
-      radiusM: drift.Value(g.radiusM),
-      polygonJson: drift.Value(g.polygonJson),
-      corridorJson: drift.Value(g.corridorJson),
-      excludeFromWardrive: drift.Value(g.excludeFromWardrive),
-      enabled: drift.Value(!g.enabled),
-      createdAt: drift.Value(g.createdAt),
-    ));
+    await (db.update(db.geofences)..where((t) => t.id.equals(g.id))).write(change);
     await _loadGeofences();
     ref.read(geofenceFilterProvider).reload();
   }
+
+  Future<void> _toggleGeofence(Geofence g) => _updateZone(g, GeofencesCompanion(enabled: drift.Value(!g.enabled)));
 
   Future<void> _deleteGeofence(Geofence g) async {
     final db = ref.read(databaseProvider);
     await (db.delete(db.geofences)..where((t) => t.id.equals(g.id))).go();
     await _loadGeofences();
     ref.read(geofenceFilterProvider).reload();
+  }
+
+  void _zoomTo(Geofence g) {
+    if (g.centerLat != null && g.centerLon != null) {
+      _mapController.move(LatLng(g.centerLat!, g.centerLon!), g.zoneType == 'circle' ? 16 : 15);
+    }
+  }
+
+  Future<void> _openZone(Geofence g) async {
+    _zoomTo(g);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.of(context).surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet))),
+      builder: (_) => _ZoneSheet(
+        zoneId: g.id,
+        zones: () => _geofences,
+        onChange: _updateZone,
+        onDelete: (z) async {
+          await _deleteGeofence(z);
+          if (mounted) Navigator.of(context).pop();
+        },
+      ),
+    );
   }
 
   bool get _canSave {
@@ -193,26 +230,22 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       body: SafeArea(
         child: Stack(
           children: [
-            // Map
             FlutterMap(
               mapController: _mapController,
               options: MapOptions(
                 initialCenter: center,
                 initialZoom: 15,
                 backgroundColor: mapStyle.isDark ? Colors.black : Colors.white,
-                onTap: _mode != _DrawMode.none ? _onMapTap : null,
+                onTap: _onMapTap,
               ),
               children: [
                 mapTileLayer(mapStyle),
-                // Existing geofences
                 ..._existingZoneLayers(t),
-                // Drawing preview
                 ..._drawingPreviewLayers(t),
                 mapAttribution(mapStyle),
               ],
             ),
 
-            // Top bar
             Positioned(
               top: 0, left: 0, right: 0,
               child: Container(
@@ -230,24 +263,30 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                     const SizedBox(width: 12),
                     Icon(Icons.fence, size: 16, color: AppTheme.warning),
                     const SizedBox(width: 6),
-                    Text('GEOFENCE ZONES', style: TextStyle(
-                      color: t.textPrimary, fontSize: 13,
-                      fontWeight: FontWeight.w700, letterSpacing: 1,
+                    Text('Zones', style: TextStyle(
+                      color: t.textPrimary, fontSize: 15, fontWeight: FontWeight.w700,
                     )),
                     const Spacer(),
                     if (_geofences.isNotEmpty)
-                      Text('${_geofences.where((g) => g.enabled).length} active',
+                      Text('${_geofences.where((g) => g.enabled).length} on',
                         style: TextStyle(
-                          color: AppTheme.warning, fontSize: 10,
+                          color: AppTheme.warning, fontSize: 11,
                           fontFamily: AppTheme.mono, fontWeight: FontWeight.w600,
                         ),
                       ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: const Key('zones-help'),
+                      tooltip: 'How zones work',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.help_outline, size: 20, color: t.textPrimary),
+                      onPressed: () => setState(() => _howTo = true),
+                    ),
                   ],
                 ),
               ),
             ),
 
-            // Drawing mode controls
             if (_mode != _DrawMode.none)
               Positioned(
                 top: 52, left: 0, right: 0,
@@ -268,7 +307,6 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                 ),
               ),
 
-            // Bottom: draw buttons or zone list
             if (_mode == _DrawMode.none)
               Positioned(
                 bottom: 0, left: 0, right: 0,
@@ -279,20 +317,27 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                   onStartPolygon: _startPolygon,
                   onToggle: _toggleGeofence,
                   onDelete: _deleteGeofence,
-                  onZoom: (g) {
-                    if (g.centerLat != null && g.centerLon != null) {
-                      _mapController.move(
-                        LatLng(g.centerLat!, g.centerLon!),
-                        g.zoneType == 'circle' ? 16 : 15,
-                      );
-                    }
-                  },
+                  onOpen: _openZone,
                 ),
               ),
+
+            if (_howTo) Positioned.fill(child: _ZonesHowTo(onDone: _closeHowTo)),
           ],
         ),
       ),
     );
+  }
+
+  List<LatLng>? _polygonPoints(Geofence g) {
+    try {
+      return (jsonDecode(g.polygonJson!) as List)
+          .cast<Map<String, dynamic>>()
+          .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+          .toList();
+    } on FormatException catch (e) {
+      DebugLog.log('ZONES: zone ${g.id} has an unreadable shape: $e');
+      return null;
+    }
   }
 
   List<Widget> _existingZoneLayers(ResolvedTheme t) {
@@ -300,12 +345,9 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
     final polygons = <Polygon>[];
 
     for (final g in _geofences) {
-      final color = g.enabled
-          ? AppTheme.warning.withValues(alpha: 0.3)
-          : AppTheme.textDim.withValues(alpha: 0.15);
-      final borderColor = g.enabled
-          ? AppTheme.warning.withValues(alpha: 0.7)
-          : AppTheme.textDim.withValues(alpha: 0.3);
+      final base = g.excludeFromWardrive ? AppTheme.textDim : AppTheme.warning;
+      final color = g.enabled ? base.withValues(alpha: 0.3) : AppTheme.textDim.withValues(alpha: 0.12);
+      final borderColor = g.enabled ? base.withValues(alpha: 0.8) : AppTheme.textDim.withValues(alpha: 0.3);
 
       if (g.zoneType == 'circle' && g.centerLat != null && g.centerLon != null) {
         circles.add(CircleMarker(
@@ -317,28 +359,54 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
           borderStrokeWidth: 2,
         ));
       } else if (g.zoneType == 'polygon' && g.polygonJson != null) {
-        try {
-          final pts = (jsonDecode(g.polygonJson!) as List)
-              .cast<Map<String, dynamic>>()
-              .map((p) => LatLng(
-                    (p['lat'] as num).toDouble(),
-                    (p['lon'] as num).toDouble(),
-                  ))
-              .toList();
+        final pts = _polygonPoints(g);
+        if (pts != null) {
           polygons.add(Polygon(
             points: pts,
             color: color,
             borderColor: borderColor,
             borderStrokeWidth: 2,
-
           ));
-        } catch (_) {}
+        }
       }
     }
 
     return [
       if (circles.isNotEmpty) CircleLayer(circles: circles),
       if (polygons.isNotEmpty) PolygonLayer(polygons: polygons),
+      MarkerLayer(markers: [
+        for (final g in _geofences)
+          if (g.centerLat != null && g.centerLon != null)
+            Marker(
+              point: LatLng(g.centerLat!, g.centerLon!),
+              width: 140,
+              height: 26,
+              child: GestureDetector(
+                onTap: () => _openZone(g),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: t.background.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(g.excludeFromWardrive ? Icons.visibility_off : Icons.notifications_active,
+                            size: 12, color: g.excludeFromWardrive ? t.textDim : AppTheme.warning),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(g.name, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.textPrimary, fontSize: 11, fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      ]),
     ];
   }
 
@@ -376,7 +444,6 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
             color: AppTheme.accent.withValues(alpha: 0.2),
             borderColor: AppTheme.accent.withValues(alpha: 0.8),
             borderStrokeWidth: 2,
-
           ),
         ]));
       } else if (_polyPoints.length == 2) {
@@ -406,6 +473,275 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
     }
 
     return layers;
+  }
+}
+
+String zoneSummary(Geofence g) {
+  if (g.excludeFromWardrive) return 'Hides everything heard while you are inside';
+  final names = [
+    if (g.alertOnDrone) 'drones',
+    if (g.alertOnPilot) 'drone pilots',
+    if (g.alertOnAircraft) 'aircraft',
+  ];
+  if (names.isEmpty) return 'Alerts on nothing yet. Tap to pick';
+  final list = names.length == 1
+      ? names.first
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+  return 'Alerts on $list inside it';
+}
+
+class _ZonesHowTo extends StatelessWidget {
+  const _ZonesHowTo({required this.onDone});
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTheme.of(context);
+    Widget step(int n, IconData icon, String title, String body) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 13,
+                backgroundColor: AppTheme.accent.withValues(alpha: 0.18),
+                child: Text('$n', style: TextStyle(color: AppTheme.accent, fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Icon(icon, size: 15, color: t.textPrimary),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text(title, style: TextStyle(color: t.textPrimary, fontSize: 14, fontWeight: FontWeight.w700))),
+                    ]),
+                    const SizedBox(height: 3),
+                    Text(body, style: TextStyle(color: t.textSecondary, fontSize: 12.5, height: 1.35)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return GestureDetector(
+      onTap: () {},
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.72),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(20),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 420),
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(AppRadius.sheet),
+            border: Border.all(color: t.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('How zones work', style: TextStyle(color: t.textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 14),
+              step(1, Icons.draw_outlined, 'Draw a zone',
+                  'Tap Circle or Shape at the bottom, then tap the map. A circle needs one tap and a size. A shape needs three or more taps around the area.'),
+              step(2, Icons.notifications_active_outlined, 'Alert zone',
+                  'Tells you when a drone, a drone pilot or an aircraft is inside. These send their own GPS, so the app knows where they are, not just where you are.'),
+              step(3, Icons.visibility_off_outlined, 'Hide zone',
+                  'For places like home. Nothing heard while you are inside is saved, mapped or alerted.'),
+              step(4, Icons.touch_app_outlined, 'Tap a zone to change it',
+                  'Tap a zone on the map or in the list to rename it, turn it off, or pick what it alerts on.'),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  key: const Key('zones-howto-done'),
+                  onPressed: onDone,
+                  child: const Text('Got it'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ZoneSheet extends ConsumerStatefulWidget {
+  const _ZoneSheet({required this.zoneId, required this.zones, required this.onChange, required this.onDelete});
+  final String zoneId;
+  final List<Geofence> Function() zones;
+  final Future<void> Function(Geofence, GeofencesCompanion) onChange;
+  final Future<void> Function(Geofence) onDelete;
+
+  @override
+  ConsumerState<_ZoneSheet> createState() => _ZoneSheetState();
+}
+
+class _ZoneSheetState extends ConsumerState<_ZoneSheet> {
+  late final TextEditingController _name;
+
+  Geofence? get _g => widget.zones().where((z) => z.id == widget.zoneId).firstOrNull;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: _g?.name ?? '');
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _set(GeofencesCompanion c) async {
+    final g = _g;
+    if (g == null) return;
+    await widget.onChange(g, c);
+    if (mounted) setState(() {});
+  }
+
+  void _saveName(Geofence g) {
+    final v = _name.text.trim();
+    if (v.isNotEmpty && v != g.name) _set(GeofencesCompanion(name: drift.Value(v)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTheme.of(context);
+    final g = _g;
+    if (g == null) return const SizedBox.shrink();
+    final watch = ref.watch(watchAlertsProvider);
+    final alert = !g.excludeFromWardrive;
+
+    Widget target(String label, String help, IconData icon, bool on, GeofencesCompanion Function(bool) change) =>
+        CheckboxListTile(
+          value: on,
+          onChanged: (v) => _set(change(v ?? false)),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          secondary: Icon(icon, size: 20, color: on ? AppTheme.warning : t.textDim),
+          title: Text(label, style: TextStyle(color: t.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
+          subtitle: Text(help, style: TextStyle(color: t.textSecondary, fontSize: 12)),
+        );
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(width: 36, height: 4,
+                    decoration: BoxDecoration(color: t.border, borderRadius: BorderRadius.circular(AppRadius.chip))),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('zone-name'),
+                      controller: _name,
+                      style: TextStyle(color: t.textPrimary, fontSize: 17, fontWeight: FontWeight.w700),
+                      decoration: const InputDecoration(isDense: true, border: InputBorder.none, hintText: 'Zone name'),
+                      onSubmitted: (_) => _saveName(g),
+                      onTapOutside: (_) {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        _saveName(g);
+                      },
+                    ),
+                  ),
+                  Text(g.enabled ? 'On' : 'Off', style: TextStyle(color: t.textSecondary, fontSize: 13)),
+                  Switch(
+                    key: const Key('zone-enabled'),
+                    value: g.enabled,
+                    onChanged: (v) => _set(GeofencesCompanion(enabled: drift.Value(v))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text('When you are in this zone',
+                  style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, icon: Icon(Icons.notifications_active_outlined), label: Text('Alert me')),
+                  ButtonSegment(value: false, icon: Icon(Icons.visibility_off_outlined), label: Text('Hide it')),
+                ],
+                selected: {alert},
+                onSelectionChanged: (s) async {
+                  await _set(GeofencesCompanion(excludeFromWardrive: drift.Value(!s.first)));
+                  if (s.first) await ref.read(watchAlertsProvider).set('zone_entry', true);
+                },
+              ),
+              const SizedBox(height: 10),
+              if (alert) ...[
+                Text('Alert me when one of these is inside',
+                    style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
+                target('Drones', 'Remote ID drones, by the position the drone sends', Icons.flight,
+                    g.alertOnDrone, (v) => GeofencesCompanion(alertOnDrone: drift.Value(v))),
+                target('Drone pilots', 'The pilot or takeoff spot the drone sends', Icons.person_pin_circle_outlined,
+                    g.alertOnPilot, (v) => GeofencesCompanion(alertOnPilot: drift.Value(v))),
+                target('Aircraft', 'Planes and helicopters on ADS-B. Needs an RTL-SDR on ADS-B', Icons.connecting_airports,
+                    g.alertOnAircraft, (v) => GeofencesCompanion(alertOnAircraft: drift.Value(v))),
+                const SizedBox(height: 4),
+                Text(
+                  'Other devices don\'t send their location. The app only knows where you were when it heard them, so they can\'t be placed inside a zone.',
+                  style: TextStyle(color: t.textDim, fontSize: 11.5, height: 1.35),
+                ),
+                if (!watch.isOn('zone_entry')) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.warning.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: AppTheme.warning.withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('Zone alerts are off for all zones',
+                              style: TextStyle(color: t.textPrimary, fontSize: 12.5)),
+                        ),
+                        TextButton(
+                          onPressed: () => ref.read(watchAlertsProvider).set('zone_entry', true),
+                          child: const Text('Turn on'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ] else
+                Text(
+                  'While you are inside this zone, nothing your scanners hear is saved, mapped, uploaded or alerted. Use it for home or work.',
+                  style: TextStyle(color: t.textSecondary, fontSize: 12.5, height: 1.35),
+                ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('zone-delete'),
+                  style: TextButton.styleFrom(foregroundColor: AppTheme.error),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Delete zone'),
+                  onPressed: () => widget.onDelete(g),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -445,8 +781,10 @@ class _DrawingToolbar extends StatelessWidget {
     final t = AppTheme.of(context);
     final isCircle = mode == _DrawMode.circle;
     final hint = isCircle
-        ? (hasCircleCenter ? 'Adjust radius, then save' : 'Tap map to set center')
-        : 'Tap map to add vertices ($polyPointCount pts)';
+        ? (hasCircleCenter ? 'Drag the slider to size it, then Save' : 'Tap the map where the middle goes')
+        : polyPointCount < 3
+            ? 'Tap the map around the area (${3 - polyPointCount} more)'
+            : 'Keep tapping to add corners, or Save';
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12),
@@ -459,41 +797,29 @@ class _DrawingToolbar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Mode indicator + hint
           Row(
             children: [
               Icon(
                 isCircle ? Icons.circle_outlined : Icons.pentagon_outlined,
-                size: 14, color: AppTheme.accent,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                isCircle ? 'CIRCLE' : 'POLYGON',
-                style: TextStyle(
-                  color: AppTheme.accent, fontSize: 10,
-                  fontWeight: FontWeight.w700, letterSpacing: 1,
-                ),
+                size: 16, color: AppTheme.accent,
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(hint, style: TextStyle(
-                  color: t.textDim, fontSize: 10,
-                )),
+                child: Text(hint, style: TextStyle(color: t.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          // Name field
           SizedBox(
-            height: 32,
+            height: 36,
             child: TextField(
               onChanged: onNameChanged,
-              style: TextStyle(color: t.textPrimary, fontSize: 12),
+              style: TextStyle(color: t.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 hintText: 'Zone name (optional)',
-                hintStyle: TextStyle(color: t.textDim, fontSize: 12),
+                hintStyle: TextStyle(color: t.textDim, fontSize: 13),
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.control),
                   borderSide: BorderSide(color: t.border),
@@ -509,38 +835,36 @@ class _DrawingToolbar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Row(
             children: [
               _SmallBtn(
-                label: 'QUIET',
-                color: alertZone ? t.textDim : AppTheme.accent,
-                onTap: () => onAlertZoneChanged(false),
+                label: 'Alert me',
+                color: alertZone ? AppTheme.accent : t.textDim,
+                onTap: () => onAlertZoneChanged(true),
               ),
               const SizedBox(width: 6),
               _SmallBtn(
-                label: 'ALERT',
-                color: alertZone ? AppTheme.accent : t.textDim,
-                onTap: () => onAlertZoneChanged(true),
+                label: 'Hide it',
+                color: alertZone ? t.textDim : AppTheme.accent,
+                onTap: () => onAlertZoneChanged(false),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  alertZone ? 'Alerts when a drone or device is inside' : 'Hides what is heard inside',
-                  style: TextStyle(color: t.textDim, fontSize: 10),
+                  alertZone
+                      ? 'Alerts when a drone, pilot or aircraft is inside'
+                      : 'Hides everything heard while you are inside',
+                  style: TextStyle(color: t.textSecondary, fontSize: 11),
                 ),
               ),
             ],
           ),
-          // Circle radius slider
           if (isCircle && hasCircleCenter) ...[
             const SizedBox(height: 6),
             Row(
               children: [
-                Text('RADIUS', style: TextStyle(
-                  color: t.textDim, fontSize: 8,
-                  fontWeight: FontWeight.w600, letterSpacing: 1,
-                )),
+                Text('Size', style: TextStyle(color: t.textSecondary, fontSize: 11, fontWeight: FontWeight.w600)),
                 Expanded(
                   child: SliderTheme(
                     data: SliderThemeData(overlayShape: SliderComponentShape.noOverlay),
@@ -554,14 +878,14 @@ class _DrawingToolbar extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 52,
+                  width: 56,
                   child: Text(
                     circleRadiusM >= 1000
-                        ? '${(circleRadiusM / 1000).toStringAsFixed(1)}km'
-                        : '${circleRadiusM.round()}m',
+                        ? '${(circleRadiusM / 1000).toStringAsFixed(1)} km'
+                        : '${circleRadiusM.round()} m',
                     textAlign: TextAlign.right,
                     style: TextStyle(
-                      color: AppTheme.accent, fontSize: 10,
+                      color: AppTheme.accent, fontSize: 11,
                       fontFamily: AppTheme.mono, fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -570,16 +894,15 @@ class _DrawingToolbar extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          // Action buttons
           Row(
             children: [
               if (!isCircle && polyPointCount > 0)
-                _SmallBtn(label: 'UNDO', color: AppTheme.warning, onTap: onUndo),
+                _SmallBtn(label: 'Undo', color: AppTheme.warning, onTap: onUndo),
               const Spacer(),
-              _SmallBtn(label: 'CANCEL', color: AppTheme.error, onTap: onCancel),
+              _SmallBtn(label: 'Cancel', color: AppTheme.error, onTap: onCancel),
               const SizedBox(width: 8),
               _SmallBtn(
-                label: 'SAVE',
+                label: 'Save',
                 color: canSave ? AppTheme.success : AppTheme.textDim,
                 onTap: canSave ? onSave : null,
               ),
@@ -602,7 +925,7 @@ class _SmallBtn extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: color.withValues(alpha: onTap != null ? 0.15 : 0.05),
           borderRadius: BorderRadius.circular(AppRadius.control),
@@ -610,7 +933,7 @@ class _SmallBtn extends StatelessWidget {
         ),
         child: Text(label, style: TextStyle(
           color: color.withValues(alpha: onTap != null ? 1.0 : 0.4),
-          fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5,
+          fontSize: 12, fontWeight: FontWeight.w700,
         )),
       ),
     );
@@ -625,7 +948,7 @@ class _BottomPanel extends StatelessWidget {
     required this.onStartPolygon,
     required this.onToggle,
     required this.onDelete,
-    required this.onZoom,
+    required this.onOpen,
   });
 
   final List<Geofence> geofences;
@@ -634,48 +957,39 @@ class _BottomPanel extends StatelessWidget {
   final VoidCallback onStartPolygon;
   final void Function(Geofence) onToggle;
   final void Function(Geofence) onDelete;
-  final void Function(Geofence) onZoom;
+  final void Function(Geofence) onOpen;
 
   @override
   Widget build(BuildContext context) {
     final t = AppTheme.of(context);
     return Container(
-      constraints: const BoxConstraints(maxHeight: 320),
+      constraints: const BoxConstraints(maxHeight: 340),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: t.background.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
         border: Border.all(color: t.border),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 8),
-          // Draw buttons
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _DrawBtn(
-                icon: Icons.circle_outlined,
-                label: 'CIRCLE',
-                onTap: onStartCircle,
-              ),
+              _DrawBtn(icon: Icons.circle_outlined, label: 'Circle', onTap: onStartCircle),
               const SizedBox(width: 12),
-              _DrawBtn(
-                icon: Icons.pentagon_outlined,
-                label: 'POLYGON',
-                onTap: onStartPolygon,
-              ),
+              _DrawBtn(icon: Icons.pentagon_outlined, label: 'Shape', onTap: onStartPolygon),
             ],
           ),
           const SizedBox(height: 8),
           if (loaded && geofences.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
               child: Text(
-                'No zones.\nQuiet zones hide what is heard inside them. Alert zones alert when a drone or device is inside.',
+                'No zones yet. Draw one with Circle or Shape.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: t.textDim, fontSize: 11),
+                style: TextStyle(color: t.textSecondary, fontSize: 12.5),
               ),
             )
           else if (geofences.isNotEmpty)
@@ -688,7 +1002,7 @@ class _BottomPanel extends StatelessWidget {
                   geofence: geofences[i],
                   onToggle: () => onToggle(geofences[i]),
                   onDelete: () => onDelete(geofences[i]),
-                  onZoom: () => onZoom(geofences[i]),
+                  onOpen: () => onOpen(geofences[i]),
                 ),
               ),
             ),
@@ -710,7 +1024,7 @@ class _DrawBtn extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         decoration: BoxDecoration(
           color: AppTheme.accent.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(AppRadius.control),
@@ -722,8 +1036,7 @@ class _DrawBtn extends StatelessWidget {
             Icon(icon, size: 16, color: AppTheme.accent),
             const SizedBox(width: 6),
             Text(label, style: TextStyle(
-              color: AppTheme.accent, fontSize: 11,
-              fontWeight: FontWeight.w700, letterSpacing: 0.5,
+              color: AppTheme.accent, fontSize: 13, fontWeight: FontWeight.w700,
             )),
           ],
         ),
@@ -737,91 +1050,78 @@ class _GeofenceRow extends StatelessWidget {
     required this.geofence,
     required this.onToggle,
     required this.onDelete,
-    required this.onZoom,
+    required this.onOpen,
   });
 
   final Geofence geofence;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
-  final VoidCallback onZoom;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final t = AppTheme.of(context);
     final g = geofence;
     final enabled = g.enabled;
-    final icon = g.zoneType == 'circle' ? Icons.circle_outlined : Icons.pentagon_outlined;
-    final shape = g.zoneType == 'circle'
-        ? '${(g.radiusM ?? 0).round()}m radius'
-        : 'polygon';
-    final subtitle = '$shape · ${g.excludeFromWardrive ? 'quiet' : 'alert'}';
+    final hide = g.excludeFromWardrive;
+    final shape = g.zoneType == 'circle' ? '${(g.radiusM ?? 0).round()} m circle' : 'shape';
 
     return GestureDetector(
-      onTap: onZoom,
+      onTap: onOpen,
       child: Container(
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: enabled
-              ? AppTheme.warning.withValues(alpha: 0.06)
-              : t.surface,
+          color: enabled ? AppTheme.warning.withValues(alpha: 0.06) : t.surface,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(
-            color: enabled
-                ? AppTheme.warning.withValues(alpha: 0.25)
-                : t.border,
+            color: enabled ? AppTheme.warning.withValues(alpha: 0.25) : t.border,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 14,
-                color: enabled ? AppTheme.warning : t.textDim),
-            const SizedBox(width: 8),
+            Icon(hide ? Icons.visibility_off_outlined : Icons.notifications_active_outlined, size: 18,
+                color: enabled ? (hide ? t.textSecondary : AppTheme.warning) : t.textDim),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(g.name, style: TextStyle(
                     color: enabled ? t.textPrimary : t.textDim,
-                    fontSize: 11, fontWeight: FontWeight.w600,
+                    fontSize: 13, fontWeight: FontWeight.w600,
                   )),
-                  Text(subtitle, style: TextStyle(
-                    color: t.textDim, fontSize: 9,
-                  )),
+                  Text('${hide ? 'Hide' : 'Alert'} · $shape', style: TextStyle(color: t.textSecondary, fontSize: 11)),
+                  Text(zoneSummary(g), style: TextStyle(color: t.textDim, fontSize: 11)),
                 ],
               ),
             ),
-            // Toggle
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onToggle,
               child: Container(
                 constraints: const BoxConstraints(minWidth: 56, minHeight: 40),
                 alignment: Alignment.center,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(
                   color: enabled
                       ? AppTheme.success.withValues(alpha: 0.14)
                       : AppTheme.error.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(AppRadius.control),
                   border: Border.all(
-                    color: (enabled ? AppTheme.success : AppTheme.error)
-                        .withValues(alpha: 0.5),
+                    color: (enabled ? AppTheme.success : AppTheme.error).withValues(alpha: 0.5),
                   ),
                 ),
                 child: Text(
-                  enabled ? 'ON' : 'OFF',
+                  enabled ? 'On' : 'Off',
                   style: TextStyle(
                     color: enabled ? AppTheme.success : AppTheme.error,
                     fontSize: 14, fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            // Delete
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onDelete,
@@ -832,12 +1132,9 @@ class _GeofenceRow extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppTheme.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppRadius.control),
-                  border: Border.all(
-                    color: AppTheme.error.withValues(alpha: 0.35),
-                  ),
+                  border: Border.all(color: AppTheme.error.withValues(alpha: 0.35)),
                 ),
-                child: Icon(Icons.delete_outline, size: 22,
-                    color: AppTheme.error.withValues(alpha: 0.9)),
+                child: Icon(Icons.delete_outline, size: 22, color: AppTheme.error.withValues(alpha: 0.9)),
               ),
             ),
           ],

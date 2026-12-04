@@ -507,7 +507,7 @@ Settings → Detection & Alerts → **What to Watch For**. Each row has a switch
 | Trackers & wearables | **Trackers** | AirTags and other tags that could be following you | Off |
 | | **Car following you** | Tire sensors that travel with you. Needs an RTL-SDR on Scan with TPMS on. | Off |
 | | **Crossing your mesh** | A device moving from one of your nodes to another | Off |
-| | **In your zone** | A drone or device inside one of your [Alert zones](#zones) | Off |
+| | **Drone or aircraft in your zone** | A drone, its pilot or an aircraft inside one of your [Alert zones](#zones). Aircraft need an RTL-SDR on ADS-B. | Off |
 | | **Smart glasses** | Ray-Ban and Oakley Meta camera glasses | On |
 | | **Wearable cameras** | GoPro, Insta360, Snap Spectacles, other camera glasses and PLAUD recorders | Off |
 | | **Vehicles** | Teslas and Bluetooth OBD-II dongles | Off |
@@ -647,8 +647,10 @@ Devices you want the Detector engine to catch. Settings → Detection & Alerts �
 
 ### Zones
 
-- **Quiet** zone: hides detections and stops scanning there during a session.
-- **Alert** zone: with **In your zone** on, alerts when a drone or caught device is inside.
+- **Hide it** zone: hides detections and stops scanning there during a session.
+- **Alert me** zone: with **Drone or aircraft in your zone** on, alerts when a drone, its pilot or an aircraft is inside. Only these send their own position, so other devices can't be placed in a zone.
+- Tap a zone on the map or in the list to rename it, turn it off, or pick Drones, Drone pilots and Aircraft.
+- The [home dashboard](#home-dashboard) has zones too: press **Zones** on its map.
 
 <sub>[Back to contents](#contents)</sub>
 

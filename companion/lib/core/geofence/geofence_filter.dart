@@ -15,7 +15,7 @@ class GeofenceFilter extends ChangeNotifier {
 
   final AppDatabase _db;
   List<_GeofenceZone> _zones = [];
-  List<({String id, String name, _GeofenceZone zone})> _alertZones = [];
+  List<({String id, String name, Set<ZoneTarget> targets, _GeofenceZone zone})> _alertZones = [];
 
   /// Number of active exclusion zones.
   int get zoneCount => _zones.length;
@@ -27,14 +27,18 @@ class GeofenceFilter extends ChangeNotifier {
     final rows = await _db.getWardriveExclusionGeofences();
     _zones = rows.map(_GeofenceZone.fromGeofence).toList();
     final alert = await _db.getAlertGeofences();
-    _alertZones = [for (final g in alert) (id: g.id, name: g.name, zone: _GeofenceZone.fromGeofence(g))];
+    _alertZones = [
+      for (final g in alert) (id: g.id, name: g.name, targets: zoneTargetsOf(g), zone: _GeofenceZone.fromGeofence(g)),
+    ];
     notifyListeners();
   }
 
-  List<({String id, String name})> alertZonesAt(double lat, double lon) => [
+  List<({String id, String name})> alertZonesAt(ZoneTarget target, double lat, double lon) => [
         for (final z in _alertZones)
-          if (z.zone.contains(lat, lon)) (id: z.id, name: z.name),
+          if (z.targets.contains(target) && z.zone.contains(lat, lon)) (id: z.id, name: z.name),
       ];
+
+  bool watches(ZoneTarget target) => _alertZones.any((z) => z.targets.contains(target));
 
   bool isExcluded(double lat, double lon) {
     if (_zones.isEmpty) return false;
@@ -50,6 +54,17 @@ class GeofenceFilter extends ChangeNotifier {
     return isExcluded(lat, lon);
   }
 }
+
+/// What an alert zone can alert on: things that report their own position.
+enum ZoneTarget { drone, pilot, aircraft }
+
+Set<ZoneTarget> zoneTargetsOf(Geofence g) => {
+      if (g.alertOnDrone) ZoneTarget.drone,
+      if (g.alertOnPilot) ZoneTarget.pilot,
+      if (g.alertOnAircraft) ZoneTarget.aircraft,
+    };
+
+bool geofenceContains(Geofence g, double lat, double lon) => _GeofenceZone.fromGeofence(g).contains(lat, lon);
 
 /// Internal representation of a parsed geofence zone for fast runtime checks.
 sealed class _GeofenceZone {

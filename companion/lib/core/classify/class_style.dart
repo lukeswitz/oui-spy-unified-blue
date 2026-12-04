@@ -67,7 +67,7 @@ const _watchKinds = <String, (String, IconData, Color)>{
   'aircraft_circle': ('Aircraft circling', Icons.connecting_airports, Color(0xFF5AE6D6)),
   'drone_loiter': ('Drone near you', Icons.flight_land, Color(0xFFE6A85A)),
   'mesh_crossing': ('Mesh crossing', Icons.route, Color(0xFFA855F7)),
-  'zone_entry': ('In your zone', Icons.fence, Color(0xFFE6A85A)),
+  'zone_entry': ('Drone or aircraft in your zone', Icons.flight, Color(0xFFE6A85A)),
   'beacon_flood': ('Beacon flood', Icons.wifi_channel, Color(0xFFE66B9B)),
 };
 

@@ -108,7 +108,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration {
@@ -161,6 +161,16 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 11) {
           await _ensureSessionTrackTable();
+        }
+        if (from < 12) {
+          final cols = await customSelect('PRAGMA table_info(geofences)').get();
+          if (cols.isEmpty) {
+            await m.createTable(geofences);
+          } else {
+            final have = {for (final c in cols) c.read<String>('name')};
+            if (!have.contains('alert_on_pilot')) await m.addColumn(geofences, geofences.alertOnPilot);
+            if (!have.contains('alert_on_aircraft')) await m.addColumn(geofences, geofences.alertOnAircraft);
+          }
         }
       },
     );
