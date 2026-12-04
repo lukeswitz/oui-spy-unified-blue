@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,6 +81,27 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('iPhone with no board shows the drone tile as BLE DRONE', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await _pump(tester, AppStyle.paperDark);
+    expect(find.text('BLE DRONE'), findsOneWidget);
+    expect(find.text('DRONE'), findsNothing);
+    final mark = find.byKey(const ValueKey('drone-ble-only'));
+    expect(find.descendant(of: mark, matching: find.byIcon(Icons.bluetooth)), findsOneWidget);
+    expect(find.descendant(of: mark, matching: find.byIcon(WardriveTarget.drone.icon)), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('Android with no board keeps the plain DRONE tile', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await _pump(tester, AppStyle.paperDark);
+    expect(find.text('DRONE'), findsOneWidget);
+    expect(find.byKey(const ValueKey('drone-ble-only')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    debugDefaultTargetPlatformOverride = null;
+  });
 
   testWidgets('tiles are equal width, 60 high, gap 8', (tester) async {
     await _pump(tester, AppStyle.paperDark);

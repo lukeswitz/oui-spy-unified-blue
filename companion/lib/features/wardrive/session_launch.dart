@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -109,6 +110,7 @@ class SessionTargets extends ConsumerWidget {
       final blockedWhy = phoneOnly ? targetBlockedReasonOf(ref, m) : null;
       final blocked = blockedWhy != null;
       final fixed = phoneOnly && m == WardriveTarget.wigle;
+      final bleOnlyDrone = phoneOnly && defaultTargetPlatform == TargetPlatform.iOS && m == WardriveTarget.drone;
       final sel = fixed || (!blocked && wd.isTargetSelected(m));
       final fg = sel ? t.background : t.textPrimary;
       final iconColor = sel ? t.background : t.textSecondary;
@@ -132,12 +134,26 @@ class SessionTargets extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(m.icon, size: 18, color: iconColor),
+                  if (bleOnlyDrone)
+                    Row(
+                      key: const ValueKey('drone-ble-only'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(m.icon, size: 18, color: iconColor),
+                        Icon(Icons.bluetooth, size: 14, color: iconColor),
+                      ],
+                    )
+                  else
+                    Icon(m.icon, size: 18, color: iconColor),
                   const SizedBox(height: 2),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      m == WardriveTarget.wigle && wigleLabel != null ? wigleLabel! : m.label,
+                      m == WardriveTarget.wigle && wigleLabel != null
+                          ? wigleLabel!
+                          : bleOnlyDrone
+                              ? 'BLE DRONE'
+                              : m.label,
                       style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.6),
                     ),
                   ),
