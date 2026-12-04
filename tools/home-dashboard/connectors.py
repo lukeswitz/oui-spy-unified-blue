@@ -15,7 +15,7 @@ import threading
 import time
 from xml.sax.saxutils import quoteattr
 
-ALERT_KINDS = ("new_devices", "drones", "lost_nodes")
+ALERT_KINDS = ("new_devices", "drones", "lost_nodes", "zones")
 IDENTITY_FILE = os.path.expanduser("~/.config/ouispy/reticulum_identity")
 TAK_DEFAULTS = {"enabled": False, "host": "", "port": 8087, "proto": "tcp", "callsign": "OUISPY",
                 "ca_file": "", "cert_file": "", "key_file": ""}

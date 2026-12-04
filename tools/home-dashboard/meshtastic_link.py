@@ -27,9 +27,10 @@ try:
 except ImportError:      # pragma: no cover - surfaced in the status
     serial = None
 
-MESH_KINDS = ("new_devices", "drones", "lost_nodes", "nodes")
+MESH_KINDS = ("new_devices", "drones", "lost_nodes", "nodes", "zones")
 HEADS = {"new_devices": "OUI-APEX new devices: ", "drones": "OUI-APEX drones: ",
-         "lost_nodes": "OUI-APEX lost nodes seen again: ", "nodes": "OUI-APEX nodes: "}
+         "lost_nodes": "OUI-APEX lost nodes seen again: ", "nodes": "OUI-APEX nodes: ",
+         "zones": "OUI-APEX in your zone: "}
 TEST_TEXT = "OUI-APEX Mesh: test message from the dashboard."
 DEFAULTS = {"enabled": False, "port": "", "channel": 1, "recipients": [], "send": {k: False for k in MESH_KINDS}}
 KIND_GAP = 60.0

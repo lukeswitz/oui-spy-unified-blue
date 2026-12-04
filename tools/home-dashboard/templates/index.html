@@ -68,6 +68,10 @@
                 <svg viewBox="0 0 24 24"><path d="M12 3 3 20h18z"/><circle cx="12" cy="14" r="2"/></svg>
                 <span>Triangulate: off</span>
             </button>
+            <button class="icon-btn map-traffic-btn map-zones-btn" id="mapZones" aria-pressed="false" title="Zones: alert when a drone or its pilot is inside, or hide what nodes inside hear">
+                <svg viewBox="0 0 24 24"><path d="M4 20V8l3-4 3 4v12M14 20V8l3-4 3 4v12M2 11h20M2 16h20"/></svg>
+                <span>Zones</span>
+            </button>
             <button class="icon-btn map-traffic-btn map-lock-btn" id="mapLock" aria-label="Lock node positions" aria-pressed="true" title="Node positions are locked. Click to unlock and drag nodes.">
                 <svg class="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
                 <svg class="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
@@ -79,6 +83,14 @@
             </button>
         </div>
         <div id="map"></div>
+        <div class="zone-panel" id="zonePanel" hidden>
+            <div class="zone-head">
+                <b>Zones</b>
+                <button class="icon-btn" id="zoneHelp" title="How zones work" aria-label="How zones work"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button>
+                <button class="icon-btn" id="zoneClose" title="Close" aria-label="Close zones"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="zone-body" id="zoneBody"></div>
+        </div>
         <div class="tri-legend" id="triLegend" hidden>
             <span>Expected 1&sigma; error, typical BLE device:</span>
             <i style="--c:57,255,136"></i>&le;2 m <i style="--c:250,204,21"></i>2-5 m <i style="--c:251,146,60"></i>5-8 m
@@ -360,6 +372,7 @@
                     <textarea id="rRecips" class="field mono" rows="3"></textarea>
                     <div class="toggle-item"><input type="checkbox" id="rNew"><label for="rNew" class="toggle-label">New devices</label></div>
                     <div class="toggle-item"><input type="checkbox" id="rDrone"><label for="rDrone" class="toggle-label">Drones</label></div>
+                    <div class="toggle-item"><input type="checkbox" id="rZones"><label for="rZones" class="toggle-label">Zones</label></div>
                     <div class="toggle-item"><input type="checkbox" id="rLost"><label for="rLost" class="toggle-label">Lost nodes</label></div>
                     <div class="help-text" id="rStatus">Needs pip install rns lxmf.</div>
                 </div>
@@ -377,6 +390,7 @@
                     <div class="toggle-item"><input type="checkbox" id="mtDrone"><label for="mtDrone" class="toggle-label">Drones (when one is first heard)</label></div>
                     <div class="toggle-item"><input type="checkbox" id="mtLost"><label for="mtLost" class="toggle-label">Lost nodes (a lost node seen again)</label></div>
                     <div class="toggle-item"><input type="checkbox" id="mtNodes"><label for="mtNodes" class="toggle-label">Nodes (joining and dropping)</label></div>
+                    <div class="toggle-item"><input type="checkbox" id="mtZones"><label for="mtZones" class="toggle-label">Zones (a drone or pilot inside an alert zone)</label></div>
                     <div class="ctl-row"><button class="btn ghost" id="mtTest">Send a test</button></div>
                     <div class="help-text" id="mtStatus">Off.</div>
                     <label>Heard on the radio</label>
@@ -616,6 +630,22 @@
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/qrcode.min.js') }}"></script>
-<script src="{{ asset('js/app.js') }}"></script>
-</body>
+<!-- How zones work (first time the Zones panel opens) -->
+<div class="modal" id="zoneHowTo" hidden>
+    <div class="modal-card zone-howto">
+        <div class="drawer-head">
+            <div><div class="drawer-title">How zones work</div></div>
+            <button class="icon-btn" id="zoneHowToClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <ol>
+            <li><b>Draw a zone.</b> Click Circle or Shape, then click the map. A circle needs one click and a size. A shape needs three or more clicks around the area.</li>
+            <li><b>Alert zone.</b> Tells you when a drone or its pilot is inside. Drones send their own GPS in Remote ID, so the dashboard knows where they are, not just which node heard them.</li>
+            <li><b>Hide zone.</b> Nodes placed inside it are muted: nothing they hear is saved, shown or alerted.</li>
+            <li><b>Click a zone to change it.</b> Click a zone on the map or in the list to rename it, turn it off, or pick what it alerts on.</li>
+        </ol>
+        <div class="ctl-row"><button class="btn" id="zoneHowToOk">Got it</button></div>
+    </div>
+</div>
+
+<script src="{{ asset('js/app.js') }}"></script></body>
 </html>

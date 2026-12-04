@@ -26,6 +26,7 @@ from flask_socketio import SocketIO
 import access
 import connectors
 import meshtastic_link
+import zones as zones_mod
 from board_commands import BoardCommander, PlanError
 from board_source import BoardSource
 from fleet import Fleet
@@ -156,7 +157,21 @@ def _node_label(nid):
     return (store.nodes_meta().get(nid) or {}).get("alias") or nid
 
 
+def _zone_alerts(d):
+    ident = d.get("id") or d.get("mac") or "unknown ID"
+    for target, label, lat, lon in (("drones", f"Drone {ident}", d.get("lat"), d.get("lon")),
+                                    ("pilots", f"Pilot of drone {ident}", d.get("plat"), d.get("plon"))):
+        for z in zones.entered(f"{target}|{d.get('mac')}", target, lat, lon):
+            text = f"{label} is inside {z['name']}"
+            socketio.emit("zone_alert", {"zone": z["id"], "name": z["name"], "target": target,
+                                         "mac": d.get("mac"), "text": text, "lat": lat, "lon": lon})
+            rns.alert("zones", text)
+            mesh.event("zones", text)
+
+
 def _alerts(event, payload):
+    if event == "drone" and isinstance(payload, dict):
+        _zone_alerts(payload)
     if event == "det" and payload.get("is_new"):
         rns.alert("new_devices", f"New device {payload['mac']} {payload.get('descr') or ''} at {payload['node']}".strip())
         mesh.event("new_devices", f"{payload.get('descr') or 'device'} at {_node_label(payload['node'])}")
@@ -176,6 +191,7 @@ def _alerts(event, payload):
 
 
 fleet = Fleet(store, emit)
+zones = zones_mod.Zones(lambda: store.get_setting("zones", []), lambda v: store.set_setting("zones", v))
 import drones as drones_mod
 drones = drones_mod.Drones(store, emit)
 fleet.drones = drones
@@ -188,6 +204,15 @@ def _node_pos(nid):
 
 
 fleet.tri = tri_mod.Tri(lambda: store.all_settings(), _node_pos)
+
+
+def _node_hidden(nid):
+    p = _node_pos(nid)
+    return p is not None and zones.hidden(*p)
+
+
+fleet.hidden = _node_hidden
+drones.hidden = _node_hidden
 commander = BoardCommander(fleet, store, emit, command_sender)
 fleet.on_join = commander.node_joined
 
@@ -379,6 +404,7 @@ def api_state():
                     "tri": list(fleet.tri_fixes.values()),
                     "group_of": store.group_of(),
                     "jobs": _jobs(None), "can_command": command_sender() is not None,
+                    "zones": zones.all(),
                     "caps": CAPS,
                     "filter_meta": {"types": {}, "hex": {}, "library": [], "presets": {}, "vendors": []},
                     "recent": recent, "console": fleet.console_tail(),
@@ -579,6 +605,32 @@ def _flat_intel(info, lookups):
     if st.get("n"):
         add("Detections", f'{st["n"]}  best {st.get("best")} dBm  avg {round(st.get("avg") or 0)} dBm')
     return rows
+
+
+@app.route("/api/zones", methods=["GET"])
+def api_zones():
+    return jsonify(zones.all())
+
+
+@app.route("/api/zones", methods=["POST"])
+@app.route("/api/zones/<zid>", methods=["POST"])
+def api_zone_save(zid=None):
+    try:
+        z = zones.put(request.get_json(silent=True) or {}, zid)
+    except KeyError:
+        return jsonify({"ok": False, "error": "no such zone"}), 404
+    except (TypeError, ValueError, IndexError) as e:
+        return jsonify({"ok": False, "error": f"zone: {e}"}), 400
+    emit("zones", zones.all())
+    return jsonify({"ok": True, "zone": z})
+
+
+@app.route("/api/zones/<zid>", methods=["DELETE"])
+def api_zone_delete(zid):
+    if not zones.delete(zid):
+        return jsonify({"ok": False, "error": "no such zone"}), 404
+    emit("zones", zones.all())
+    return jsonify({"ok": True})
 
 
 @app.route("/api/groups", methods=["GET"])

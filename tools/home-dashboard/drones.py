@@ -119,6 +119,7 @@ class Drones:
         self.emit = emit
         self.lock = threading.Lock()
         self.live = {}       # mac -> state
+        self.hidden = None   # node id -> True when the node sits in a hide zone
         self._faa_q = queue.Queue()
         self._faa_seen = {}  # mac -> ts of the last lookup attempt (failures retry)
         self._faa_air = set()  # macs with a lookup in flight
@@ -177,6 +178,8 @@ class Drones:
             return
         now = time.time()
         node = d["node"] or home_id or "USB"
+        if self.hidden and self.hidden(node):
+            return
         with self.lock:
             s = self.live.get(d["mac"])
             if not s:

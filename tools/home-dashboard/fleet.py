@@ -66,6 +66,7 @@ class Fleet:
         self.last_sample = {}
         self.console = []                # ring of recent event lines
         self.on_join = None              # BoardCommander.node_joined
+        self.hidden = None               # node id -> True when the node sits in a hide zone
         self._bc_lock = threading.Lock()
         self._bc_timer = None
         self._bc_dirty = False
@@ -184,6 +185,8 @@ class Fleet:
             return
         descr = str(d.get("desc", ""))
         node = (d.get("node") or self.home_id or "HOME").upper()
+        if self.hidden and self.hidden(node):
+            return
         dom = d.get("dom")
         if dom not in ("ble", "wifi"):
             dom = "wifi" if str(d.get("type", "")).upper() in ("PROBE", "BEACON") else "ble"

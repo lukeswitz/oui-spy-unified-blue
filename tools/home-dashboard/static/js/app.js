@@ -338,7 +338,7 @@ map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     const tools = L.control({ position: "topright" });
     tools.onAdd = () => {
         const div = L.DomUtil.create("div", "map-tools");
-        ["mapLayer", "mapLinks", "mapTraffic", "mapTargets", "mapTri", "mapLock", "mapMax"].forEach((id) => div.appendChild(document.getElementById(id)));
+        ["mapLayer", "mapLinks", "mapTraffic", "mapTargets", "mapTri", "mapZones", "mapLock", "mapMax"].forEach((id) => div.appendChild(document.getElementById(id)));
         L.DomEvent.disableClickPropagation(div);
         L.DomEvent.disableScrollPropagation(div);
         return div;
@@ -2568,6 +2568,7 @@ async function loadSettingsForm() {
     $("rNew").checked = rs.new_devices !== false;
     $("rDrone").checked = rs.drones !== false;
     $("rLost").checked = rs.lost_nodes !== false;
+    $("rZones").checked = rs.zones !== false;
     $("rStatus").textContent = rn.enabled ? `${rn.state || "off"}${rn.address ? ", address " + rn.address : ""}${rn.error ? ": " + rn.error : ""}` : "Needs pip install rns lxmf.";
     const mt = s.meshtastic || {}, ms = mt.send || {};
     $("mtEn").checked = !!mt.enabled;
@@ -2578,6 +2579,7 @@ async function loadSettingsForm() {
     $("mtDrone").checked = !!ms.drones;
     $("mtLost").checked = !!ms.lost_nodes;
     $("mtNodes").checked = !!ms.nodes;
+    $("mtZones").checked = !!ms.zones;
     $("mtChan").dataset.val = String(mt.channel ?? 1);
     refreshMesh();
     $("sTiles").value = s.tiles || "osm-dark";
@@ -2636,11 +2638,13 @@ $("saveSettings").onclick = async () => {
                proto: $("tProto").value, callsign: $("tCall").value.trim() || "OUISPY",
                ca_file: $("tCa").value.trim(), cert_file: $("tCert").value.trim(), key_file: $("tKey").value.trim() },
         rns: { enabled: $("rEn").checked, recipients: $("rRecips").value.split(/\s+/).filter(Boolean),
-               send: { new_devices: $("rNew").checked, drones: $("rDrone").checked, lost_nodes: $("rLost").checked } },
+               send: { new_devices: $("rNew").checked, drones: $("rDrone").checked, lost_nodes: $("rLost").checked,
+                       zones: $("rZones").checked } },
         meshtastic: { enabled: $("mtEn").checked, port: $("mtPort").value.trim(), channel: Number($("mtChan").value) || 0,
                       recipients: $("mtRecips").value.split(/[\s,;]+/).filter(Boolean),
                       send: { new_devices: $("mtNew").checked, drones: $("mtDrone").checked,
-                              lost_nodes: $("mtLost").checked, nodes: $("mtNodes").checked } },
+                              lost_nodes: $("mtLost").checked, nodes: $("mtNodes").checked,
+                              zones: $("mtZones").checked } },
     };
     const res = await api("/api/settings", { method: "POST", body });
     if (res.ok === false) { toast("bad", "Settings not saved", res.error); return; }
@@ -3094,6 +3098,7 @@ async function boot() {
     loadHistory(false);
     S.booted = true;
     renderDrones();
+    zonesApply(st.zones || []);
     renderJobs();
     renderFleetCtl();
 
@@ -3110,6 +3115,8 @@ async function boot() {
     sock.on("sources", (s) => { S.sources = s; renderSources(); });
     sock.on("console", (c) => { appendConsole(c.ts, c.source, c.line); if (c.source === "serial") serialBlink(); trafficFromLine(c.line); });
     sock.on("drone", onDrone);
+    sock.on("zones", (z) => zonesApply(z));
+    sock.on("zone_alert", (a) => zoneAlert(a));
     sock.on("groups", (g) => {
         S.groups = g.groups || [];
         S.groupOf = g.group_of || {};
@@ -3166,6 +3173,7 @@ async function boot() {
         S.dets = st2.recent; S.statsBase = st2.stats; S.hourly = st2.hourly || [];
         S.macAliases = st2.mac_aliases || {};
         S.settings = st2.settings;
+        zonesApply(st2.zones || []);
         (st2.jobs || []).forEach((j) => { S.jobState[j.id] = j.state; });
         S.jobs = st2.jobs || S.jobs;
         renderFeed(); renderKpis(); renderNodes(); renderJobs(); renderFleetCtl();
@@ -3457,6 +3465,208 @@ setInterval(() => {
     }
     if (changed) renderDrones();
 }, 5000);
+
+// zones: alert zones (a drone or its pilot inside) and hide zones (nodes inside are muted)
+const Z = { list: [], layers: null, draft: null, open: false, draw: null, pts: [], center: null, r: 200, editing: null };
+const ZONE_ALERT = "#e6a85a", ZONE_HIDE = "#8593a6", ZONE_DRAFT = "#4ecdc4";
+
+function zoneSummary(z) {
+    if (z.kind === "hide") return "Mutes nodes placed inside";
+    const what = [z.drones && "drones", z.pilots && "drone pilots"].filter(Boolean);
+    return what.length ? `Alerts on ${what.join(" and ")} inside it` : "Alerts on nothing yet. Click to pick";
+}
+
+function zonesApply(list) {
+    Z.list = Array.isArray(list) ? list : [];
+    if (Z.editing && !Z.list.some((z) => z.id === Z.editing)) Z.editing = null;
+    map.whenReady(renderZoneLayers);
+    if (Z.open) renderZonePanel();
+}
+
+function renderZoneLayers() {
+    if (!Z.layers) Z.layers = L.layerGroup().addTo(map);
+    Z.layers.clearLayers();
+    for (const z of Z.list) {
+        const color = z.kind === "hide" ? ZONE_HIDE : ZONE_ALERT;
+        const style = { color, weight: z.id === Z.editing ? 3 : 2, opacity: z.enabled ? 0.9 : 0.35,
+                        fillColor: color, fillOpacity: z.enabled ? 0.18 : 0.05, dashArray: z.enabled ? null : "4 4" };
+        const layer = z.shape === "circle" ? L.circle([z.lat, z.lon], { ...style, radius: z.r })
+                                           : L.polygon(z.pts, style);
+        layer.bindTooltip(`${esc(z.name)}<br><small>${esc(zoneSummary(z))}</small>`, { sticky: true });
+        layer.on("click", (e) => { L.DomEvent.stopPropagation(e); if (!Z.draw) zoneEdit(z.id); });
+        layer.addTo(Z.layers);
+    }
+}
+
+function zoneSetOpen(on) {
+    Z.open = on;
+    $("zonePanel").hidden = !on;
+    $("mapZones").classList.toggle("on", on);
+    $("mapZones").setAttribute("aria-pressed", on ? "true" : "false");
+    if (!on) { zoneCancelDraw(); Z.editing = null; renderZoneLayers(); return; }
+    renderZonePanel();
+    if (!lsGet("zonesHowToSeen", false)) zoneHowTo(true);
+}
+
+function zoneHowTo(on) {
+    $("zoneHowTo").hidden = !on;
+    $("zoneHowTo").classList.toggle("open", on);
+    if (!on) lsSet("zonesHowToSeen", true);
+}
+
+function zoneStartDraw(kind) {
+    Z.editing = null;
+    Z.draw = kind; Z.pts = []; Z.center = null; Z.r = 200;
+    $("map").classList.add("zone-drawing");
+    renderZoneDraft(); renderZonePanel(); renderZoneLayers();
+}
+
+function zoneCancelDraw() {
+    Z.draw = null; Z.pts = []; Z.center = null;
+    $("map").classList.remove("zone-drawing");
+    if (Z.draft) Z.draft.clearLayers();
+    if (Z.open) renderZonePanel();
+}
+
+function renderZoneDraft() {
+    if (!Z.draft) Z.draft = L.layerGroup().addTo(map);
+    Z.draft.clearLayers();
+    const st = { color: ZONE_DRAFT, weight: 2, fillColor: ZONE_DRAFT, fillOpacity: 0.15 };
+    if (Z.draw === "circle" && Z.center) L.circle(Z.center, { ...st, radius: Z.r }).addTo(Z.draft);
+    if (Z.draw === "polygon") {
+        if (Z.pts.length >= 3) L.polygon(Z.pts, st).addTo(Z.draft);
+        else if (Z.pts.length === 2) L.polyline(Z.pts, st).addTo(Z.draft);
+        Z.pts.forEach((p, i) => L.circleMarker(p, { radius: i ? 4 : 6, color: "#fff", weight: 1.5,
+                                                     fillColor: i ? ZONE_DRAFT : "#5ae6a1", fillOpacity: 1 }).addTo(Z.draft));
+    }
+}
+
+async function zoneSave() {
+    const kind = document.querySelector('input[name="zDraftKind"]:checked')?.value || "alert";
+    const body = { name: $("zDraftName").value.trim() || `Zone ${Z.list.length + 1}`, kind, enabled: true };
+    if (Z.draw === "circle") Object.assign(body, { shape: "circle", lat: Z.center[0], lon: Z.center[1], r: Z.r });
+    else Object.assign(body, { shape: "polygon", pts: Z.pts });
+    const res = await api("/api/zones", { method: "POST", body });
+    if (!res.ok) { toast("bad", "Zone not saved", res.error); return; }
+    zoneCancelDraw();
+    Z.list = Z.list.filter((z) => z.id !== res.zone.id).concat([res.zone]);
+    zoneEdit(res.zone.id);
+}
+
+async function zoneUpdate(id, change) {
+    const res = await api(`/api/zones/${encodeURIComponent(id)}`, { method: "POST", body: change });
+    if (!res.ok) toast("bad", "Zone not saved", res.error);
+}
+
+async function zoneDelete(id) {
+    const res = await api(`/api/zones/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) { toast("bad", "Zone not deleted", res.error); return; }
+    Z.editing = null;
+}
+
+function zoneEdit(id) {
+    if (!Z.open) zoneSetOpen(true);
+    Z.editing = id;
+    const z = Z.list.find((x) => x.id === id);
+    if (z) map.fitBounds(z.shape === "circle" ? L.latLng(z.lat, z.lon).toBounds(z.r * 2) : L.latLngBounds(z.pts),
+                         { maxZoom: 17, padding: [40, 40] });
+    renderZoneLayers(); renderZonePanel();
+}
+
+function renderZonePanel() {
+    const b = $("zoneBody");
+    if (Z.draw) {
+        const hint = Z.draw === "circle"
+            ? (Z.center ? "Set the size, then Save" : "Click the map where the middle goes")
+            : (Z.pts.length < 3 ? `Click the map around the area (${3 - Z.pts.length} more)` : "Keep clicking to add corners, or Save");
+        const can = Z.draw === "circle" ? !!Z.center : Z.pts.length >= 3;
+        const name = $("zDraftName")?.value || "";
+        const kind = document.querySelector('input[name="zDraftKind"]:checked')?.value || "alert";
+        b.innerHTML = `
+            <div class="zone-hint">${esc(hint)}</div>
+            <input id="zDraftName" class="field" maxlength="40" placeholder="Zone name (optional)" value="${esc(name)}">
+            <div class="zone-seg">
+                <label><input type="radio" name="zDraftKind" value="alert" ${kind === "alert" ? "checked" : ""}> Alert me</label>
+                <label><input type="radio" name="zDraftKind" value="hide" ${kind === "hide" ? "checked" : ""}> Hide it</label>
+            </div>
+            ${Z.draw === "circle" && Z.center ? `<label class="zone-size">Size <input type="range" id="zDraftR" min="50" max="5000" step="10" value="${Z.r}"> <span id="zDraftRv">${Z.r} m</span></label>` : ""}
+            <div class="ctl-row">
+                ${Z.draw === "polygon" && Z.pts.length ? `<button class="btn ghost" id="zUndo">Undo</button>` : ""}
+                <button class="btn ghost" id="zCancel">Cancel</button>
+                <button class="btn" id="zSave" ${can ? "" : "disabled"}>Save</button>
+            </div>`;
+        $("zCancel").onclick = zoneCancelDraw;
+        $("zSave").onclick = zoneSave;
+        if ($("zUndo")) $("zUndo").onclick = () => { Z.pts.pop(); renderZoneDraft(); renderZonePanel(); };
+        if ($("zDraftR")) $("zDraftR").oninput = (e) => { Z.r = Number(e.target.value); $("zDraftRv").textContent = `${Z.r} m`; renderZoneDraft(); };
+        return;
+    }
+    const z = Z.editing && Z.list.find((x) => x.id === Z.editing);
+    if (z) {
+        b.innerHTML = `
+            <div class="zone-edit-head">
+                <input id="zName" class="field" maxlength="40" value="${esc(z.name)}" aria-label="Zone name">
+                <label class="switch"><input type="checkbox" id="zOn" ${z.enabled ? "checked" : ""}><span></span>On</label>
+            </div>
+            <div class="zone-label">When something is in this zone</div>
+            <div class="zone-seg">
+                <label><input type="radio" name="zKind" value="alert" ${z.kind === "alert" ? "checked" : ""}> Alert me</label>
+                <label><input type="radio" name="zKind" value="hide" ${z.kind === "hide" ? "checked" : ""}> Hide it</label>
+            </div>
+            ${z.kind === "alert" ? `
+            <div class="zone-label">Alert me when one of these is inside</div>
+            <label class="zone-check"><input type="checkbox" id="zDrones" ${z.drones ? "checked" : ""}><span><b>Drones</b><small>Remote ID drones, by the position the drone sends</small></span></label>
+            <label class="zone-check"><input type="checkbox" id="zPilots" ${z.pilots ? "checked" : ""}><span><b>Drone pilots</b><small>The pilot or takeoff spot the drone sends</small></span></label>
+            <div class="zone-note">Other devices don't send their location, so the dashboard can't place them inside a zone.</div>`
+            : `<div class="zone-note">Nodes placed inside this zone are muted. Nothing they hear is saved, shown or alerted.</div>`}
+            <div class="ctl-row">
+                <button class="btn ghost danger" id="zDel">Delete zone</button>
+                <button class="btn" id="zDone">Done</button>
+            </div>`;
+        $("zName").onchange = (e) => zoneUpdate(z.id, { name: e.target.value });
+        $("zOn").onchange = (e) => zoneUpdate(z.id, { enabled: e.target.checked });
+        document.querySelectorAll('input[name="zKind"]').forEach((r) => { r.onchange = () => zoneUpdate(z.id, { kind: r.value }); });
+        if ($("zDrones")) $("zDrones").onchange = (e) => zoneUpdate(z.id, { drones: e.target.checked });
+        if ($("zPilots")) $("zPilots").onchange = (e) => zoneUpdate(z.id, { pilots: e.target.checked });
+        $("zDel").onclick = () => zoneDelete(z.id);
+        $("zDone").onclick = () => { Z.editing = null; renderZoneLayers(); renderZonePanel(); };
+        return;
+    }
+    b.innerHTML = `
+        <div class="ctl-row">
+            <button class="btn" id="zCircle">Circle</button>
+            <button class="btn" id="zShape">Shape</button>
+        </div>
+        ${Z.list.length ? Z.list.map((x) => `
+            <button class="zone-row ${x.enabled ? "" : "off"}" data-id="${esc(x.id)}">
+                <i class="zone-dot ${x.kind}"></i>
+                <span><b>${esc(x.name)}</b><small>${x.kind === "hide" ? "Hide" : "Alert"}${x.enabled ? "" : " · off"} · ${esc(zoneSummary(x))}</small></span>
+            </button>`).join("") : `<div class="zone-note">No zones yet. Draw one with Circle or Shape.</div>`}`;
+    $("zCircle").onclick = () => zoneStartDraw("circle");
+    $("zShape").onclick = () => zoneStartDraw("polygon");
+    b.querySelectorAll(".zone-row").forEach((el) => { el.onclick = () => zoneEdit(el.dataset.id); });
+}
+
+function zoneAlert(a) {
+    toast("warn", "In your zone", a.text, () => {
+        if (a.lat != null && a.lon != null) map.setView([a.lat, a.lon], Math.max(map.getZoom(), 16));
+    });
+}
+
+map.on("click", (e) => {
+    if (!Z.draw) return;
+    const p = [e.latlng.lat, e.latlng.lng];
+    if (Z.draw === "circle") Z.center = p; else Z.pts.push(p);
+    renderZoneDraft(); renderZonePanel();
+});
+$("mapZones").onclick = () => zoneSetOpen(!Z.open);
+$("zoneClose").onclick = () => zoneSetOpen(false);
+$("zoneHelp").onclick = () => zoneHowTo(true);
+$("zoneHowToClose").onclick = () => zoneHowTo(false);
+$("zoneHowToOk").onclick = () => zoneHowTo(false);
+$("zoneHowTo").onclick = (e) => { if (e.target === $("zoneHowTo")) zoneHowTo(false); };
+L.DomEvent.disableClickPropagation($("zonePanel"));
+L.DomEvent.disableScrollPropagation($("zonePanel"));
 
 boot();
 })();

@@ -106,7 +106,8 @@ class SettingsTest(unittest.TestCase):
         d = ml.defaults()
         self.assertFalse(d["enabled"])
         self.assertEqual(d["port"], "")
-        self.assertEqual(d["send"], {"new_devices": False, "drones": False, "lost_nodes": False, "nodes": False})
+        self.assertEqual(d["send"], {"new_devices": False, "drones": False, "lost_nodes": False, "nodes": False,
+                                     "zones": False})
         self.assertEqual(ml.merged(None), d)
         self.assertEqual(ml.merged({"enabled": "yes", "channel": "x", "send": {"drones": 1}}), d)
 
@@ -123,7 +124,8 @@ class SettingsTest(unittest.TestCase):
                                    "recipients": "!0b0c0d0e, !0B0C0D0F", "send": {"drones": True, "bogus": True}}, {})
         self.assertEqual(out, {"enabled": True, "port": "tcp:192.0.2.7", "channel": 2,
                                "recipients": ["!0b0c0d0e", "!0b0c0d0f"],
-                               "send": {"new_devices": False, "drones": True, "lost_nodes": False, "nodes": False}})
+                               "send": {"new_devices": False, "drones": True, "lost_nodes": False, "nodes": False,
+                                        "zones": False}})
         for bad in ({"channel": 8}, {"channel": -1}, {"channel": "x"}, {"recipients": ["nope"]},
                     {"recipients": [f"!0b0c0d0{i}" for i in range(5)]}, {"enabled": True}):
             with self.assertRaises(ValueError, msg=str(bad)):

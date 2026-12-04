@@ -74,6 +74,7 @@ If the board you plugged in is a manager, it is the home node. If it is a plain 
 - **Map.** Drag a node to place it, or use **Place on map**. Lines join nodes and show the signal in dBm. A red badge counts each node's detections in the last 15 minutes.
 - **Detections and devices.** Live feed, a 24 hour chart, a device list with first and last seen, best signal and which nodes heard it, names and notes for devices and nodes, and CSV and JSON export.
 - **Drones.** Remote ID drones with their flight track, pilot position and an optional FAA registry lookup (you press the button).<br><img width="600" src="../../docs/screenshots/dashboard/drones.jpg" alt="Drones tab with a live drone card, its height, speed, heading and pilot distance" />
+- **Zones.** Press **Zones** on the map, then draw a **Circle** or a **Shape**. An **Alert me** zone alerts when a drone or its pilot is inside, by the position the drone sends. A **Hide it** zone mutes the nodes placed inside it. Click a zone to rename it, turn it off or pick what it alerts on.
 - **Metrics.** Detections over time, vendors, nodes and signal strength.<br><img width="600" src="../../docs/screenshots/dashboard/metrics.jpg" alt="Metrics tab: detections, unique and new devices, active nodes and charts" />
 - **Console.** A log of what the board and the dashboard did. The board has no text console, so there is no command box.
 - **Node commands.** In the node drawer or on the **Fleet Control** tab: **Read status**, **Identify** and **Reboot**, to one node or to all. A status read finishes when the node answers. **Identify** and **Reboot** finish when the board accepts the command, because the node does not confirm them. Each job says which one it was.<br><img width="600" src="../../docs/screenshots/dashboard/fleetctl.jpg" alt="Fleet Control tab: read all, identify all, reboot all remotes, and each node's firmware, filters and uptime" />
@@ -108,7 +109,7 @@ You set them in **Settings** → **TAK server**. `GET /api/tak` returns `enabled
 
 The dashboard sends alerts as LXMF messages over Reticulum. It needs two packages that are not in `requirements.txt`: `pip install rns lxmf`. If they are missing, the link reports that.
 
-Its identity is kept in `~/.config/ouispy/reticulum_identity` with mode `0600`. The dashboard's own address is shown under **Settings** → **Reticulum** and in the app. You list the addresses that should receive alerts (32 hex digits each), and choose which alerts to send: new devices, drones, and lost nodes. Alerts of one kind are at least 10 seconds apart.
+Its identity is kept in `~/.config/ouispy/reticulum_identity` with mode `0600`. The dashboard's own address is shown under **Settings** → **Reticulum** and in the app. You list the addresses that should receive alerts (32 hex digits each), and choose which alerts to send: new devices, drones, lost nodes, and zones. Alerts of one kind are at least 10 seconds apart.
 
 `GET /api/rns` returns `enabled`, `state`, `address`, `sent`, `failed`, `queued` and `error`.
 
@@ -123,7 +124,7 @@ Set it up in **Settings** → **Meshtastic**, or in the app under **Meshtastic s
 | Radio port | A serial port such as `/dev/ttyUSB0`, `/dev/cu.usbmodem1101` or `COM5`, or `tcp:HOST[:PORT]` for a radio on the network (port 4403). It cannot be the port the board uses. | none |
 | Channel | The channel to send on, picked from the channels the radio reports. | 1 |
 | Also send to | Up to four node ids like `!0a1b2c3d`. Each message also goes to each of them as a direct message. | none |
-| Events | Which alerts to send: **New devices** (a batch a minute), **Drones** (when one is first heard), **Lost nodes** (a lost node seen again) and **Nodes** (joining and dropping). | all off |
+| Events | Which alerts to send: **New devices** (a batch a minute), **Drones** (when one is first heard), **Lost nodes** (a lost node seen again), **Nodes** (joining and dropping) and **Zones** (a drone or pilot inside an alert zone). | all off |
 
 The link is off until you enable it, and every event is off until you tick it.
 
