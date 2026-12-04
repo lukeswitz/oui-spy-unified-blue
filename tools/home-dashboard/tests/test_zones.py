@@ -59,6 +59,14 @@ class ZoneEntry(unittest.TestCase):
         self.assertEqual(len(self.z.entered("drones|D1", "drones", 10.0, 20.0, 4)), 1)
         self.assertEqual(len(self.z.entered("drones|D1", "drones", 10.0, 20.0, 4 + zm.FORGET_S + 1)), 1)
 
+    def test_drone_and_pilot_inside_alert_once_each(self):
+        self.z.put({**CIRCLE, "name": "Yard"})
+        got = []
+        for t in range(5):
+            got += [("drone", x["name"]) for x in self.z.entered("drones|D1", "drones", 10.0, 20.0, t)]
+            got += [("pilot", x["name"]) for x in self.z.entered("pilots|D1", "pilots", 10.001, 20.0, t)]
+        self.assertEqual(got, [("drone", "Yard"), ("pilot", "Yard")])
+
     def test_each_zone_alerts_only_on_what_it_watches(self):
         self.z.put({**CIRCLE, "name": "Drones only", "pilots": False})
         self.z.put({**CIRCLE, "name": "Muted", "kind": "hide"})
