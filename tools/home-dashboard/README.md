@@ -9,6 +9,7 @@ It is based on the OUI-SPY Mesh dashboard in [colonelpanichacks/ouispy-detector]
 You need Python 3.9 or newer and a terminal. Run these from this folder.
 
 ```bash
+cd tools/home-dashboard
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python ouispymesh.py
