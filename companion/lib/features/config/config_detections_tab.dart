@@ -6,7 +6,8 @@ part of 'device_config.dart';
 enum _DetSort {
   time('TIME'),
   rssi('RSSI'),
-  mac('MAC');
+  mac('MAC'),
+  type('TYPE');
 
   const _DetSort(this.label);
   final String label;
@@ -271,6 +272,13 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
       }).toList();
     }
 
+    final type = Map<Map<String, dynamic>, String>.identity();
+    if (_sort == _DetSort.type) {
+      for (final d in list) {
+        type[d] = _typeOf(d).toLowerCase();
+      }
+    }
+
     final cmp = switch (_sort) {
       _DetSort.time => (Map<String, dynamic> a, Map<String, dynamic> b) =>
           (a['appTimestamp'] as int).compareTo(b['appTimestamp'] as int),
@@ -278,10 +286,24 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
           (a['rssi'] as int).compareTo(b['rssi'] as int),
       _DetSort.mac => (Map<String, dynamic> a, Map<String, dynamic> b) =>
           (a['macAddress'] as String).compareTo(b['macAddress'] as String),
+      _DetSort.type => (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          type[a]!.compareTo(type[b]!),
     };
 
-    list.sort((a, b) => _ascending ? cmp(a, b) : cmp(b, a));
+    list.sort((a, b) {
+      final c = _ascending ? cmp(a, b) : cmp(b, a);
+      if (c != 0 || _sort != _DetSort.type) return c;
+      return (b['appTimestamp'] as int).compareTo(a['appTimestamp'] as int);
+    });
     return list;
+  }
+
+  String _typeOf(Map<String, dynamic> d) {
+    final det = detectionFromDbRow(d);
+    if (d['engine'] == 'signature') return alertKindName(d['alertClass'] as String?);
+    final merged = d['mergedClasses'] as List<(String, String)>?;
+    final kind = detectionAlertClass[det] ?? (merged == null || merged.isEmpty ? null : merged.first.$2);
+    return alertTypeName(det, kind, [for (final m in (d['transports'] as List?) ?? const []) m as String]);
   }
 
   Color _engineColor(String engine) => switch (engine) {
@@ -720,6 +742,8 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
         (_DetSort.rssi, false) => 'Strongest signal first',
         (_DetSort.mac, true) => 'A → Z',
         (_DetSort.mac, false) => 'Z → A',
+        (_DetSort.type, true) => 'Type A → Z, newest first',
+        (_DetSort.type, false) => 'Type Z → A, newest first',
       };
 
   Future<void> _openActionSheet() {

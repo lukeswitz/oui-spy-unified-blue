@@ -429,19 +429,8 @@ class AlertHistoryRow extends ConsumerWidget {
       lead = title == alertLine ? alertKindName(kind) : alertLine;
     } else if (alertTitle != null && !alertTitle!.contains(title)) {
       lead = alertTitle!;
-    } else if (kind != null) {
-      lead = alertKindName(kind);
     } else {
-      lead = switch (d.engine) {
-        Engine.skySpy => transports.isEmpty
-            ? 'Remote ID'
-            : transports.contains('odid_fpv') && transports.length == 1
-                ? 'FPV video'
-                : 'Remote ID over ${transports.map(_transport).join(' + ')}',
-        Engine.flockBle || Engine.flockWifi => 'Flock',
-        Engine.sdr => sdrCat?.label ?? 'SDR',
-        _ => d.engine.label,
-      };
+      lead = alertTypeName(d, kind, transports);
     }
 
     final flock = d.flock;
@@ -1542,6 +1531,20 @@ String _authShort(int mode) => switch (mode) {
       9 => 'WPA3-E',
       _ => '?',
     };
+
+String alertTypeName(Detection d, String? kind, List<String> transports) {
+  if (kind != null) return alertKindName(kind);
+  return switch (d.engine) {
+    Engine.skySpy => transports.isEmpty
+        ? 'Remote ID'
+        : transports.contains('odid_fpv') && transports.length == 1
+            ? 'FPV video'
+            : 'Remote ID over ${transports.map(AlertHistoryRow._transport).join(' + ')}',
+    Engine.flockBle || Engine.flockWifi => 'Flock',
+    Engine.sdr => _sdrCategory(d)?.label ?? 'SDR',
+    _ => d.engine.label,
+  };
+}
 
 Sdr433Category? _sdrCategory(Detection d) {
   if (d.ssid.isEmpty) return null;
