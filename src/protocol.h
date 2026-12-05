@@ -193,7 +193,7 @@ enum EngineState : uint8_t {
 #define METHOD_DET_DRONE       19
 
 // Detector rule types: the extension section of a detector list and BLE DetectorConfig op 0x05 [type][len][payload]
-#define DET_RULE_NAME_CONTAINS 0x01  // payload: 1-18 printable chars, case-insensitive substring of the BLE name
+#define DET_RULE_NAME_CONTAINS 0x01  // payload: 1-18 printable chars, case-insensitive whole word of the BLE name
 #define DET_RULE_NAME_PREFIX   0x02  // payload: 1-18 printable chars, case-insensitive start of the BLE name
 #define DET_RULE_NAME_PATTERN  0x03  // payload: 1-18 chars, whole name; # hex digit, ? any char, * any run
 #define DET_RULE_COMPANY_ID    0x04  // payload: u16 LE company id

@@ -3,6 +3,7 @@
 
 import 'package:dio/dio.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:oui_spy/core/classify/signature_engine.dart' show containsWord;
 
 /// Plain lat/lon box so the core layer stays free of map-widget types.
 class GeoBounds {
@@ -53,7 +54,7 @@ class AlprNode {
   bool get isFlock {
     final o = (operator ?? '').toLowerCase();
     final m = (manufacturer ?? '').toLowerCase();
-    return o.contains('flock') || m.contains('flock');
+    return containsWord(o, 'flock') || containsWord(m, 'flock');
   }
 
   String get label {

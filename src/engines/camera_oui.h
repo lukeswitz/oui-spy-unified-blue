@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "../protocol.h"
+#include "name_word.h"
 
 static const char* const CAMERA_BRANDS[] = {
     "70mai", "Amcrest", "Arecont", "Arlo", "Avigilon", "Axis", "Blink", "CP Plus", "Canary",
@@ -48,15 +49,12 @@ static const CameraNameToken CAMERA_NAME_TOKENS[] = {
 static inline char cameraAsciiLower(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }
 
 static inline const char* cameraBrandForName(const char* name, size_t len) {
+    const uint8_t* s = (const uint8_t*)name;
     for (const CameraNameToken& t : CAMERA_NAME_TOKENS) {
         size_t tl = strlen(t.text);
-        if (tl > len) continue;
-        size_t lastStart = t.prefixOnly ? 0 : len - tl;
-        for (size_t s = 0; s <= lastStart; s++) {
-            size_t i = 0;
-            while (i < tl && cameraAsciiLower(name[s + i]) == t.text[i]) i++;
-            if (i == tl) return t.brand;
-        }
+        const uint8_t* p = (const uint8_t*)t.text;
+        bool hit = t.prefixOnly ? nameTokenAt(s, len, 0, p, tl) : nameHasWordCi(s, len, p, tl);
+        if (hit) return t.brand;
     }
     return nullptr;
 }

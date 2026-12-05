@@ -98,7 +98,7 @@ class TrackerMatch {
     if (d.rssiMax < -55 || d.rssiMin < -70) return false;
     if (_hits(names, _beacon)) return false;
     if (d.mfgRecords.any((r) => r.companyId == 0x004C)) return true;
-    return names.any((n) => n.toLowerCase().contains('apple'));
+    return names.any((n) => containsWord(n.toLowerCase(), 'apple'));
   }
 
   static TrackerKind? kind(Observation d, List<String> signatureNames) {

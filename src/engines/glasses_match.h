@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#include "name_word.h"
 
 #define GLASSES_CID_META          0x01AB
 #define GLASSES_CID_META_TECH     0x058E
@@ -52,8 +53,8 @@ static inline bool glassesMfgHasFingerprint(const uint8_t* mfg, size_t len) {
 
 static inline bool glassesNameMatch(const char* nm) {
     if (!nm) return false;
-    return strstr(nm, "Ray-Ban") || strstr(nm, "RayBan") || strstr(nm, "Wayfarer") ||
-           strstr(nm, "Oakley Meta");
+    return nameHasWordCi(nm, "Ray-Ban") || nameHasWordCi(nm, "RayBan") || nameHasWordCi(nm, "Wayfarer") ||
+           nameHasWordCi(nm, "Oakley Meta");
 }
 
 static inline GlassesEvidence glassesEvaluate(const uint8_t* mac, const uint8_t* mfg, size_t mfgLen,

@@ -275,16 +275,6 @@ static const UuidFilter* matchUuidFilter(NimBLEAdvertisedDevice* dev) {
 
 static inline uint8_t lcAscii(uint8_t c) { return (c >= 'A' && c <= 'Z') ? (uint8_t)(c + 32) : c; }
 
-static bool nameContainsCi(const uint8_t* s, size_t sl, const uint8_t* pat, size_t pl) {
-    if (pl == 0 || pl > sl) return false;
-    for (size_t i = 0; i + pl <= sl; i++) {
-        size_t k = 0;
-        while (k < pl && lcAscii(s[i + k]) == lcAscii(pat[k])) k++;
-        if (k == pl) return true;
-    }
-    return false;
-}
-
 static bool namePrefixCi(const uint8_t* s, size_t sl, const uint8_t* pat, size_t pl) {
     if (pl == 0 || pl > sl) return false;
     for (size_t k = 0; k < pl; k++) if (lcAscii(s[k]) != lcAscii(pat[k])) return false;
@@ -458,7 +448,7 @@ static void extDesc(const ExtRule& r, char* out, size_t n) {
 
 static bool extNameHit(const ExtRule& r, const uint8_t* s, size_t sl) {
     switch (r.type) {
-        case DET_RULE_NAME_CONTAINS: return nameContainsCi(s, sl, r.b, r.len);
+        case DET_RULE_NAME_CONTAINS: return nameHasWordCi(s, sl, r.b, r.len);
         case DET_RULE_NAME_PREFIX: return namePrefixCi(s, sl, r.b, r.len);
         case DET_RULE_NAME_PATTERN: return nameGlobCi(s, sl, r.b, r.len);
         default: return false;
@@ -790,8 +780,8 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             conf = DET_CONF_VERIFIED;
         } else if (dev->haveName()) {
             std::string nm = dev->getName();
-            if (strcasestr(nm.c_str(), "meshtastic")) { kind = "Meshtastic node"; conf = DET_CONF_HIGH; }
-            else if (strcasestr(nm.c_str(), "meshcore")) { kind = "MeshCore node"; conf = DET_CONF_HIGH; }
+            if (nameHasWordCi(nm.c_str(), "meshtastic")) { kind = "Meshtastic node"; conf = DET_CONF_HIGH; }
+            else if (nameHasWordCi(nm.c_str(), "meshcore")) { kind = "MeshCore node"; conf = DET_CONF_HIGH; }
         }
         if (kind && !sigDedup.check(mac)) pushSig(mac, rssi, METHOD_DET_MESH, conf, kind);
     }
@@ -909,7 +899,7 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
                 desc = "Tesla vehicle";
             } else {
                 for (const auto& v : VEHICLE_NAMES) {
-                    if (strcasestr(nm.c_str(), v[0])) { method = METHOD_DET_VEHICLE; desc = v[1]; break; }
+                    if (nameHasWordCi(nm.c_str(), v[0])) { method = METHOD_DET_VEHICLE; desc = v[1]; break; }
                 }
             }
         }
@@ -2407,6 +2397,11 @@ int detectorPortSelfTest(void) {
         pstCheck("camera_token_no_brand_word", clean);
         pstCheck("camera_token_tapo_cam", cameraBrandForName("Tapo_Cam_1A2B", 13) != nullptr);
         pstCheck("camera_token_eufycam", cameraBrandForName("eufyCam 2C", 10) != nullptr);
+        pstCheck("camera_token_model_digit", cameraBrandForName("eufyCam2C", 9) != nullptr);
+        pstCheck("camera_token_whole_word", cameraBrandForName("MyWyzeCamX", 10) == nullptr);
+        const uint8_t obd[] = "OBDLink";
+        pstCheck("name_word_not_inside", !nameHasWordCi((const uint8_t*)"MyOBDLinkX", 10, obd, 7) &&
+                                             nameHasWordCi((const uint8_t*)"OBDLink MX+", 11, obd, 7));
     }
     const uint8_t ringOui[6] = {0x54, 0xE0, 0x19, 0x00, 0x00, 0x01};
     const uint8_t ringOui2[6] = {0x54, 0xE0, 0x19, 0x00, 0x00, 0x02};

@@ -183,7 +183,9 @@ void main() {
 
   group('name rules', () {
     test('contains and prefix ignore case', () {
-      expect(nameRuleMatches(WatchlistMatchType.nameContains, 'flip', 'My FLIPPER x'), isTrue);
+      expect(nameRuleMatches(WatchlistMatchType.nameContains, 'flipper', 'My FLIPPER x'), isTrue);
+      expect(nameRuleMatches(WatchlistMatchType.nameContains, 'flip', 'My FLIPPER x'), isFalse);
+      expect(nameRuleMatches(WatchlistMatchType.nameContains, 'buds', 'Galaxy Buds2'), isTrue);
       expect(nameRuleMatches(WatchlistMatchType.nameContains, 'zzz', 'My FLIPPER x'), isFalse);
       expect(nameRuleMatches(WatchlistMatchType.namePrefix, 'Flipper ', 'flipper abc'), isTrue);
       expect(nameRuleMatches(WatchlistMatchType.namePrefix, 'Flipper ', 'Flipperabc'), isFalse);
@@ -296,7 +298,7 @@ void main() {
 
     test('name rules and maker name flag rows on import', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
-      final csv = WigleCsv.generate([ap(1, 'FlipperAB'), ap(2, 'MyNetwork'), ap(3, 'Plain')]);
+      final csv = WigleCsv.generate([ap(1, 'Flipper AB'), ap(2, 'MyNetwork'), ap(3, 'Plain')]);
       final res = await WigleCsvImport.importString(
         db,
         csv,

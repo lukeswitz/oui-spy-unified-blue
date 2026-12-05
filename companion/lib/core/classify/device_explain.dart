@@ -3,6 +3,7 @@ import 'ble_class.dart';
 import 'bt_sig_registry.dart';
 import 'vendor_class.dart';
 import 'observation.dart';
+import 'signature_engine.dart' show containsWord;
 
 enum Confidence { high, medium, low }
 
@@ -32,19 +33,19 @@ class _SigRule {
 
 _SigRule _eq(String name, String bucket, String label, int w) => _SigRule((n) => n == name, bucket, label, w);
 _SigRule _any(List<String> subs, String bucket, String label, int w) =>
-    _SigRule((n) => subs.any(n.contains), bucket, label, w);
+    _SigRule((n) => subs.any((s) => containsWord(n, s)), bucket, label, w);
 
 final _tileWord = RegExp(r'\btile\b');
 final _dultWord = RegExp(r'\bdult\b');
 
 final List<_SigRule> _sigRules = [
-  _SigRule((n) => n.contains('airtag') || n == 'find my' || n.contains('find hub') || _dultWord.hasMatch(n), 'tag', '', 8),
+  _SigRule((n) => containsWord(n, 'airtag') || n == 'find my' || containsWord(n, 'find hub') || _dultWord.hasMatch(n), 'tag', '', 8),
   _any(['apple watch'], 'wearable', 'an Apple Watch', 8),
   _any(['apple device'], 'phone', 'an iPhone, iPad, or Mac', 7),
   _any(['apple audio'], 'audio-personal', 'AirPods, Beats, or AirPlay', 7),
   _any(['microsoft'], 'computer', 'a Windows / Surface / Xbox radio', 6),
   _eq('tesla tstpms', 'vehicle', 'a Tesla BLE tire sensor', 7),
-  _SigRule((n) => n.contains('tpms') || n == 'tirecheck' || n == 'sytpms', 'vehicle', 'a BLE tire-pressure sensor', 7),
+  _SigRule((n) => containsWord(n, 'tpms') || n == 'tirecheck' || n == 'sytpms', 'vehicle', 'a BLE tire-pressure sensor', 7),
   _eq('vuzix', 'glasses', 'Vuzix smart glasses', 7),
   _eq('tesla', 'vehicle', 'a Tesla vehicle (including Cybertruck) or phone-as-key', 7),
   _eq('google', 'phone', 'a Pixel or other Google radio', 6),
@@ -55,7 +56,7 @@ final List<_SigRule> _sigRules = [
   _eq('fitbit', 'watch', 'a Fitbit', 7),
   _eq('oura', 'wearable', 'an Oura ring', 7),
   _eq('logitech', 'hid', 'a Logitech mouse, keyboard, or webcam', 6),
-  _SigRule((n) => n.contains('jbl') || n == 'harman', 'audio-personal', 'JBL or Harman audio', 6),
+  _SigRule((n) => containsWord(n, 'jbl') || n == 'harman', 'audio-personal', 'JBL or Harman audio', 6),
   _eq('sonos', 'audio-speaker', 'a Sonos speaker', 7),
   _eq('gopro', 'camera', 'a GoPro', 7),
   _eq('osmo', 'camera', 'a DJI Osmo action camera', 7),
@@ -201,7 +202,7 @@ final List<_SigRule> _sigRules = [
   _eq('compex', 'hotspot', 'a Compex access point (sometimes public-safety / fleet)', 6),
   _eq('novatel wireless', 'hotspot', 'a Novatel Wireless / Inseego vehicle radio', 6),
   _eq('utility inc', 'hotspot', 'a Utility, Inc vehicle or public-safety radio', 6),
-  _SigRule((n) => n.contains('gl.inet') || n == 'glinet', 'ap', 'a GL.iNet travel router', 6),
+  _SigRule((n) => containsWord(n, 'gl.inet') || n == 'glinet', 'ap', 'a GL.iNet travel router', 6),
   _any(['smarttag'], 'tag', 'a Samsung SmartTag', 8),
   _SigRule((n) => _tileWord.hasMatch(n), 'tag', 'a Tile tracker', 8),
   _eq('ibeacon', 'beacon', 'an iBeacon', 7),
@@ -222,8 +223,8 @@ final List<_SigRule> _sigRules = [
   _eq('wolfcom', 'camera', 'a Wolfcom body-worn or in-car camera', 8),
   _any(['i-pro', 'arbitrator'], 'camera', 'a Panasonic i-PRO camera or Arbitrator in-car system', 8),
   _any(['limitless'], 'wearable', 'a Limitless Pendant conversation recorder', 8),
-  _SigRule((n) => n == 'bee pendant' || n.contains('bee pioneer'), 'wearable', 'a Bee Pioneer wearable recorder', 8),
-  _SigRule((n) => n == 'omi' || n.contains('openglass'), 'wearable', 'an Omi pendant or OpenGlass camera glasses', 8),
+  _SigRule((n) => n == 'bee pendant' || containsWord(n, 'bee pioneer'), 'wearable', 'a Bee Pioneer wearable recorder', 8),
+  _SigRule((n) => n == 'omi' || containsWord(n, 'openglass'), 'wearable', 'an Omi pendant or OpenGlass camera glasses', 8),
   _any(['friend pendant'], 'wearable', 'a Friend Pendant necklace', 8),
   _any(['brilliant frame'], 'glasses', 'Brilliant Labs Frame AR glasses', 8),
   _eq('even g1', 'glasses', 'Even Realities G1 glasses', 8),
@@ -237,7 +238,7 @@ final List<_SigRule> _sigRules = [
   _eq('meshcore', 'mesh', 'a MeshCore LoRa companion radio', 7),
   _any(['gotenna'], 'mesh', 'a goTenna Mesh or Pro radio', 7),
   _eq('sensecap', 'mesh', 'a SenseCAP LoRaWAN / Helium gateway', 7),
-  _SigRule((n) => n.contains('wisgate') || n == 'rak wisgate', 'mesh', 'a RAK WisGate LoRaWAN gateway', 7),
+  _SigRule((n) => containsWord(n, 'wisgate') || n == 'rak wisgate', 'mesh', 'a RAK WisGate LoRaWAN gateway', 7),
   _eq('ghostesp', 'pentest', 'a GhostESP ESP32 audit board', 7),
   _eq('bruce', 'pentest', 'a Bruce ESP32 pentest board', 7),
   _eq('liteon camera radio', 'module', 'a camera-module radio (LiteOn or similar)', 3),
@@ -466,7 +467,7 @@ class DeviceExplain {
       } else if (identical(rule, _sigRules.first)) {
         final label = _dultWord.hasMatch(n)
             ? 'a DULT finder tag'
-            : n.contains('find hub')
+            : containsWord(n, 'find hub')
             ? 'a Google Find Hub tag'
             : 'an Apple AirTag / Find My tag';
         out.add(_Hint(rule.bucket, label, reason, rule.weight));
@@ -488,7 +489,7 @@ class DeviceExplain {
             : const _Hint('wifi-direct', 'a phone or TV using Wi-Fi Direct', 'Its network name starts with "DIRECT-", which Wi-Fi Direct devices use.', 6),
       ];
     }
-    if (name.startsWith('android-') || name.contains('hotspot')) {
+    if (name.startsWith('android-') || containsWord(name, 'hotspot')) {
       return specific ? const [] : const [_Hint('hotspot', 'a phone hotspot', 'Its network name looks like a phone hotspot.', 6)];
     }
     if (device.hiddenSsid) {

@@ -3,6 +3,7 @@
 
 import 'dart:typed_data';
 
+import 'package:oui_spy/core/classify/signature_engine.dart' show containsWord;
 import 'package:oui_spy/core/watchlist_state.dart';
 
 const int detRuleNameContains = 0x01;
@@ -104,7 +105,7 @@ bool nameRuleMatches(WatchlistMatchType type, String identifier, String name) {
   final n = name.toLowerCase();
   switch (type) {
     case WatchlistMatchType.nameContains:
-      return id.isNotEmpty && n.contains(id);
+      return containsWord(n, id);
     case WatchlistMatchType.namePrefix:
       return id.isNotEmpty && n.startsWith(id);
     case WatchlistMatchType.namePattern:

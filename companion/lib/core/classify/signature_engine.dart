@@ -248,6 +248,31 @@ String _lowerName(String name) {
   return _lowerNameValue;
 }
 
+int _unitClass(int c) {
+  if (c >= 0x30 && c <= 0x39) return 1;
+  if ((c >= 0x61 && c <= 0x7A) || (c >= 0x41 && c <= 0x5A) || c >= 0x80) return 2;
+  return 0;
+}
+
+bool _glued(int a, int b) {
+  final ca = _unitClass(a);
+  return ca != 0 && ca == _unitClass(b);
+}
+
+/// Whole-word find: "buds" is in "galaxy buds2", "tapo" is not in "gestapo".
+bool containsWord(String hay, String needle) {
+  if (needle.isEmpty) return false;
+  final head = needle.codeUnitAt(0);
+  final tail = needle.codeUnitAt(needle.length - 1);
+  for (var i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) {
+    final end = i + needle.length;
+    if (i > 0 && _glued(head, hay.codeUnitAt(i - 1))) continue;
+    if (end < hay.length && _glued(tail, hay.codeUnitAt(end))) continue;
+    return true;
+  }
+  return false;
+}
+
 String _take2(String hex) {
   final h = hexOnly(hex);
   return h.length >= 2 ? h.substring(0, 2) : h;
@@ -428,7 +453,7 @@ class SignatureEngine {
     if (hits.contains('fleet-meraki')) hits.remove('fleet-cisco');
     if (hits.contains('fleet-polar')) hits.remove('fleet-gopro');
     if (hits.contains('fleet-airtag') &&
-        !o.name.toLowerCase().contains('airtag') &&
+        !containsWord(_lowerName(o.name), 'airtag') &&
         !_hasUuid(o, uuidAliases('FD44')) &&
         (hits.contains('fleet-apple-device') || hits.contains('fleet-apple-audio') || isAppleContinuity(o))) {
       hits.remove('fleet-airtag');
@@ -547,7 +572,7 @@ class SignatureEngine {
       case RuleKind.nameContains:
         if (r.text.trim().isEmpty) return null;
         final needle = r.text.toLowerCase();
-        return (o) => _radioOk(o, r.radio) && o.name.isNotEmpty && _lowerName(o.name).contains(needle);
+        return (o) => _radioOk(o, r.radio) && o.name.isNotEmpty && containsWord(_lowerName(o.name), needle);
       case RuleKind.nameGlob:
         if (r.text.trim().isEmpty) return null;
         final re = _glob(r.text);
