@@ -1298,7 +1298,7 @@ static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, u
         return true;
     }
 
-    if ((sigMask & SIG_PROBE) && fctl == 0x80) detectorRogueApISR(p, len, rssi, channel);
+    if ((sigMask & SIG_ROGUEAP) && fctl == 0x80) detectorRogueApISR(p, len, rssi, channel);
     if ((sigMask & SIG_BEACONFLOOD) && fctl == 0x80) detectorBeaconFloodISR(p, len, rssi, channel);
 
     static const uint8_t pwnMac[6] = {0xde, 0xad, 0xbe, 0xef, 0xde, 0xad};
@@ -1940,7 +1940,7 @@ bool detectorHoldsAll(const uint8_t* data, size_t len) {
 }
 
 static const uint16_t DETECTOR_WIFI_SIGS = SIG_DEAUTH | SIG_PROBE | SIG_PWNAGOTCHI | SIG_AXON | SIG_CAMERA | SIG_BEACONFLOOD |
-                                           SIG_WEARABLE | SIG_DRONE;
+                                           SIG_WEARABLE | SIG_DRONE | SIG_ROGUEAP;
 
 static uint32_t detectorWifiFilter(void) {
     return (sigMask & SIG_CAMERA) ? (WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_DATA)
@@ -2286,6 +2286,18 @@ int detectorPortSelfTest(void) {
     memset(bssidSsids, 0, BSSID_SSID_SLOTS * sizeof(BssidSsids));
     memset(apClocks, 0, AP_CLOCK_SLOTS * sizeof(ApClock));
     sigMask = SIG_PROBE;
+    pstDrain();
+    {
+        uint8_t g[80];
+        const uint8_t s1[6] = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60};
+        const uint8_t s2[6] = {0x60, 0x50, 0x40, 0x30, 0x20, 0x10};
+        detectorSigFrameISR(g, pstBeacon(g, s1, "Lab", 0, true), -50, 6);
+        detectorSigFrameISR(g, pstBeacon(g, s2, "Lab", 0, false), -50, 6);
+        pstCheck("rogue_off_with_probe_only", !pstPop(&e));
+    }
+    memset(ssidOwners, 0, SSID_OWNER_SLOTS * sizeof(SsidOwner));
+    memset(apClocks, 0, AP_CLOCK_SLOTS * sizeof(ApClock));
+    sigMask = SIG_PROBE | SIG_ROGUEAP;
     pstDrain();
     uint8_t f[80];
     auto tsfAt = [](uint64_t base) { return base + (uint64_t)millis() * 1000; };
@@ -2820,7 +2832,7 @@ int detectorPortSelfTest(void) {
     }
 
     detectorSetSigMask(SIG_ALL);
-    pstCheck("sigmask_13bit", detectorGetSigMask() == 0x1FFF);
+    pstCheck("sigmask_14bit", detectorGetSigMask() == 0x3FFF);
 
     pstDrain();
     detectorSetSigMask(savedMask);

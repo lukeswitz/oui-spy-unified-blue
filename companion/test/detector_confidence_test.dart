@@ -123,7 +123,9 @@ void main() {
   test('mesh signature takes the ninth mask bit', () {
     expect(sigMesh, 0x100);
     expect(sigAll & sigMesh, sigMesh);
-    expect(detectorMethodsByBit[sigProbe], containsAll(['probe_ssid', 'evil_twin', 'karma']));
+    expect(detectorMethodsByBit[sigProbe], ['probe_ssid']);
+    expect(detectorMethodsByBit[sigRogueAp], containsAll(['evil_twin', 'karma']));
+    expect(sigAll & sigRogueAp, sigRogueAp);
   });
 
   test('Bluetooth PIN command carries six digits little-endian behind the magic', () {
@@ -158,7 +160,7 @@ void main() {
       expect(sigAll & bit, bit);
       expect(NotificationService.detectorMethodName(name), isNotNull);
     }
-    expect(sigAll, 0x1FFF);
+    expect(sigAll, 0x3FFF);
     expect(detectorSignatures.map((s) => s.bit).toSet().length, detectorSignatures.length);
   });
 }

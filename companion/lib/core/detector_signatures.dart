@@ -18,13 +18,15 @@ const int sigBeaconFlood = 0x200;
 const int sigWearable = 0x400;
 const int sigVehicle = 0x800;
 const int sigDrone = 0x1000;
-const int sigAll = 0x1FFF;
+const int sigRogueAp = 0x2000;
+const int sigAll = 0x3FFF;
 
 const detectorMethodsByBit = {
   sigTracker: ['tracker', 'tag_flood'],
   sigFlipper: ['flipper'],
   sigDeauth: ['deauth_storm', 'join_flood'],
-  sigProbe: ['probe_ssid', 'evil_twin', 'karma'],
+  sigProbe: ['probe_ssid'],
+  sigRogueAp: ['evil_twin', 'karma'],
   sigPwnagotchi: ['pwnagotchi'],
   sigGlasses: ['glasses'],
   sigAxon: ['axon'],
@@ -52,8 +54,10 @@ const List<DetectorSignature> detectorSignatures = [
       'Flipper Zero BLE advertisements: service 0x3080-0x3083, Flipper Devices CID 0x0E29, or a Flipper address prefix'),
   DetectorSignature(sigDeauth, 'Deauth attack', 'Deauth', Icons.wifi_off,
       'WiFi deauth / disassociation attack frames, and floods of join requests at one access point'),
-  DetectorSignature(sigProbe, 'Probe requests & rogue APs', 'Probe', Icons.wifi_find,
-      'Devices probing for saved WiFi networks, evil-twin APs (one BSSID beaconing with two different clocks, or an open copy of a secured SSID) and KARMA APs (one BSSID beaconing 5+ SSIDs)'),
+  DetectorSignature(sigProbe, 'Probe requests', 'Probe', Icons.wifi_find,
+      'Devices probing for saved WiFi networks'),
+  DetectorSignature(sigRogueAp, 'Rogue APs', 'Rogue AP', Icons.wifi_tethering_error,
+      'Evil-twin APs (one BSSID beaconing with two different clocks, or an open copy of a secured SSID) and KARMA APs (one BSSID beaconing 5+ SSIDs)'),
   DetectorSignature(sigPwnagotchi, 'Pwnagotchi', 'Pwna-\ngotchi', Icons.smart_toy,
       'Pwnagotchi handshake-harvester beacons'),
   DetectorSignature(sigGlasses, 'Meta glasses', 'Meta glasses', Icons.visibility,
@@ -79,10 +83,19 @@ class DetectorSigMaskNotifier extends StateNotifier<int> {
     _load();
   }
   static const _key = 'detector_sig_mask';
+  static const _rogueSplitKey = 'detector_sig_rogue_split';
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    state = (prefs.getInt(_key) ?? 0) & sigAll;
+    var mask = (prefs.getInt(_key) ?? 0) & sigAll;
+    if (!(prefs.getBool(_rogueSplitKey) ?? false)) {
+      if (mask & sigProbe != 0) {
+        mask |= sigRogueAp;
+        await prefs.setInt(_key, mask);
+      }
+      await prefs.setBool(_rogueSplitKey, true);
+    }
+    state = mask;
   }
 
   Future<void> setBit(int bit, bool on) async {

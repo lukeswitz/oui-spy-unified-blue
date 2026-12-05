@@ -55,8 +55,8 @@ const _watchGroups = <(String, List<_WatchItem>)>[
     _WatchItem('Wi-Fi beacon floods', 'One radio faking a crowd of Wi-Fi networks', Icons.wifi_channel, bits: sigBeaconFlood),
     _WatchItem('Probe requests', 'Phones calling out for saved Wi-Fi names. Noisy in busy areas', Icons.wifi_find,
         bits: sigProbe, methods: ['probe_ssid']),
-    _WatchItem('Rogue access points', 'Evil twins (a copied router address beaconing on two clocks, or an open copy of a locked network) and KARMA APs (one radio answering as many networks). Shares the probe switch', Icons.wifi_tethering_error,
-        bits: sigProbe, methods: ['evil_twin', 'karma']),
+    _WatchItem('Rogue access points', 'Evil twins (a copied router address beaconing on two clocks, or an open copy of a locked network) and KARMA APs (one radio answering as many networks)', Icons.wifi_tethering_error,
+        bits: sigRogueAp, methods: ['evil_twin', 'karma']),
     _WatchItem('Mesh radios', 'Meshtastic and MeshCore nodes', Icons.hub, bits: sigMesh),
   ]),
 ];
@@ -146,7 +146,7 @@ class _DetectionSettingsTabState extends ConsumerState<_DetectionSettingsTab> {
       final sig = ref.read(detectorSigMaskProvider.notifier);
       for (final b in [
         sigTracker, sigFlipper, sigDeauth, sigProbe, sigPwnagotchi, sigGlasses, sigAxon, sigCamera, sigMesh,
-        sigBeaconFlood, sigWearable, sigVehicle, sigDrone,
+        sigBeaconFlood, sigWearable, sigVehicle, sigDrone, sigRogueAp,
       ]) {
         if (w.bits & b != 0) sig.setBit(b, v);
       }

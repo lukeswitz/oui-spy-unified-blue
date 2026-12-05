@@ -517,7 +517,7 @@ Settings → Detection & Alerts → **What to Watch For**. Each row has a switch
 | | **Wi-Fi deauth attacks** | Someone knocking devices off Wi-Fi, or flooding an access point with join requests | Off |
 | | **Wi-Fi beacon floods** | One radio faking a crowd of networks | Off |
 | | **Probe requests** | Phones calling out for saved network names. Noisy in busy places. | Off |
-| | **Rogue access points** | Evil twins and KARMA access points. Shares the probe switch. | Off |
+| | **Rogue access points** | Evil twins and KARMA access points. | Off |
 | | **Mesh radios** | Meshtastic and MeshCore nodes | Off |
 
 **More device types** (bottom, all off): Wearables, Health, Audio, Phones / PCs, Home IoT, Thermostats, Access control, Vehicle, ISP / routers, Mesh, Beacons, Signage, Other.

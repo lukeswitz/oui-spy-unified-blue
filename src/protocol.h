@@ -222,7 +222,8 @@ enum EngineState : uint8_t {
 #define SIG_WEARABLE   0x400
 #define SIG_VEHICLE    0x800
 #define SIG_DRONE      0x1000
-#define SIG_ALL        0x1FFF
+#define SIG_ROGUEAP    0x2000
+#define SIG_ALL        0x3FFF
 
 #define OUISPY_BLE_PROTO_VERSION 2
 
