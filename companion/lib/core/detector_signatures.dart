@@ -53,7 +53,7 @@ const List<DetectorSignature> detectorSignatures = [
   DetectorSignature(sigDeauth, 'Deauth attack', 'Deauth', Icons.wifi_off,
       'WiFi deauth / disassociation attack frames, and floods of join requests at one access point'),
   DetectorSignature(sigProbe, 'Probe requests & rogue APs', 'Probe', Icons.wifi_find,
-      'Devices probing for saved WiFi networks, evil-twin APs (one SSID from a second BSSID of another vendor) and KARMA APs (one BSSID beaconing 5+ SSIDs)'),
+      'Devices probing for saved WiFi networks, evil-twin APs (one BSSID beaconing with two different clocks, or an open copy of a secured SSID) and KARMA APs (one BSSID beaconing 5+ SSIDs)'),
   DetectorSignature(sigPwnagotchi, 'Pwnagotchi', 'Pwna-\ngotchi', Icons.smart_toy,
       'Pwnagotchi handshake-harvester beacons'),
   DetectorSignature(sigGlasses, 'Meta glasses', 'Meta glasses', Icons.visibility,

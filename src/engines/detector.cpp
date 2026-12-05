@@ -231,6 +231,20 @@ static const int SSID_OWNER_SLOTS = 48;
 static const int BSSID_SSID_SLOTS = 24;
 static SsidOwner* ssidOwners = nullptr;
 static BssidSsids* bssidSsids = nullptr;
+struct ApClock {
+    uint8_t bssid[6];
+    uint8_t side;
+    uint8_t switches;
+    int64_t off[2];
+    uint32_t lastMs;
+    uint32_t windowMs;
+    bool alerted;
+};
+static const int AP_CLOCK_SLOTS = 64;
+static const int64_t AP_CLOCK_TOL_US = 1000000;
+static const uint32_t AP_CLOCK_WINDOW_MS = 60000;
+static const uint8_t AP_CLOCK_MIN_SWITCHES = 3;
+static ApClock* apClocks = nullptr;
 static const uint32_t AP_STALE_MS = 300000;
 static const uint8_t KARMA_MIN_SSIDS = 5;
 
@@ -1003,11 +1017,6 @@ static void IRAM_ATTR detectorCameraFrameISR(const uint8_t* p, int len, int rssi
     pushDetectionFromISR(&evt);
 }
 
-static inline bool IRAM_ATTR sameApVendor(const uint8_t* a, const uint8_t* b) {
-    if ((a[0] & 0xFD) == (b[0] & 0xFD) && a[1] == b[1] && a[2] == b[2]) return true;
-    return a[3] == b[3] && a[4] == b[4];
-}
-
 static void IRAM_ATTR pushApSigISR(const uint8_t* bssid, int rssi, uint8_t channel,
                                    uint8_t method, uint8_t conf, const char* desc) {
     DetectionEvent evt = {};
@@ -1022,8 +1031,58 @@ static void IRAM_ATTR pushApSigISR(const uint8_t* bssid, int rssi, uint8_t chann
     pushDetectionFromISR(&evt);
 }
 
+static void IRAM_ATTR apTwinDesc(char* desc, const uint8_t* ssid, uint8_t slen, const char* tail) {
+    uint8_t n = slen < 18 ? slen : 18;
+    int k = 0;
+    for (uint8_t i = 0; i < n; i++) desc[k++] = (ssid[i] >= 0x20 && ssid[i] < 0x7F) ? (char)ssid[i] : '?';
+    desc[k] = 0;
+    strncat(desc, tail, 31 - k);
+}
+
+static void IRAM_ATTR detectorApCloneISR(const uint8_t* p, const uint8_t* bssid, const uint8_t* ssid, uint8_t slen,
+                                         int rssi, uint8_t channel, uint32_t now) {
+    int64_t tsf = 0;
+    for (int i = 7; i >= 0; i--) tsf = (tsf << 8) | p[24 + i];
+    const int64_t off = tsf - (int64_t)now * 1000;
+    int freeSlot = -1;
+    int oldest = 0;
+    for (int i = 0; i < AP_CLOCK_SLOTS; i++) {
+        ApClock& c = apClocks[i];
+        if (c.lastMs == 0) { if (freeSlot < 0) freeSlot = i; continue; }
+        if (now - c.lastMs > now - apClocks[oldest].lastMs) oldest = i;
+        if (memcmp(c.bssid, bssid, 6) != 0) continue;
+        c.lastMs = now;
+        if (now - c.windowMs > AP_CLOCK_WINDOW_MS) { c.windowMs = now; c.switches = 0; }
+        int64_t dA = off - c.off[c.side];
+        if (dA < 0) dA = -dA;
+        if (dA <= AP_CLOCK_TOL_US) { c.off[c.side] = off; return; }
+        const uint8_t other = c.side ^ 1;
+        int64_t dB = off - c.off[other];
+        if (dB < 0) dB = -dB;
+        c.off[other] = off;
+        c.side = other;
+        if (c.switches < 255) c.switches++;
+        if (dB <= AP_CLOCK_TOL_US && c.switches >= AP_CLOCK_MIN_SWITCHES && !c.alerted) {
+            c.alerted = true;
+            char desc[32];
+            apTwinDesc(desc, ssid, slen, " cloned BSSID");
+            pushApSigISR(bssid, rssi, channel, METHOD_DET_EVILTWIN, DET_CONF_HIGH, desc);
+        }
+        return;
+    }
+    ApClock& c = apClocks[freeSlot >= 0 ? freeSlot : oldest];
+    memcpy(c.bssid, bssid, 6);
+    c.off[0] = off;
+    c.off[1] = off;
+    c.side = 0;
+    c.switches = 0;
+    c.lastMs = now ? now : 1;
+    c.windowMs = now;
+    c.alerted = false;
+}
+
 static void IRAM_ATTR detectorRogueApISR(const uint8_t* p, int len, int rssi, uint8_t channel) {
-    if (!ssidOwners || !bssidSsids) return;
+    if (!ssidOwners || !bssidSsids || !apClocks) return;
     if (len < 38 || p[36] != 0x00) return;
     uint8_t slen = p[37];
     if (slen == 0 || slen > 32 || 38 + slen > len) return;
@@ -1038,6 +1097,7 @@ static void IRAM_ATTR detectorRogueApISR(const uint8_t* p, int len, int rssi, ui
     if (h == 0) h = 1;
     const uint8_t* bssid = &p[16];
     uint32_t now = millis();
+    detectorApCloneISR(p, bssid, ssid, slen, rssi, channel, now);
 
     int freeSlot = -1;
     bool known = false;
@@ -1051,17 +1111,12 @@ static void IRAM_ATTR detectorRogueApISR(const uint8_t* p, int len, int rssi, ui
         if (!o.alerted) {
             const uint8_t twinAuth = wifiAuthFromMgmt(p, len);
             const bool downgrade = (o.auth >= AUTHC_WPA) != (twinAuth >= AUTHC_WPA);
-            if (downgrade || !sameApVendor(o.bssid, bssid)) {
+            if (downgrade) {
                 o.alerted = true;
                 char desc[32];
-                uint8_t n = slen < 18 ? slen : 18;
-                int k = 0;
-                for (uint8_t i = 0; i < n; i++) desc[k++] = (ssid[i] >= 0x20 && ssid[i] < 0x7F) ? (char)ssid[i] : '?';
-                desc[k] = 0;
-                strncat(desc, downgrade ? " open twin" : " twin BSSID", sizeof(desc) - strlen(desc) - 1);
-                const uint8_t* report = downgrade && twinAuth >= AUTHC_WPA ? o.bssid : bssid;
-                pushApSigISR(report, rssi, channel, METHOD_DET_EVILTWIN,
-                             downgrade ? DET_CONF_HIGH : DET_CONF_SUSPECTED, desc);
+                apTwinDesc(desc, ssid, slen, " open twin");
+                const uint8_t* report = twinAuth >= AUTHC_WPA ? o.bssid : bssid;
+                pushApSigISR(report, rssi, channel, METHOD_DET_EVILTWIN, DET_CONF_HIGH, desc);
             }
         }
         break;
@@ -1924,6 +1979,13 @@ static void detectorInit(void) {
 static void detectorStart(void) {
     if (!ssidOwners) ssidOwners = (SsidOwner*)calloc(SSID_OWNER_SLOTS, sizeof(SsidOwner));
     if (!bssidSsids) bssidSsids = (BssidSsids*)calloc(BSSID_SSID_SLOTS, sizeof(BssidSsids));
+    if (!apClocks) {
+        Serial.printf("[DETECTOR] apClocks pre heap=%u largest=%u\n", (unsigned)ESP.getFreeHeap(),
+                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+        apClocks = (ApClock*)calloc(AP_CLOCK_SLOTS, sizeof(ApClock));
+        Serial.printf("[DETECTOR] apClocks %u B post heap=%u largest=%u\n", (unsigned)(AP_CLOCK_SLOTS * sizeof(ApClock)),
+                      (unsigned)ESP.getFreeHeap(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+    }
     if (!joinTargets) joinTargets = (JoinTarget*)calloc(JOIN_TARGET_SLOTS, sizeof(JoinTarget));
     if (!tagChurn) tagChurn = (TagChurn*)calloc(1, sizeof(TagChurn));
     if (!beaconSeen) beaconSeen = (BeaconSeen*)calloc(BEACON_SEEN_SLOTS, sizeof(BeaconSeen));
@@ -2076,16 +2138,24 @@ static bool pstPop(DetectionEvent* e) { return xQueueReceive(detectionQueue, e, 
 
 static void pstDrain(void) { DetectionEvent e; while (pstPop(&e)) {} }
 
-static int pstBeacon(uint8_t* f, const uint8_t bssid[6], const char* ssid) {
+static int pstBeacon(uint8_t* f, const uint8_t bssid[6], const char* ssid, uint64_t tsf = 0, bool rsn = false) {
     memset(f, 0, 80);
     f[0] = 0x80;
     memcpy(&f[10], bssid, 6);
     memcpy(&f[16], bssid, 6);
+    for (int i = 0; i < 8; i++) f[24 + i] = (uint8_t)(tsf >> (8 * i));
     uint8_t n = (uint8_t)strlen(ssid);
     f[36] = 0x00;
     f[37] = n;
     memcpy(&f[38], ssid, n);
-    return 38 + n + 4;
+    int len = 38 + n;
+    if (rsn) {
+        static const uint8_t rsnIe[22] = {48, 20, 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0, 0x00, 0x0F, 0xAC, 4,
+                                          1, 0, 0x00, 0x0F, 0xAC, 2, 0, 0};
+        memcpy(&f[len], rsnIe, sizeof(rsnIe));
+        len += sizeof(rsnIe);
+    }
+    return len + 4;
 }
 
 int detectorPortSelfTest(void) {
@@ -2211,18 +2281,37 @@ int detectorPortSelfTest(void) {
 
     if (!ssidOwners) ssidOwners = (SsidOwner*)calloc(SSID_OWNER_SLOTS, sizeof(SsidOwner));
     if (!bssidSsids) bssidSsids = (BssidSsids*)calloc(BSSID_SSID_SLOTS, sizeof(BssidSsids));
+    if (!apClocks) apClocks = (ApClock*)calloc(AP_CLOCK_SLOTS, sizeof(ApClock));
     memset(ssidOwners, 0, SSID_OWNER_SLOTS * sizeof(SsidOwner));
     memset(bssidSsids, 0, BSSID_SSID_SLOTS * sizeof(BssidSsids));
+    memset(apClocks, 0, AP_CLOCK_SLOTS * sizeof(ApClock));
     sigMask = SIG_PROBE;
     pstDrain();
     uint8_t f[80];
+    auto tsfAt = [](uint64_t base) { return base + (uint64_t)millis() * 1000; };
     const uint8_t ap1[6] = {0xAA, 0xBB, 0xCC, 0x00, 0x00, 0x01};
     const uint8_t ap2[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
-    int n = pstBeacon(f, ap1, "MyNetwork"); detectorSigFrameISR(f, n, -50, 6);
-    n = pstBeacon(f, ap2, "MyNetwork"); detectorSigFrameISR(f, n, -50, 6);
-    bool twin = pstPop(&e) && e.method == METHOD_DET_EVILTWIN && e.ext.detector.confidence == DET_CONF_SUSPECTED &&
-                memcmp(e.mac, ap2, 6) == 0;
-    pstCheck("evil_twin_other_vendor", twin, e.ext.detector.filter_desc);
+    int n = pstBeacon(f, ap1, "MyNetwork", tsfAt(1000000000ULL), true); detectorSigFrameISR(f, n, -50, 6);
+    n = pstBeacon(f, ap2, "MyNetwork", tsfAt(7000000000ULL), true); detectorSigFrameISR(f, n, -60, 6);
+    pstCheck("no_twin_other_vendor", !pstPop(&e));
+    const uint8_t ap5[6] = {0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+    n = pstBeacon(f, ap5, "MyNetwork", tsfAt(9000000000ULL), false); detectorSigFrameISR(f, n, -40, 6);
+    bool open = pstPop(&e) && e.method == METHOD_DET_EVILTWIN && e.ext.detector.confidence == DET_CONF_HIGH &&
+                memcmp(e.mac, ap5, 6) == 0 && strstr(e.ext.detector.filter_desc, "open twin");
+    pstCheck("open_twin", open, e.ext.detector.filter_desc);
+    const uint8_t cl[6] = {0x44, 0x55, 0x66, 0x77, 0x88, 0x99};
+    for (int i = 0; i < 4; i++) {
+        n = pstBeacon(f, cl, "Cafe", tsfAt(2000000000ULL), true); detectorSigFrameISR(f, n, -70, 6);
+        n = pstBeacon(f, cl, "Cafe", tsfAt(50000000ULL), true); detectorSigFrameISR(f, n, -35, 6);
+    }
+    bool clone = pstPop(&e) && e.method == METHOD_DET_EVILTWIN && e.ext.detector.confidence == DET_CONF_HIGH &&
+                 memcmp(e.mac, cl, 6) == 0 && strstr(e.ext.detector.filter_desc, "cloned BSSID");
+    pstCheck("clone_two_clocks", clone, e.ext.detector.filter_desc);
+    pstCheck("clone_alerts_once", !pstPop(&e));
+    const uint8_t rb[6] = {0x55, 0x66, 0x77, 0x88, 0x99, 0xAA};
+    for (int i = 0; i < 3; i++) { n = pstBeacon(f, rb, "Home", tsfAt(3000000000ULL), true); detectorSigFrameISR(f, n, -50, 6); }
+    for (int i = 0; i < 6; i++) { n = pstBeacon(f, rb, "Home", tsfAt(0), true); detectorSigFrameISR(f, n, -50, 6); }
+    pstCheck("no_clone_reboot", !pstPop(&e));
     const uint8_t ap3[6] = {0xAA, 0xBB, 0xCC, 0x00, 0x00, 0x02};
     const uint8_t ap4[6] = {0xAA, 0xBB, 0xCC, 0x09, 0x09, 0x09};
     n = pstBeacon(f, ap3, "Office"); detectorSigFrameISR(f, n, -50, 6);

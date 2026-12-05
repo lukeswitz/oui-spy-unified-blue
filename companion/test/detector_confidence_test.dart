@@ -33,12 +33,12 @@ void main() {
 
   test('confidence byte at ext[33] decodes; old 52-byte records read as 0', () {
     final withTier = BleProtocol.decodeDetection(
-      _detectorPacket(method: 11, desc: 'Cafe twin BSSID', confidence: 1),
+      _detectorPacket(method: 11, desc: 'Cafe cloned BSSID', confidence: 1),
       sessionId: 's', nodeId: 'n', appTimestamp: DateTime(2026),
     );
     expect(withTier.method, 'evil_twin');
     expect(withTier.detector?.confidence, 1);
-    expect(withTier.detector?.filterDescription, 'Cafe twin BSSID');
+    expect(withTier.detector?.filterDescription, 'Cafe cloned BSSID');
 
     final legacy = BleProtocol.decodeDetection(
       _detectorPacket(method: 2, desc: 'Find My tracker following 4s'),
