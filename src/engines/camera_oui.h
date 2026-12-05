@@ -25,9 +25,9 @@ struct CameraNameToken { const char* text; bool prefixOnly; const char* brand; }
 static const CameraNameToken CAMERA_NAME_TOKENS[] = {
     {"arlo_vmb_", true, "Arlo"},
     {"reolink", false, "Reolink"},
-    {"wyze", false, "Wyze"},
-    {"eufy", false, "eufy"},
-    {"tapo", true, "Tapo"},
+    {"wyzecam", false, "Wyze"},
+    {"eufycam", false, "eufy"},
+    {"tapo_cam", true, "Tapo"},
     {"ring-", true, "Ring"},
     {"ring setup", false, "Ring"},
     {"ring doorbell", false, "Ring"},
@@ -40,11 +40,9 @@ static const CameraNameToken CAMERA_NAME_TOKENS[] = {
     {"axis-", true, "Axis"},
     {"axis camera", false, "Axis"},
     {"wisenet", false, "Hanwha"},
-    {"hanwha", false, "Hanwha"},
     {"uniview", false, "Uniview"},
     {"verkada", false, "Verkada"},
     {"avigilon", false, "Avigilon"},
-    {"rhombus", false, "Rhombus"},
 };
 
 static inline char cameraAsciiLower(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }

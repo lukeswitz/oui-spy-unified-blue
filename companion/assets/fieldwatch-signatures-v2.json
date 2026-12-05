@@ -1899,7 +1899,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -1907,7 +1907,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -23526,7 +23526,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_CONTAINS",
@@ -23542,7 +23542,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -23550,7 +23550,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,
@@ -26513,7 +26513,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -26521,7 +26521,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,
@@ -44878,7 +44878,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -44894,7 +44894,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -44910,7 +44910,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,
@@ -46029,7 +46029,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -46037,7 +46037,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -47387,7 +47387,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,
@@ -47558,7 +47558,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,
@@ -49567,7 +49567,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -49591,7 +49591,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -49599,7 +49599,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,
@@ -52443,7 +52443,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -52451,7 +52451,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,
@@ -57698,7 +57698,7 @@
             "rules": [
                 {
                     "kind": "NAME_CONTAINS",
-                    "text": "Tapo",
+                    "text": "Tapo_Cam",
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
@@ -57710,7 +57710,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,
@@ -63138,7 +63138,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 },
                 {
                     "kind": "NAME_GLOB",
@@ -63146,7 +63146,7 @@
                     "companyId": 0,
                     "dataPrefixHex": "",
                     "radio": null,
-                    "enabled": true
+                    "enabled": false
                 }
             ],
             "minPeers": 0,

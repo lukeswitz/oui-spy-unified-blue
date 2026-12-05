@@ -2399,6 +2399,15 @@ int detectorPortSelfTest(void) {
     pstCheck("camera_token_not_mid_prefix", cameraBrandForName("Spring-abc", 10) == nullptr);
     pstCheck("camera_token_contains", cameraBrandForName("Front WyzeCam", 13) != nullptr);
     pstCheck("camera_token_none", cameraBrandForName("MyNetwork", 9) == nullptr);
+    {
+        static const char* const notCams[] = {"eufy T9146", "eufy", "Wyze Scale", "Tapo_Plug_1A2B", "Hanwha Q.HOME",
+                                              "Rhombus", "Carlos's iPhone", "Gestapo"};
+        bool clean = true;
+        for (const char* s : notCams) clean = clean && cameraBrandForName(s, strlen(s)) == nullptr;
+        pstCheck("camera_token_no_brand_word", clean);
+        pstCheck("camera_token_tapo_cam", cameraBrandForName("Tapo_Cam_1A2B", 13) != nullptr);
+        pstCheck("camera_token_eufycam", cameraBrandForName("eufyCam 2C", 10) != nullptr);
+    }
     const uint8_t ringOui[6] = {0x54, 0xE0, 0x19, 0x00, 0x00, 0x01};
     const uint8_t ringOui2[6] = {0x54, 0xE0, 0x19, 0x00, 0x00, 0x02};
     const uint8_t ringOui3[6] = {0x54, 0xE0, 0x19, 0x00, 0x00, 0x03};
