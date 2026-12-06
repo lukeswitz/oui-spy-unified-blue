@@ -197,6 +197,22 @@ const _appleContinuityPrefixes = {'05', '07', '08', '09', '0A', '0B', '0C', '0D'
 bool isAppleContinuity(Observation o) =>
     o.mfgRecords.any((r) => r.companyId == 0x004C && _appleContinuityPrefixes.contains(_take2(r.dataHex)));
 
+int? appleFindMyDeviceType(Observation o) {
+  for (final r in o.mfgRecords) {
+    if (r.companyId != 0x004C) continue;
+    final h = hexOnly(r.dataHex);
+    var i = 0;
+    while (i + 4 <= h.length) {
+      final type = int.parse(h.substring(i, i + 2), radix: 16);
+      final len = int.parse(h.substring(i + 2, i + 4), radix: 16);
+      if (len == 0 || i + 4 + len * 2 > h.length) break;
+      if (type == 0x12) return (int.parse(h.substring(i + 4, i + 6), radix: 16) >> 4) & 0x3;
+      i += 4 + len * 2;
+    }
+  }
+  return null;
+}
+
 const iosHiddenAppleSignature = Signature(
   id: 'ios-apple-hidden',
   name: 'Possibly Apple, hidden by iOS',
@@ -457,6 +473,20 @@ class SignatureEngine {
         !_hasUuid(o, uuidAliases('FD44')) &&
         (hits.contains('fleet-apple-device') || hits.contains('fleet-apple-audio') || isAppleContinuity(o))) {
       hits.remove('fleet-airtag');
+    }
+    if (hits.contains('fleet-airtag') &&
+        !containsWord(_lowerName(o.name), 'airtag') &&
+        !_hasUuid(o, uuidAliases('FD44'))) {
+      final owner = switch (appleFindMyDeviceType(o)) {
+        0 => 'fleet-apple-device',
+        3 => 'fleet-apple-audio',
+        _ => null,
+      };
+      if (owner != null) {
+        final at = hits.indexOf('fleet-airtag');
+        hits.removeAt(at);
+        if (byId.containsKey(owner) && !hits.contains(owner)) hits.insert(at, owner);
+      }
     }
     if (hits.contains(metaGlassesFleetId) && !hasMetaGlassesEvidence(o)) hits.remove(metaGlassesFleetId);
     final gattId = gattClassId(o);

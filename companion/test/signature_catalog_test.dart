@@ -153,6 +153,12 @@ void main() {
     expect(ids('07190110200455AA'), contains('fleet-apple-audio'));
     expect(ids('0B0501020304'), contains('fleet-apple-watch'));
     expect(ids('1219' '00' * 25), isNotEmpty);
+    expect(ids('12020003'), contains('fleet-apple-device'));
+    expect(ids('12020003'), isNot(contains('fleet-airtag')));
+    expect(ids('12191000${'00' * 23}'), contains('fleet-airtag'));
+    expect(ids('12192000${'00' * 23}'), contains('fleet-airtag'));
+    expect(ids('12193000${'00' * 23}'), contains('fleet-apple-audio'));
+    expect(ids('12193000${'00' * 23}'), isNot(contains('fleet-airtag')));
   });
 
   test('blank connectable iOS advert is a hidden Apple device until a GATT probe says which', () {

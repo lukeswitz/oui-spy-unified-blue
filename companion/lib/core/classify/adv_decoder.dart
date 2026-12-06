@@ -135,14 +135,15 @@ class AdvPayloadDecoder {
           case 0x10:
             out.add(RoleHint('phone', 'an iPhone / iPad / Mac (Nearby Info)', _nearbyInfoReason(tlv.data), 5));
           case 0x12:
-            out.add(
-              const RoleHint(
-                'tag',
-                'a Find My network radio',
-                'Apple Offline Finding — AirTag, Find My accessory, or an Apple device locating itself.',
-                4,
-              ),
-            );
+            out.add(switch (tlv.data.isEmpty ? -1 : (tlv.data[0] >> 4) & 0x3) {
+              0 => const RoleHint('phone', 'an iPhone / iPad / Mac (Find My)',
+                  'Find My status bits say an Apple device locating itself, not a tag.', 4),
+              1 => const RoleHint('tag', 'an AirTag', 'Find My status bits say AirTag.', 6),
+              2 => const RoleHint('tag', 'a Find My accessory', 'Find My status bits say a third-party Find My accessory.', 6),
+              3 => const RoleHint('audio-personal', 'AirPods (Find My)', 'Find My status bits say AirPods.', 5),
+              _ => const RoleHint('tag', 'a Find My network radio',
+                  'Apple Offline Finding — AirTag, Find My accessory, or an Apple device locating itself.', 4),
+            });
         }
       }
     }
@@ -528,7 +529,12 @@ class AdvPayloadDecoder {
     final battName = const ['full', 'medium', 'low', 'critical'][(status >> 6) & 0x3];
     final b = StringBuffer()
       ..write('Broadcasting a public key so the Find My network can report a location. ')
-      ..write('Used by AirTags, Find My accessories, and Apple devices locating themselves. ')
+      ..write(switch ((status >> 4) & 0x3) {
+        0 => 'Status bits say an Apple device (iPhone, iPad, Mac) locating itself. ',
+        1 => 'Status bits say an AirTag. ',
+        2 => 'Status bits say a third-party Find My accessory. ',
+        _ => 'Status bits say AirPods. ',
+      })
       ..write(maintained ? 'Owner seen recently. ' : 'Owner not seen in the current key window. ')
       ..write('Battery $battName. ')
       ..write('(${data.length - 1}-byte key fragment — not a serial number.)');
