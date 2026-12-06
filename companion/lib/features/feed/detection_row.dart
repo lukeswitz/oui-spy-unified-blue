@@ -84,11 +84,11 @@ class DetectionRow extends ConsumerWidget {
     final macCount = macs.isEmpty ? 1 : macs.length;
     final registry = ref.exists(deviceRegistryProvider) ? ref.read(deviceRegistryProvider) : null;
     final device = registry?.deviceFor(detection);
-    final app = ref.watch(appStateProvider);
-    final nodeLabel = detection.sourceNodeId.isEmpty ||
-            (detection.sourceNodeId == BleManager.phoneNodeId && !app.isConnected)
-        ? ''
-        : app.labelForNode(detection.sourceNodeId);
+    final nodeLabel = ref.watch(appStateProvider.select((app) =>
+        detection.sourceNodeId.isEmpty ||
+                (detection.sourceNodeId == BleManager.phoneNodeId && !app.isConnected)
+            ? ''
+            : app.labelForNode(detection.sourceNodeId)));
 
     return Listener(
       onPointerDown: (event) {

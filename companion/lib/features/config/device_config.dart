@@ -94,6 +94,7 @@ import 'package:oui_spy/widgets/d/d_header.dart';
 import 'package:oui_spy/widgets/map_tiles.dart';
 import 'package:oui_spy/widgets/info_sheet.dart';
 import 'package:oui_spy/widgets/node_rename_dialog.dart';
+import 'package:oui_spy/widgets/scroll_freeze.dart';
 
 part 'config_wardrive_settings.dart';
 part 'config_wardrive_tab.dart';

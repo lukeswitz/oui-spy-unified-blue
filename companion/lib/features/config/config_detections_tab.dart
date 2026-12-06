@@ -85,7 +85,9 @@ class _DetectionsTab extends ConsumerStatefulWidget {
   ConsumerState<_DetectionsTab> createState() => _DetectionsTabState();
 }
 
-class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
+class _DetectionsTabState extends ConsumerState<_DetectionsTab> with ScrollFreeze {
+  bool _loadPending = false;
+  List<Map<String, dynamic>>? _shownItems;
   List<Map<String, dynamic>> _detections = [];
   bool _loading = true;
   bool _rescanning = false;
@@ -210,7 +212,21 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
     super.dispose();
   }
 
+  @override
+  void onScrollSettled() {
+    if (_loadPending) {
+      _loadPending = false;
+      _load();
+    } else {
+      super.onScrollSettled();
+    }
+  }
+
   Future<void> _load() async {
+    if (userScrolling) {
+      _loadPending = true;
+      return;
+    }
     final db = ref.read(databaseProvider);
     final rows = await db.getAlertHistoryMaps();
     if (mounted) setState(() { _detections = rows; _loading = false; });
@@ -837,12 +853,16 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
     });
     ref.listen(alertsFeedProvider.select((f) => f.rows), (_, _) => _load());
     final t = AppTheme.of(context);
-    final items = _loading ? const <Map<String, dynamic>>[] : _filtered;
+    final items = _loading
+        ? const <Map<String, dynamic>>[]
+        : userScrolling && _shownItems != null
+            ? _shownItems!
+            : _shownItems = _filtered;
     final hasQuery = _search.trim().isNotEmpty;
     final feed = ref.watch(alertsFeedProvider);
     final notif = ref.watch(notificationServiceProvider);
 
-    return Column(
+    return frozenWhileScrolling(() => Column(
       children: [
         CommandHeader(
           title: 'ALERTS',
@@ -893,7 +913,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
         const Divider(height: 1),
         Expanded(child: _buildBody(t, items)),
       ],
-    );
+    ));
   }
 
   Widget _buildSearchField(ResolvedTheme t) {
@@ -1020,7 +1040,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
     if (_showMap) return _buildMapView(items, t);
 
     final gap = barGap(context);
-    return ListView.builder(
+    return scrollFreeze(ListView.builder(
       padding: EdgeInsets.symmetric(vertical: gap * 0.5),
       itemCount: items.length,
       itemBuilder: (_, i) => _DetectionRow(
@@ -1028,7 +1048,7 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> {
         onShowMap: () => _showOnMap(items[i]),
         onDelete: _load,
       ),
-    );
+    ));
   }
 
   Widget _buildMapView(List<Map<String, dynamic>> items, ResolvedTheme t) {

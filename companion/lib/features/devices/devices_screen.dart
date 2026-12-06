@@ -36,6 +36,7 @@ import 'package:oui_spy/features/feed/detection_row.dart' show trackerRingAction
 import 'package:oui_spy/widgets/d/d_action_grid.dart';
 import 'package:oui_spy/widgets/d/d_header.dart';
 import 'package:oui_spy/widgets/d/d_spec_row.dart';
+import 'package:oui_spy/widgets/scroll_freeze.dart';
 
 enum DeviceSort { recent, rssi, confidence, kind, name, vendor, channel, firstSeen }
 
@@ -61,7 +62,7 @@ class DevicesScreen extends ConsumerStatefulWidget {
   ConsumerState<DevicesScreen> createState() => _DevicesScreenState();
 }
 
-class _DevicesScreenState extends ConsumerState<DevicesScreen> {
+class _DevicesScreenState extends ConsumerState<DevicesScreen> with ScrollFreeze {
   SignatureClass? _class;
   bool _unclassifiedOnly = false;
   RadioKind? _radio;
@@ -74,6 +75,12 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   final Set<String> _expanded = {};
 
   ({int rev, DeviceSort sort, bool asc, RadioKind? radio, String? source, SignatureClass? cls, bool unc, bool withYou})? _cacheKey;
+  ({
+    ({List<ClassifiedDevice> rows, Map<ClassifiedDevice, List<ClassifiedDevice>> members, Map<String, String> repKeyOf}) bySsid,
+    ({List<ClassifiedDevice> rows, Map<ClassifiedDevice, ClassifiedDevice> parentOf}) nest,
+    List<String> sections,
+    Map<ClassifiedDevice, String> sectionOf,
+  })? _view;
   ({List<ClassifiedDevice> all, Map<SignatureClass, int> counts, int unclassified, List<ClassifiedDevice> ordered, Map<String, Guess> guesses})? _cache;
 
   static const _kGrouped = 'devicesGroupedView';
@@ -470,7 +477,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   Widget build(BuildContext context) {
     final reg = ref.watch(deviceRegistryProvider);
     final t = AppTheme.of(context);
-    final key = (rev: reg.rev, sort: _sort, asc: _sortAscending, radio: _radio,
+    final rev = userScrolling && _cacheKey != null ? _cacheKey!.rev : reg.rev;
+    final key = (rev: rev, sort: _sort, asc: _sortAscending, radio: _radio,
         source: _source, cls: _class, unc: _unclassifiedOnly, withYou: _withYouOnly);
     if (_cache == null || _cacheKey != key) {
       final all = reg.devices.toList();
@@ -494,18 +502,33 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final unclassified = _cache!.unclassified;
     final guesses = _cache!.guesses;
     final bleMgr = ref.read(bleManagerProvider);
-    final bySsid = groupDevicesBySsid(_cache!.ordered);
-    final nest = ref.watch(groupClientsProvider)
-        ? nestUnderParents(bySsid.rows, (d) => d.obs.key, (d) {
-            final ap = clientApKey(bleMgr, d.obs);
-            return ap == null ? null : bySsid.repKeyOf[ap] ?? ap;
-          })
-        : (rows: bySsid.rows, parentOf: Map<ClassifiedDevice, ClassifiedDevice>.identity());
+    final nestOn = ref.watch(groupClientsProvider);
+    final view = userScrolling && _view != null
+        ? _view!
+        : _view = () {
+            final bySsid = groupDevicesBySsid(_cache!.ordered);
+            final nest = nestOn
+                ? nestUnderParents(bySsid.rows, (d) => d.obs.key, (d) {
+                    final ap = clientApKey(bleMgr, d.obs);
+                    return ap == null ? null : bySsid.repKeyOf[ap] ?? ap;
+                  })
+                : (rows: bySsid.rows, parentOf: Map<ClassifiedDevice, ClassifiedDevice>.identity());
+            return (
+              bySsid: bySsid,
+              nest: nest,
+              sections: _orderedSections(nest.rows, nest.parentOf),
+              sectionOf: {
+                for (final d in nest.rows) d: _sectionKey((nest.parentOf[d] ?? d).primaryClass),
+              },
+            );
+          }();
+    final bySsid = view.bySsid;
+    final nest = view.nest;
     final ordered = nest.rows;
     final shown = ordered;
     final flood = reg.pairingFlood.notice;
     final beaconFlood = reg.beaconFlood.notice;
-    final content = Column(
+    final content = frozenWhileScrolling(() => Column(
           children: [
             CommandHeader(
               title: 'DEVICES',
@@ -575,7 +598,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                           ? 'Devices heard by the connected node or this phone appear here, grouped by signature class.'
                           : 'Loading signature catalog.',
                     )
-                  : Align(
+                  : scrollFreeze(Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 860),
@@ -583,10 +606,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                             ? _GroupedDeviceList(
                                 devices: ordered,
                                 guesses: guesses,
-                                sectionKeyOf: (d) => _sectionKey((nest.parentOf[d] ?? d).primaryClass),
+                                sectionKeyOf: (d) => view.sectionOf[d]!,
                                 nested: nest.parentOf,
                                 members: bySsid.members,
-                                order: _orderedSections(ordered, nest.parentOf),
+                                order: view.sections,
                                 expanded: _expanded,
                                 onToggle: _toggleCollapsed,
                                 onArrange: _openArrangeSheet,
@@ -604,10 +627,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                                 ),
                               ),
                       ),
-                    ),
+                    )),
             ),
           ],
-        );
+        ));
     if (widget.embedded) return content;
     return Scaffold(
       backgroundColor: t.background,

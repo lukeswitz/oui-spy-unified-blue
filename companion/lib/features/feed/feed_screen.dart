@@ -28,6 +28,7 @@ import 'package:oui_spy/features/feed/feed_stats_header.dart';
 import 'package:oui_spy/features/feed/search_sheet.dart';
 import 'package:oui_spy/core/global_search.dart';
 import 'package:oui_spy/features/feed/filter_bar.dart';
+import 'package:oui_spy/widgets/scroll_freeze.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/command_bar.dart';
 import 'package:path_provider/path_provider.dart';
@@ -105,7 +106,8 @@ class FeedScreen extends ConsumerStatefulWidget {
   ConsumerState<FeedScreen> createState() => _FeedScreenState();
 }
 
-class _FeedScreenState extends ConsumerState<FeedScreen> {
+class _FeedScreenState extends ConsumerState<FeedScreen> with ScrollFreeze {
+  _FeedView? _view;
   Set<Engine> _activeFilters = Engine.values.toSet();
   SignatureClass? _activeClass;
   RadioFilter? _activeRadio;
@@ -352,11 +354,24 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     final t = AppTheme.of(context);
     final state = ref.watch(appStateProvider);
     final wd = ref.watch(wardriveProvider);
+    final view = userScrolling && _view != null ? _view! : _view = _buildView(state, wd);
+    final searchScope = view.searchScope;
+    final filtered = view.filtered;
+    final grouped = view.grouped;
+    final nested = view.nested;
+    final feedItems = view.feedItems;
+    String rowKey(Detection d) => grouped.keyOf[d] ?? state.dedupeKey(d);
+    final sourceNodes = state.isManagerConnected ? state.meshSourceNodes : const <String>{};
+    final hasQuery = _searchQuery.trim().isNotEmpty;
+    return frozenWhileScrolling(() => _feedBody(t, state, sourceNodes, hasQuery,
+        searchScope, filtered, grouped, nested, feedItems, rowKey));
+  }
+
+  _FeedView _buildView(AppState state, WardriveController wd) {
     final merged = _mergeFlockFromWardrive(state.recentDetections, wd);
     final searchScope =
         _searchQuery.trim().isEmpty ? merged : _withDbHits(merged);
     final filtered = _sorted(_filter(searchScope));
-    final sourceNodes = state.isManagerConnected ? state.meshSourceNodes : const <String>{};
 
     final droneGroups = groupDronesByUavId(filtered);
     final droneUavIds = droneGroups.map((g) => g.uavId).toSet();
@@ -394,9 +409,27 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       }
       return byTime;
     });
+    return (
+      searchScope: searchScope,
+      filtered: filtered,
+      grouped: grouped,
+      nested: nested,
+      feedItems: feedItems,
+    );
+  }
 
-    final hasQuery = _searchQuery.trim().isNotEmpty;
-
+  Widget _feedBody(
+    ResolvedTheme t,
+    AppState state,
+    Set<String> sourceNodes,
+    bool hasQuery,
+    List<Detection> searchScope,
+    List<Detection> filtered,
+    SsidGroups grouped,
+    _Nested nested,
+    List<Object> feedItems,
+    String Function(Detection) rowKey,
+  ) {
     return Column(
           children: [
             const FeedCountsStrip(),
@@ -490,7 +523,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppTheme.of(context).textDim),
                       ),
                     ))
-                  : ListView.builder(
+                  : scrollFreeze(ListView.builder(
                       itemCount: feedItems.length,
                       itemBuilder: (context, index) {
                         final item = feedItems[index];
@@ -510,7 +543,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                             ? Padding(padding: const EdgeInsets.only(left: 28), child: row)
                             : row;
                       },
-                    ),
+                    )),
             ),
           ],
     );
@@ -922,8 +955,17 @@ CommandBarAction groupClientsAction(WidgetRef ref) {
   );
 }
 
-({List<Detection> rows, Map<Detection, String> keyOf, Map<Detection, List<String>> macs, Map<String, String> groupOf})
-    groupBySsid(List<Detection> rows, String Function(Detection) keyOf) {
+typedef SsidGroups = ({List<Detection> rows, Map<Detection, String> keyOf, Map<Detection, List<String>> macs, Map<String, String> groupOf});
+typedef _Nested = ({List<Detection> rows, Map<Detection, Detection> parentOf});
+typedef _FeedView = ({
+  List<Detection> searchScope,
+  List<Detection> filtered,
+  SsidGroups grouped,
+  _Nested nested,
+  List<Object> feedItems,
+});
+
+SsidGroups groupBySsid(List<Detection> rows, String Function(Detection) keyOf) {
   final out = <Detection>[];
   final slot = <String, int>{};
   final members = <int, List<Detection>>{};
