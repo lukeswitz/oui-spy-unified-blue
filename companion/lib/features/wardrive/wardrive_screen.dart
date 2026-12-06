@@ -1497,14 +1497,15 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
     };
     bool isAlerted(Detection d) => alertedMacs.contains(d.macAddress.toUpperCase());
     final source = <Detection>[...wd.dedupedDetections];
+    String seenKey(Detection d) => '${NotificationService.alertMapKey(d.macAddress)}|${d.engine.name}';
     final seenKeys = <String>{
-      for (final d in source) '${d.macAddress}|${d.engine.name}',
+      for (final d in source) seenKey(d),
     };
     for (final r in wd.sessionAlertRows) {
       if (!_hasMapCoord(r['latitude'] as double?, r['longitude'] as double?)) continue;
       final d = detectionFromDbRow(r);
       _alertRowOf[d] = r;
-      if (seenKeys.add('${d.macAddress}|${d.engine.name}')) source.add(d);
+      if (seenKeys.add(seenKey(d))) source.add(d);
     }
     for (final d in appState.recentDetections) {
       if (d.engine != Engine.skySpy &&
@@ -1517,7 +1518,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
           droneRidPoint(d) == null) {
         continue;
       }
-      if (seenKeys.add('${d.macAddress}|${d.engine.name}')) source.add(d);
+      if (seenKeys.add(seenKey(d))) source.add(d);
     }
     final allGeo = source
         .where((d) =>
@@ -1578,9 +1579,17 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
 
     final droneById = <String, Detection>{};
     final priorityDeduped = <Detection>[];
+    final byDevice = <String, Detection>{};
+    int pinRank(Detection d) => switch (d.engine) {
+          Engine.flockBle || Engine.flockWifi => 0,
+          Engine.detector => 2,
+          _ => _alertRowOf[d] == null ? 1 : 3,
+        };
     for (final d in priority) {
       if (d.engine != Engine.skySpy) {
-        priorityDeduped.add(d);
+        final k = NotificationService.alertMapKey(d.macAddress);
+        final ex = byDevice[k];
+        if (ex == null || pinRank(d) < pinRank(ex)) byDevice[k] = d;
         continue;
       }
       final id = (d.odid?.uavId?.isNotEmpty ?? false)
@@ -1591,7 +1600,9 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
         droneById[id] = d;
       }
     }
-    priorityDeduped.addAll(droneById.values);
+    priorityDeduped
+      ..addAll(byDevice.values)
+      ..addAll(droneById.values);
     priority
       ..clear()
       ..addAll(priorityDeduped);
@@ -1731,24 +1742,110 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
     final tethers = <Polyline>[];
     final trails = <Polyline>[];
     final rings = <CircleMarker>[];
-    final grpCount = <String, int>{};
+    final pinHead = (24.0 * zoomScale).clamp(18.0, 32.0);
+    const pinTap = kMinInteractiveDimension;
+    const pinSpacing = pinTap + 6;
+    const fanRefZoom = 17.0;
+    const fanMax = 16;
+    const fanFoldScale = 0.5;
+    const fanHead = 24.0;
+    final fanScale = FannedPin.mapScale(zoom, fanRefZoom, fanFoldScale);
+    final fanFolded = pow(2, zoom - fanRefZoom) < fanFoldScale;
+    final joinM = pinSpacing * _metersPerPixel(meanLat, fanRefZoom);
+    final grpAnchor = <LatLng>[];
+    final grpSize = <int>[];
+    final grpMembers = <List<Detection>>[];
+    final grpCells = <int, List<int>>{};
+    final grpOf = Map<Detection, (int, int)>.identity();
     for (final d in priority) {
-      final k = plotKey(d);
-      if (k.isNotEmpty) grpCount[k] = (grpCount[k] ?? 0) + 1;
+      if (d.engine == Engine.skySpy && droneRidPoint(d) != null) continue;
+      final lat = d.latitude;
+      final lon = d.longitude;
+      if (lat == null || lon == null) continue;
+      final yM = lat * 111320.0;
+      final xM = lon * 111320.0 * cosMean;
+      final gx = (yM / joinM).floor();
+      final gy = (xM / joinM).floor();
+      int? g;
+      var bestM2 = joinM * joinM;
+      for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+          for (final c in grpCells[cellKey(gx + dx, gy + dy)] ?? const <int>[]) {
+            final cy = grpAnchor[c].latitude * 111320.0;
+            final cx = grpAnchor[c].longitude * 111320.0 * cosMean;
+            final d2 = (cy - yM) * (cy - yM) + (cx - xM) * (cx - xM);
+            if (d2 <= bestM2) {
+              bestM2 = d2;
+              g = c;
+            }
+          }
+        }
+      }
+      if (g == null) {
+        g = grpAnchor.length;
+        grpAnchor.add(LatLng(lat, lon));
+        grpSize.add(0);
+        grpMembers.add(<Detection>[]);
+        (grpCells[cellKey(gx, gy)] ??= <int>[]).add(g);
+      }
+      grpMembers[g].add(d);
+      grpOf[d] = (g, grpSize[g]);
+      grpSize[g] = grpSize[g] + 1;
     }
-    final grpSeen = <String, int>{};
+    final grpBase = <double>[
+      for (final a in grpAnchor)
+        switch (_routeBearingRad(a, wd.routePoints)) {
+          final b? => b + _currentRotation * pi / 180.0,
+          null => -pi / 2,
+        },
+    ];
     for (final d in priority) {
       final isDrone = d.engine == Engine.skySpy;
       final isDetector = d.engine == Engine.detector;
-      final pinHead = (24.0 * zoomScale).clamp(18.0, 32.0);
-      final pk = plotKey(d);
-      final gi = grpSeen[pk] ?? 0;
-      grpSeen[pk] = gi + 1;
-      final bRad = _routeBearingRad(
-          LatLng(d.latitude ?? 0, d.longitude ?? 0), wd.routePoints);
-      final base =
-          bRad != null ? bRad + _currentRotation * pi / 180.0 : -pi / 2;
-      final fan = fanGeometry(gi, grpCount[pk] ?? 1, baseAngle: base);
+      final grp = grpOf[d];
+      final anchor = grp == null ? null : grpAnchor[grp.$1];
+      if (grp != null &&
+          (grpSize[grp.$1] > fanMax || (fanFolded && grpSize[grp.$1] > 1))) {
+        if (grp.$2 != 0) continue;
+        final members = grpMembers[grp.$1];
+        final color = isAlerted(d) &&
+                d.engine != Engine.detector &&
+                d.engine != Engine.flockBle &&
+                d.engine != Engine.flockWifi
+            ? alertKindColor(alertKinds[d.macAddress.toUpperCase()])
+            : d.engine.color;
+        const size = pinTap - 8;
+        final leader = FanGeometry(grpBase[grp.$1], pinTap);
+        final leaderBox = (leader.length + size / 2 + 13) * 2;
+        pins.add(Marker(
+          point: anchor!,
+          width: leaderBox,
+          height: leaderBox,
+          alignment: Alignment.center,
+          rotate: true,
+          child: FannedPin(
+            geo: leader,
+            lineColor: color,
+            headExtent: size / 2 + 13,
+            head: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _showClusterDevices(context, ref, members),
+              child: _ClusterDot(
+                fill: color,
+                engineColor: color,
+                secondaryEngineColor: null,
+                size: size,
+                count: members.length,
+              ),
+            ),
+          ),
+        ));
+        continue;
+      }
+      final fan = grp == null
+          ? fanGeometry(0, 1)
+          : fanGeometry(grp.$2, grpSize[grp.$1],
+              baseAngle: grpBase[grp.$1], spacing: pinSpacing);
 
       if (isDrone) {
         final color = droneMarkerColor(d, ref.read(droneTagsProvider));
@@ -1778,9 +1875,9 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
             borderColor: color.withValues(alpha: 0.9),
             borderStrokeWidth: 2.0,
           ));
-          final droneBox = (fan.length + 22) * 2;
+          final droneBox = (fan.length + 22) * 2 * fanScale;
           pins.add(Marker(
-            point: obs,
+            point: anchor ?? obs,
             width: droneBox,
             height: droneBox,
             alignment: Alignment.center,
@@ -1789,6 +1886,8 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
               geo: fan,
               lineColor: color,
               headExtent: 22,
+              mapRefZoom: fanRefZoom,
+              minMapScale: fanFoldScale,
               head: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => showDetectionDetails(context, ref, d),
@@ -1872,9 +1971,9 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
       final classPin = isAlerted(d) && d.engine != Engine.detector && d.engine != Engine.flockBle && d.engine != Engine.flockWifi;
       final alertKind = alertKinds[d.macAddress.toUpperCase()];
       final pinColor = classPin ? alertKindColor(alertKind) : d.engine.color;
-      final box = (fan.length + pinHead + 5) * 2;
+      final box = (fan.length + pinTap / 2 + 5) * 2 * fanScale;
       pins.add(Marker(
-        point: LatLng(d.latitude!, d.longitude!),
+        point: anchor ?? LatLng(d.latitude!, d.longitude!),
         width: box,
         height: box,
         alignment: Alignment.center,
@@ -1882,7 +1981,9 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
         child: FannedPin(
           geo: fan,
           lineColor: pinColor,
-          headExtent: pinHead + 5,
+          headExtent: pinTap / 2 + 5,
+          mapRefZoom: fanRefZoom,
+          minMapScale: fanFoldScale,
           head: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
@@ -1893,25 +1994,31 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
                 showDetectionDetails(context, ref, d);
               }
             },
-            child: Container(
-              width: pinHead,
-              height: pinHead,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: pinColor,
-                border: Border.all(color: Colors.white, width: 2),
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                isDetector
-                    ? Icons.radar
-                    : OuiLookupService.isLawEnforcement(d.macAddress)
-                        ? Icons.local_police
-                        : classPin
-                            ? alertKindIcon(alertKind)
-                            : Icons.videocam,
-                size: pinHead * 0.58,
-                color: Colors.white,
+            child: SizedBox(
+              width: pinTap,
+              height: pinTap,
+              child: Center(
+                child: Container(
+                  width: fanHead,
+                  height: fanHead,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: pinColor,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    isDetector
+                        ? Icons.radar
+                        : OuiLookupService.isLawEnforcement(d.macAddress)
+                            ? Icons.local_police
+                            : classPin
+                                ? alertKindIcon(alertKind)
+                                : Icons.videocam,
+                    size: fanHead * 0.58,
+                    color: Colors.white,
+                  ),
+                ),
               ),
             ),
           ),

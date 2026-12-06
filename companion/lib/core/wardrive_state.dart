@@ -800,7 +800,10 @@ class WardriveController extends ChangeNotifier {
     }
   }
   int get flockCount => _flockMacs.length;
-  int get detectorCount => _detectorMacs.length;
+  int get detectorCount => {
+        for (final m in _detectorMacs) NotificationService.alertMapKey(m),
+        ...sessionAlertMacs,
+      }.length;
 
   List<Detection> get flockDetections {
     if (_cachedFlockDetections != null) return _cachedFlockDetections!;

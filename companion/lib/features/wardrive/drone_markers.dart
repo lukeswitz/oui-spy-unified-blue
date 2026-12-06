@@ -27,11 +27,26 @@ String plotKey(Detection d) {
   return '${(lat * 1e5).round()},${(lon * 1e5).round()}';
 }
 
-FanGeometry fanGeometry(int index, int count, {double baseAngle = -pi / 2}) {
+FanGeometry fanGeometry(int index, int count,
+    {double baseAngle = -pi / 2, double spacing = 30}) {
   if (count <= 1) return FanGeometry(baseAngle, 23);
-  final angle = (index / count) * 2 * pi + baseAngle;
-  final length = count <= 4 ? 19.0 : 16.0 + count * 1.0;
-  return FanGeometry(angle, length);
+  final r0 = max(19.0, spacing * 0.9);
+  final single = count * spacing / (2 * pi);
+  if (single <= r0 + 2 * spacing) {
+    return FanGeometry(baseAngle + 2 * pi * index / count, max(r0, single));
+  }
+  var start = 0;
+  for (var ring = 0;; ring++) {
+    final radius = r0 + ring * spacing;
+    final cap = max(1, (2 * pi * radius / spacing).floor());
+    if (index < start + cap) {
+      final inRing = min(cap, count - start);
+      final stagger = ring.isOdd ? pi / inRing : 0.0;
+      return FanGeometry(
+          baseAngle + stagger + 2 * pi * (index - start) / inRing, radius);
+    }
+    start += cap;
+  }
 }
 
 class FannedPin extends StatelessWidget {
@@ -41,17 +56,38 @@ class FannedPin extends StatelessWidget {
     required this.head,
     required this.lineColor,
     this.headExtent = 40.0,
+    this.mapRefZoom,
+    this.minMapScale = 0,
   });
   final FanGeometry geo;
   final Widget head;
   final Color lineColor;
   final double headExtent;
+  final double? mapRefZoom;
+  final double minMapScale;
+
+  static double mapScale(double zoom, double refZoom, double minScale) =>
+      max(minScale, pow(2, zoom - refZoom).toDouble());
 
   @override
   Widget build(BuildContext context) {
     final box = (geo.length + headExtent) * 2;
     final dx = geo.length * cos(geo.angle);
     final dy = geo.length * sin(geo.angle);
+    final body = _body(box, dx, dy);
+    final r = mapRefZoom;
+    if (r == null) return body;
+    final s = mapScale(MapCamera.of(context).zoom, r, minMapScale);
+    return OverflowBox(
+      minWidth: box,
+      maxWidth: box,
+      minHeight: box,
+      maxHeight: box,
+      child: Transform.scale(scale: s, child: body),
+    );
+  }
+
+  Widget _body(double box, double dx, double dy) {
     return SizedBox(
       width: box,
       height: box,
