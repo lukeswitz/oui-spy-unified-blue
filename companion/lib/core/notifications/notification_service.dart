@@ -72,6 +72,7 @@ class NotificationService extends ChangeNotifier {
   bool wardriveStatusEnabled = true;
   int minDetectorConfidence = 0;
   Set<SignatureClass> classAlerts = {...defaultAlertClasses};
+  int Function() detectorSigMask = () => sigAll;
   Set<String> mutedAlerts = {};
   static const noisyThreshold = 10;
   final _sent = <(DateTime, String)>[];
@@ -91,7 +92,7 @@ class NotificationService extends ChangeNotifier {
       final pending = _classPending.values.toList();
       _classPending.clear();
       for (final d in pending) {
-        final alert = classAlertOf(d, classAlerts, flock: flockEnabled);
+        final alert = classAlertOf(d, classAlerts, flock: flockEnabled, sigMask: detectorSigMask());
         if (alert != null) _notifyClassified(d, alert, _classKey(d));
       }
     });
@@ -327,7 +328,7 @@ class NotificationService extends ChangeNotifier {
 
   /// True when this sighting is the first of the device or follows a gap of more than the re-arm time.
   bool onClassified(ClassifiedDevice d, {int? prevSeenMs}) {
-    final alert = classAlertOf(d, classAlerts, flock: flockEnabled);
+    final alert = classAlertOf(d, classAlerts, flock: flockEnabled, sigMask: detectorSigMask());
     if (alert == null) return false;
     final key = _classKey(d);
     if (!gate.due(key, d.obs.lastSeenMs > 0 ? d.obs.lastSeenMs : DateTime.now().millisecondsSinceEpoch,
@@ -719,7 +720,7 @@ class NotificationService extends ChangeNotifier {
         'beacon_flood' => 'Wi-Fi Beacon Flood',
         'pwnagotchi' => 'Pwnagotchi',
         'glasses' => 'Meta Smart Glasses',
-        'axon' => 'Axon Device',
+        'axon' => 'Public Safety Device',
         'evil_twin' => 'Evil Twin AP',
         'karma' => 'KARMA AP',
         'mesh' => 'Mesh Radio',
@@ -1021,5 +1022,6 @@ final notificationServiceProvider =
   svc.activityCanAlert = () => la.canAlert;
   final watch = ref.read(watchlistProvider);
   svc.watchLabelOf = watch.labelForMac;
+  svc.detectorSigMask = () => ref.read(detectorSigMaskProvider);
   return svc;
 });

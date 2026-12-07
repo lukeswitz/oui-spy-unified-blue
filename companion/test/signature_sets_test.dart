@@ -9,6 +9,7 @@ import 'package:oui_spy/core/classify/device_registry.dart';
 import 'package:oui_spy/core/classify/observation.dart';
 import 'package:oui_spy/core/classify/signature_engine.dart';
 import 'package:oui_spy/core/classify/signature_sets.dart';
+import 'package:oui_spy/core/detector_signatures.dart';
 import 'package:oui_spy/core/notifications/class_alerts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -249,8 +250,8 @@ void main() {
     reg.ingest(_ble(name: 'EXM-1'));
     final d = reg.devices.single;
     expect(d.signatures.single.id, sig.id);
-    expect(classAlertOf(d, const {}, flock: false), isNull);
-    expect(classAlertOf(d, const {SignatureClass.home}, flock: false)?.kind, 'home');
+    expect(classAlertOf(d, const {}, flock: false, sigMask: sigAll), isNull);
+    expect(classAlertOf(d, const {SignatureClass.home}, flock: false, sigMask: sigAll)?.kind, 'home');
     reg.dispose();
   });
 }

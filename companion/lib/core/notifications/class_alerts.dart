@@ -96,8 +96,18 @@ final detectorMethodClass = {
       for (final m in e.value) m: c,
 };
 
-ClassAlert? classAlertOf(ClassifiedDevice d, Set<SignatureClass> enabled, {required bool flock}) {
-  final board = detectorMethodClass[d.obs.detectorMethod];
+final _detectorMethodBit = {
+  for (final e in detectorMethodsByBit.entries)
+    for (final m in e.value) m: e.key,
+};
+
+SignatureClass? _boardClassOf(String? method, int sigMask) {
+  final bit = _detectorMethodBit[method];
+  return bit != null && sigMask & bit != 0 ? detectorMethodClass[method] : null;
+}
+
+ClassAlert? classAlertOf(ClassifiedDevice d, Set<SignatureClass> enabled, {required bool flock, required int sigMask}) {
+  final board = _boardClassOf(d.obs.detectorMethod, sigMask);
   if (d.signatures.any(isFlockSignature)) {
     if (flock) return ClassAlert.flock;
     return board == null ? null : ClassAlert.ofClass(board);

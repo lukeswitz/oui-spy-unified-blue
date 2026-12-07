@@ -1250,7 +1250,7 @@ final deviceRegistryProvider = ChangeNotifierProvider<DeviceRegistry>((ref) {
         return;
       }
       if (!notif.onClassified(d, prevSeenMs: d.prevSeenMs)) return;
-      final alert = classAlertOf(d, notif.classAlerts, flock: notif.flockEnabled);
+      final alert = classAlertOf(d, notif.classAlerts, flock: notif.flockEnabled, sigMask: notif.detectorSigMask());
       if (alert == null) return;
       final mac = d.obs.mac.isNotEmpty ? d.obs.mac.toUpperCase() : d.obs.key;
       final now = DateTime.now().millisecondsSinceEpoch;

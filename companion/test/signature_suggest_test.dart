@@ -9,6 +9,7 @@ import 'package:oui_spy/core/classify/observation.dart';
 import 'package:oui_spy/core/classify/signature_engine.dart';
 import 'package:oui_spy/core/classify/signature_suggest.dart';
 import 'package:oui_spy/core/classify/user_signatures.dart';
+import 'package:oui_spy/core/detector_signatures.dart';
 import 'package:oui_spy/core/notifications/class_alerts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -156,7 +157,7 @@ void main() {
     reg.ingest(_obs(9, uuids: const ['FFE0']));
     expect(fired, 4);
     final fresh = reg.devices.firstWhere((d) => d.obs.mac.endsWith(':09'));
-    expect(classAlertOf(fresh, const {}, flock: false)?.kind, SignatureClass.other.name);
+    expect(classAlertOf(fresh, const {}, flock: false, sigMask: sigAll)?.kind, SignatureClass.other.name);
     reg.setExtraSignatures([]);
     expect(reg.devices.every((d) => d.signatures.isEmpty), isTrue);
     reg.dispose();
