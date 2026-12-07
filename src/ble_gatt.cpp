@@ -3525,7 +3525,8 @@ static size_t packDetection(const DetectionEvent* evt, uint8_t* buf) {
             buf[19] = evt->ext.detector.is_full_mac;
             memcpy(buf + 20, evt->ext.detector.filter_desc, 32);
             buf[52] = evt->ext.detector.confidence;
-            len = 53;
+            buf[53] = evt->ext.detector.evidence;
+            len = 54;
             break;
         case ENGINE_WARDRIVE:
             memcpy(buf + 19, evt->ext.wardrive.ssid, 33);
@@ -4121,10 +4122,12 @@ int bleGattPortSelfTest(void) {
     ev.engine_id = ENGINE_DETECTOR;
     ev.ext.detector.confidence = DET_CONF_VERIFIED;
     ev.ext.detector.is_full_mac = 1;
+    ev.ext.detector.evidence = DET_EV_NAME | DET_EV_COMPANY_ID;
     strcpy(ev.ext.detector.filter_desc, "AB");
     uint8_t buf[200];
     size_t pl = packDetection(&ev, buf);
-    check("detector_packet_carries_confidence", pl == 53 && buf[52] == DET_CONF_VERIFIED && buf[19] == 1 && buf[20] == 'A');
+    check("detector_packet_carries_confidence", pl == 54 && buf[52] == DET_CONF_VERIFIED && buf[19] == 1 && buf[20] == 'A');
+    check("detector_packet_carries_evidence", buf[53] == (DET_EV_NAME | DET_EV_COMPANY_ID));
 
 #if OUISPY_BLE_SECURE
     int insecure = 0, total = 0;

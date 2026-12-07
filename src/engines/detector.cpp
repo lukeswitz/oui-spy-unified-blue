@@ -446,6 +446,20 @@ static void extDesc(const ExtRule& r, char* out, size_t n) {
     }
 }
 
+static uint8_t IRAM_ATTR extEvidence(const ExtRule& r) {
+    switch (r.type) {
+        case DET_RULE_NAME_CONTAINS:
+        case DET_RULE_NAME_PREFIX:
+        case DET_RULE_NAME_PATTERN: return DET_EV_NAME;
+        case DET_RULE_COMPANY_ID: return DET_EV_COMPANY_ID;
+        case DET_RULE_COMPANY_DATA: return DET_EV_COMPANY_ID | DET_EV_PAYLOAD;
+        case DET_RULE_UUID128: return DET_EV_SERVICE;
+        case DET_RULE_WIFI_PROBE:
+        case DET_RULE_WIFI_BEACON: return r.len == 6 ? DET_EV_FULL_MAC : DET_EV_MAC_PREFIX;
+        default: return 0;
+    }
+}
+
 static bool extNameHit(const ExtRule& r, const uint8_t* s, size_t sl) {
     switch (r.type) {
         case DET_RULE_NAME_CONTAINS: return nameHasWordCi(s, sl, r.b, r.len);
@@ -567,6 +581,7 @@ static void tagChurnObserve(const uint8_t* mac, int rssi) {
     evt.timestamp_ms = now;
     evt.method = METHOD_DET_TAGFLOOD;
     evt.ext.detector.confidence = DET_CONF_SUSPECTED;
+    evt.ext.detector.evidence = DET_EV_PAYLOAD | DET_EV_BEHAVIOR;
     strncpy(evt.ext.detector.filter_desc, "Tag address flood, 24+ in 10 s",
             sizeof(evt.ext.detector.filter_desc) - 1);
     pushDetection(&evt);
@@ -623,6 +638,9 @@ static void findMyObserve(const uint8_t* mac, int rssi, uint8_t family) {
     evt.timestamp_ms = now;
     evt.method = METHOD_DET_TRACKER;
     evt.ext.detector.confidence = tier;
+    evt.ext.detector.evidence = (family == TRK_APPLE || family == TRK_AIRTAG || family == TRK_FM_ITEM ||
+                                 family == TRK_AIRPODS ? DET_EV_COMPANY_ID | DET_EV_PAYLOAD : DET_EV_SERVICE) |
+                                (tier >= DET_CONF_HIGH ? DET_EV_BEHAVIOR : 0);
     if (tier == DET_CONF_VERIFIED) {
         snprintf(evt.ext.detector.filter_desc, sizeof(evt.ext.detector.filter_desc),
                  "%s returned %ux in %lum", fam, (unsigned)t.windows, (unsigned long)(span / 60000));
@@ -710,7 +728,7 @@ static int otherTrackerFamily(NimBLEAdvertisedDevice* dev) {
     return -1;
 }
 
-static void pushSig(const uint8_t* mac, int rssi, uint8_t method, uint8_t conf, const char* desc) {
+static void pushSig(const uint8_t* mac, int rssi, uint8_t method, uint8_t conf, const char* desc, uint8_t ev) {
     DetectionEvent evt = {};
     evt.engine_id = ENGINE_DETECTOR;
     memcpy(evt.mac, mac, 6);
@@ -718,6 +736,7 @@ static void pushSig(const uint8_t* mac, int rssi, uint8_t method, uint8_t conf, 
     evt.timestamp_ms = millis();
     evt.method = method;
     evt.ext.detector.confidence = conf;
+    evt.ext.detector.evidence = ev;
     strncpy(evt.ext.detector.filter_desc, desc, sizeof(evt.ext.detector.filter_desc) - 1);
     pushDetection(&evt);
     Serial.printf("[DETECTOR] SIG %02x:%02x:%02x:%02x:%02x:%02x RSSI:%d conf=%u [%s]\n",
@@ -775,21 +794,25 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
         static const NimBLEUUID MESHTASTIC_SVC("6ba1b218-15a8-461f-9fa8-5dcae273eafd");
         const char* kind = nullptr;
         uint8_t conf = DET_CONF_NONE;
+        uint8_t ev = 0;
         if (dev->isAdvertisingService(MESHTASTIC_SVC)) {
             kind = "Meshtastic node";
             conf = DET_CONF_VERIFIED;
+            ev = DET_EV_SERVICE;
         } else if (dev->haveName()) {
             std::string nm = dev->getName();
             if (nameHasWordCi(nm.c_str(), "meshtastic")) { kind = "Meshtastic node"; conf = DET_CONF_HIGH; }
             else if (nameHasWordCi(nm.c_str(), "meshcore")) { kind = "MeshCore node"; conf = DET_CONF_HIGH; }
+            ev = DET_EV_NAME;
         }
-        if (kind && !sigDedup.check(mac)) pushSig(mac, rssi, METHOD_DET_MESH, conf, kind);
+        if (kind && !sigDedup.check(mac)) pushSig(mac, rssi, METHOD_DET_MESH, conf, kind, ev);
     }
     if (sigMask & SIG_FLIPPER) {
-        bool flipSvc = dev->isAdvertisingService(NimBLEUUID((uint16_t)0x3081)) ||
-                       dev->isAdvertisingService(NimBLEUUID((uint16_t)0x3082)) ||
-                       dev->isAdvertisingService(NimBLEUUID((uint16_t)0x3083)) ||
-                       bleSigMatch(dev, SIG_FLIPPER) != nullptr;
+        const bool flipUuid = dev->isAdvertisingService(NimBLEUUID((uint16_t)0x3081)) ||
+                              dev->isAdvertisingService(NimBLEUUID((uint16_t)0x3082)) ||
+                              dev->isAdvertisingService(NimBLEUUID((uint16_t)0x3083));
+        const BleSig* flipSig = flipUuid ? nullptr : bleSigMatch(dev, SIG_FLIPPER);
+        bool flipSvc = flipUuid || flipSig != nullptr;
         static const uint8_t FLIPPER_OUIS[][3] = {
             {0x0C, 0xFA, 0x22}, {0x80, 0xE1, 0x26}, {0x80, 0xE1, 0x27}};
         bool flipMac = false;
@@ -805,6 +828,9 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             evt.method = METHOD_DET_FLIPPER;
             evt.ext.detector.confidence = (flipSvc && flipMac) ? DET_CONF_VERIFIED
                                         : flipSvc ? DET_CONF_HIGH : DET_CONF_SUSPECTED;
+            evt.ext.detector.evidence = (flipUuid || (flipSig && flipSig->isSvc) ? DET_EV_SERVICE : 0) |
+                                        (flipSig && !flipSig->isSvc ? DET_EV_COMPANY_ID : 0) |
+                                        (flipMac ? DET_EV_MAC_PREFIX : 0);
             strncpy(evt.ext.detector.filter_desc, "Flipper Zero",
                     sizeof(evt.ext.detector.filter_desc) - 1);
             pushDetection(&evt);
@@ -817,6 +843,7 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
         std::string nm = dev->haveName() ? dev->getName() : std::string();
         GlassesEvidence ge = glassesEvaluate(mac, (const uint8_t*)gm.data(), gm.size(),
                                              nm.empty() ? nullptr : nm.c_str());
+        const bool metaCid = ge.metaId;
         uint16_t gv;
         for (int i = 0, n = dev->getServiceUUIDCount(); i < n; i++) {
             if (uuid16Of(dev->getServiceUUID(i), &gv)) glassesAddId(ge, gv);
@@ -835,6 +862,11 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             evt.method = METHOD_DET_GLASSES;
             evt.ext.detector.confidence = sigs >= 2 ? DET_CONF_VERIFIED
                                         : ge.luxotticaMac ? DET_CONF_SUSPECTED : DET_CONF_HIGH;
+            evt.ext.detector.evidence = (ge.luxotticaCid || metaCid ? DET_EV_COMPANY_ID : 0) |
+                                        (ge.metaFingerprint ? DET_EV_COMPANY_ID | DET_EV_PAYLOAD : 0) |
+                                        (ge.metaId && !metaCid ? DET_EV_SERVICE : 0) |
+                                        (ge.name ? DET_EV_NAME : 0) |
+                                        (ge.luxotticaMac ? DET_EV_MAC_PREFIX : 0);
             strncpy(evt.ext.detector.filter_desc, "Meta smart glasses",
                     sizeof(evt.ext.detector.filter_desc) - 1);
             pushDetection(&evt);
@@ -863,6 +895,8 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             evt.timestamp_ms = millis();
             evt.method = METHOD_DET_AXON;
             evt.ext.detector.confidence = (axonMac && (axonMfg || axonSvc)) ? DET_CONF_VERIFIED : DET_CONF_HIGH;
+            evt.ext.detector.evidence = (axonMac ? DET_EV_MAC_PREFIX : 0) | (axonMfg ? DET_EV_COMPANY_ID : 0) |
+                                        (axonSvc ? DET_EV_SERVICE : 0);
             strncpy(evt.ext.detector.filter_desc, "Axon (Law Enforcement)",
                     sizeof(evt.ext.detector.filter_desc) - 1);
             pushDetection(&evt);
@@ -872,7 +906,8 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             const BleSig* ps = bleSigMatch(dev, SIG_AXON);
             const char* le = leVendorForMac(mac);
             if ((ps || le) && !sigDedup.check(mac)) {
-                pushSig(mac, rssi, METHOD_DET_AXON, ps ? DET_CONF_HIGH : DET_CONF_SUSPECTED, ps ? ps->desc : le);
+                pushSig(mac, rssi, METHOD_DET_AXON, ps ? DET_CONF_HIGH : DET_CONF_SUSPECTED, ps ? ps->desc : le,
+                        ps ? (ps->isSvc ? DET_EV_SERVICE : DET_EV_COMPANY_ID) : DET_EV_MAC_PREFIX);
             }
         }
     }
@@ -881,15 +916,18 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
         uint8_t method = s ? s->method : 0;
         const char* desc = s ? s->desc : nullptr;
         uint8_t conf = DET_CONF_HIGH;
+        uint8_t ev = s ? (s->isSvc ? DET_EV_SERVICE : DET_EV_COMPANY_ID) : 0;
         if (!s && (sigMask & SIG_WEARABLE)) {
             static const NimBLEUUID BRILLIANT_FRAME_SVC("7a230001-5475-a6a4-654c-8431f6ad49c4");
             if (dev->isAdvertisingService(BRILLIANT_FRAME_SVC)) {
                 method = METHOD_DET_WEARABLE;
                 desc = "Brilliant Labs Frame glasses";
+                ev = DET_EV_SERVICE;
             } else if (const WifiSigOui* w = wifiSigOuiFor(mac, SIG_WEARABLE)) {
                 method = w->method;
                 desc = w->desc;
                 conf = DET_CONF_SUSPECTED;
+                ev = DET_EV_MAC_PREFIX;
             }
         }
         if (!desc && (sigMask & SIG_VEHICLE) && dev->haveName()) {
@@ -897,13 +935,14 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             if (teslaVehicleName(nm.data(), nm.size())) {
                 method = METHOD_DET_VEHICLE;
                 desc = "Tesla vehicle";
+                ev = DET_EV_NAME;
             } else {
                 for (const auto& v : VEHICLE_NAMES) {
-                    if (nameHasWordCi(nm.c_str(), v[0])) { method = METHOD_DET_VEHICLE; desc = v[1]; break; }
+                    if (nameHasWordCi(nm.c_str(), v[0])) { method = METHOD_DET_VEHICLE; desc = v[1]; ev = DET_EV_NAME; break; }
                 }
             }
         }
-        if (desc && !sigDedup.check(mac)) pushSig(mac, rssi, method, conf, desc);
+        if (desc && !sigDedup.check(mac)) pushSig(mac, rssi, method, conf, desc, ev);
     }
     if (sigMask & SIG_CAMERA) {
         int brand = cameraBrandForMac(mac);
@@ -937,6 +976,9 @@ static void detectorCheckSignatures(NimBLEAdvertisedDevice* dev, const uint8_t* 
             evt.ext.detector.confidence = (isCamera && isAmazon) ? DET_CONF_VERIFIED
                                         : nameBrand ? cameraConfidence(brand, nameBrand)
                                         : isAmazon ? DET_CONF_HIGH : DET_CONF_SUSPECTED;
+            evt.ext.detector.evidence = (isCamera ? DET_EV_MAC_PREFIX : 0) | (nameBrand ? DET_EV_NAME : 0) |
+                                        (amazonMfg ? DET_EV_COMPANY_ID : 0) |
+                                        (sidewalkSvc || amazonSvc ? DET_EV_SERVICE : 0);
             const char* desc = nameBrand ? nameBrand
                              : isCamera ? CAMERA_BRANDS[brand]
                              : (sidewalkSvc || amazonMfg) ? "Amazon Sidewalk" : "Amazon";
@@ -967,6 +1009,7 @@ class DetectorCallback : public NimBLEAdvertisedDeviceCallbacks {
         evt.timestamp_ms = millis();
         evt.ext.detector.is_full_mac = (hit->prefixLen == 6) ? 1 : 0;
         evt.ext.detector.confidence = (hit->prefixLen == 6) ? DET_CONF_VERIFIED : DET_CONF_HIGH;
+        evt.ext.detector.evidence = (hit->prefixLen == 6) ? DET_EV_FULL_MAC : DET_EV_MAC_PREFIX;
         strncpy(evt.ext.detector.filter_desc, hit->desc, sizeof(evt.ext.detector.filter_desc) - 1);
         pushDetection(&evt);
 
@@ -1002,13 +1045,14 @@ static void IRAM_ATTR detectorCameraFrameISR(const uint8_t* p, int len, int rssi
     evt.timestamp_ms = millis();
     evt.method = METHOD_DET_CAMERA;
     evt.ext.detector.confidence = cameraConfidence(brand, nameBrand);
+    evt.ext.detector.evidence = (ouiKnown ? DET_EV_MAC_PREFIX : 0) | (nameBrand ? DET_EV_NAME : 0);
     strncpy(evt.ext.detector.filter_desc, nameBrand ? nameBrand : CAMERA_BRANDS[brand],
             sizeof(evt.ext.detector.filter_desc) - 1);
     pushDetectionFromISR(&evt);
 }
 
 static void IRAM_ATTR pushApSigISR(const uint8_t* bssid, int rssi, uint8_t channel,
-                                   uint8_t method, uint8_t conf, const char* desc) {
+                                   uint8_t method, uint8_t conf, const char* desc, uint8_t ev) {
     DetectionEvent evt = {};
     evt.engine_id = ENGINE_DETECTOR;
     memcpy(evt.mac, bssid, 6);
@@ -1017,6 +1061,7 @@ static void IRAM_ATTR pushApSigISR(const uint8_t* bssid, int rssi, uint8_t chann
     evt.timestamp_ms = millis();
     evt.method = method;
     evt.ext.detector.confidence = conf;
+    evt.ext.detector.evidence = ev;
     strncpy(evt.ext.detector.filter_desc, desc, sizeof(evt.ext.detector.filter_desc) - 1);
     pushDetectionFromISR(&evt);
 }
@@ -1056,7 +1101,7 @@ static void IRAM_ATTR detectorApCloneISR(const uint8_t* p, const uint8_t* bssid,
             c.alerted = true;
             char desc[32];
             apTwinDesc(desc, ssid, slen, " cloned BSSID");
-            pushApSigISR(bssid, rssi, channel, METHOD_DET_EVILTWIN, DET_CONF_HIGH, desc);
+            pushApSigISR(bssid, rssi, channel, METHOD_DET_EVILTWIN, DET_CONF_HIGH, desc, DET_EV_BEHAVIOR);
         }
         return;
     }
@@ -1106,7 +1151,7 @@ static void IRAM_ATTR detectorRogueApISR(const uint8_t* p, int len, int rssi, ui
                 char desc[32];
                 apTwinDesc(desc, ssid, slen, " open twin");
                 const uint8_t* report = twinAuth >= AUTHC_WPA ? o.bssid : bssid;
-                pushApSigISR(report, rssi, channel, METHOD_DET_EVILTWIN, DET_CONF_HIGH, desc);
+                pushApSigISR(report, rssi, channel, METHOD_DET_EVILTWIN, DET_CONF_HIGH, desc, DET_EV_BEHAVIOR);
             }
         }
         break;
@@ -1131,7 +1176,7 @@ static void IRAM_ATTR detectorRogueApISR(const uint8_t* p, int len, int rssi, ui
         if (b.n < 8) b.hashes[b.n++] = h;
         if (b.n >= KARMA_MIN_SSIDS && !b.alerted) {
             b.alerted = true;
-            pushApSigISR(bssid, rssi, channel, METHOD_DET_KARMA, DET_CONF_HIGH, "KARMA AP: many SSIDs, 1 BSSID");
+            pushApSigISR(bssid, rssi, channel, METHOD_DET_KARMA, DET_CONF_HIGH, "KARMA AP: many SSIDs, 1 BSSID", DET_EV_BEHAVIOR);
         }
         return;
     }
@@ -1180,7 +1225,7 @@ static void IRAM_ATTR detectorBeaconFloodISR(const uint8_t* p, int len, int rssi
     beaconFloodLastConf = conf;
     char desc[32];
     snprintf(desc, sizeof(desc), "Beacon flood, %u fake APs", (unsigned)near);
-    pushApSigISR(b, rssi, channel, METHOD_DET_BEACONFLOOD, conf, desc);
+    pushApSigISR(b, rssi, channel, METHOD_DET_BEACONFLOOD, conf, desc, DET_EV_BEHAVIOR);
 }
 
 static void detectorJoinFrame(const uint8_t* p, int len, int rssi, uint8_t channel) {
@@ -1215,7 +1260,7 @@ static void detectorJoinFrame(const uint8_t* p, int len, int rssi, uint8_t chann
     t.lastAlert = now;
     pushApSigISR(bssid, rssi, channel, METHOD_DET_JOINFLOOD,
                  t.sources >= JOIN_FLOOD_MANY_SOURCES ? DET_CONF_HIGH : DET_CONF_SUSPECTED,
-                 "Join flood at this AP");
+                 "Join flood at this AP", DET_EV_BEHAVIOR);
 }
 
 static void __attribute__((noinline)) detectorHopEnter(uint8_t channel) {
@@ -1235,6 +1280,7 @@ static void __attribute__((noinline)) detectorDeauthFrame(const uint8_t* p, int 
     evt.timestamp_ms = now;
     evt.method = METHOD_DET_DEAUTH;
     evt.ext.detector.confidence = DET_CONF_HIGH;
+    evt.ext.detector.evidence = DET_EV_BEHAVIOR;
     deauthDescribe(*s, now, evt.ext.detector.filter_desc, sizeof(evt.ext.detector.filter_desc));
     pushDetectionFromISR(&evt);
 }
@@ -1245,7 +1291,7 @@ static void WIFI_RX_ATTR detectorRulesWifiISR(const uint8_t* p, int len, int rss
     if (!r || wifiSigDedupISR.check(&p[10])) return;
     char desc[32];
     extDesc(*r, desc, sizeof(desc));
-    pushApSigISR(&p[10], rssi, channel, METHOD_DET_WIFI_WATCH, DET_CONF_HIGH, desc);
+    pushApSigISR(&p[10], rssi, channel, METHOD_DET_WIFI_WATCH, DET_CONF_HIGH, desc, extEvidence(*r));
 }
 
 static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, uint8_t channel) {
@@ -1274,6 +1320,7 @@ static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, u
                     evt.timestamp_ms = millis();
                     evt.method = METHOD_DET_PROBE;
                     evt.ext.detector.confidence = DET_CONF_SUSPECTED;
+                    evt.ext.detector.evidence = DET_EV_NAME;
                     uint8_t n = ssidLen < 31 ? ssidLen : 31;
                     uint8_t k = 0;
                     for (uint8_t i = 0; i < n; i++) {
@@ -1304,6 +1351,7 @@ static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, u
             evt.timestamp_ms = now;
             evt.method = METHOD_DET_PWNAGOTCHI;
             evt.ext.detector.confidence = DET_CONF_HIGH;
+            evt.ext.detector.evidence = DET_EV_FULL_MAC;
             strncpy(evt.ext.detector.filter_desc, "Pwnagotchi",
                     sizeof(evt.ext.detector.filter_desc) - 1);
             pushDetectionFromISR(&evt);
@@ -1323,6 +1371,7 @@ static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, u
                 evt.timestamp_ms = millis();
                 evt.method = METHOD_DET_AXON;
                 evt.ext.detector.confidence = DET_CONF_HIGH;
+                evt.ext.detector.evidence = DET_EV_MAC_PREFIX;
                 strncpy(evt.ext.detector.filter_desc, "Axon (Law Enforcement)",
                         sizeof(evt.ext.detector.filter_desc) - 1);
                 pushDetectionFromISR(&evt);
@@ -1331,7 +1380,7 @@ static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, u
         }
         const char* le = leVendorForMac(src);
         if (le) {
-            if (!axonDedupISR.check(src)) pushApSigISR(src, rssi, channel, METHOD_DET_AXON, DET_CONF_SUSPECTED, le);
+            if (!axonDedupISR.check(src)) pushApSigISR(src, rssi, channel, METHOD_DET_AXON, DET_CONF_SUSPECTED, le, DET_EV_MAC_PREFIX);
             return true;
         }
     }
@@ -1339,7 +1388,7 @@ static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, u
     if (sigMask & (SIG_WEARABLE | SIG_DRONE)) {
         const uint8_t* src = &p[10];
         if (const WifiSigOui* w = wifiSigOuiFor(src, sigMask)) {
-            if (!wifiSigDedupISR.check(src)) pushApSigISR(src, rssi, channel, w->method, DET_CONF_SUSPECTED, w->desc);
+            if (!wifiSigDedupISR.check(src)) pushApSigISR(src, rssi, channel, w->method, DET_CONF_SUSPECTED, w->desc, DET_EV_MAC_PREFIX);
             return true;
         }
     }
@@ -1382,6 +1431,7 @@ static void IRAM_ATTR wifiSnifferCb(void* buf, wifi_promiscuous_pkt_type_t type)
     evt.method = METHOD_DET_WIFI_WATCH;
     evt.ext.detector.is_full_mac = (hit->prefixLen == 6) ? 1 : 0;
     evt.ext.detector.confidence = (hit->prefixLen == 6) ? DET_CONF_VERIFIED : DET_CONF_HIGH;
+    evt.ext.detector.evidence = (hit->prefixLen == 6) ? DET_EV_FULL_MAC : DET_EV_MAC_PREFIX;
     strncpy(evt.ext.detector.filter_desc, hit->desc, sizeof(evt.ext.detector.filter_desc) - 1);
     pushDetectionFromISR(&evt);
 }
@@ -1399,6 +1449,7 @@ void detectorCheckBleDevice(const uint8_t* mac, int rssi) {
     evt.timestamp_ms = millis();
     evt.ext.detector.is_full_mac = (hit->prefixLen == 6) ? 1 : 0;
     evt.ext.detector.confidence = (hit->prefixLen == 6) ? DET_CONF_VERIFIED : DET_CONF_HIGH;
+    evt.ext.detector.evidence = (hit->prefixLen == 6) ? DET_EV_FULL_MAC : DET_EV_MAC_PREFIX;
     strncpy(evt.ext.detector.filter_desc, hit->desc, sizeof(evt.ext.detector.filter_desc) - 1);
     pushDetection(&evt);
 
@@ -1433,6 +1484,7 @@ void detectorCheckBleUuid(NimBLEAdvertisedDevice* dev, const uint8_t* mac, int r
         evt.timestamp_ms = millis();
         evt.method = METHOD_DET_BLE_WATCH;
         evt.ext.detector.confidence = DET_CONF_HIGH;
+        evt.ext.detector.evidence = extEvidence(*r);
         strncpy(evt.ext.detector.filter_desc, desc, sizeof(evt.ext.detector.filter_desc) - 1);
         pushDetection(&evt);
         Serial.printf("[DETECTOR] BLE %02x:%02x:%02x:%02x:%02x:%02x RSSI:%d [RULE] %s\n",
@@ -1448,6 +1500,7 @@ void detectorCheckBleUuid(NimBLEAdvertisedDevice* dev, const uint8_t* mac, int r
     evt.timestamp_ms = millis();
     evt.ext.detector.is_full_mac = 0;
     evt.ext.detector.confidence = DET_CONF_HIGH;
+    evt.ext.detector.evidence = DET_EV_SERVICE;
     strncpy(evt.ext.detector.filter_desc, hit->desc, sizeof(evt.ext.detector.filter_desc) - 1);
     pushDetection(&evt);
 
@@ -1471,6 +1524,7 @@ void IRAM_ATTR detectorCheckWifiDeviceISR(const uint8_t* mac, int rssi, uint8_t 
     evt.method = 1;
     evt.ext.detector.is_full_mac = (hit->prefixLen == 6) ? 1 : 0;
     evt.ext.detector.confidence = (hit->prefixLen == 6) ? DET_CONF_VERIFIED : DET_CONF_HIGH;
+    evt.ext.detector.evidence = (hit->prefixLen == 6) ? DET_EV_FULL_MAC : DET_EV_MAC_PREFIX;
     strncpy(evt.ext.detector.filter_desc, hit->desc, sizeof(evt.ext.detector.filter_desc) - 1);
     pushDetectionFromISR(&evt);
 }
@@ -2206,8 +2260,10 @@ int detectorPortSelfTest(void) {
     pstNow = 103500; findMyObserve(tag, -60, TRK_SAMSUNG);
     bool s1 = pstPop(&e) && e.ext.detector.confidence == DET_CONF_SUSPECTED && strncmp(e.ext.detector.filter_desc, "SmartTag", 8) == 0;
     pstCheck("tracker_nearby_suspected", s1, e.ext.detector.filter_desc);
+    pstCheck("tracker_nearby_evidence_service", e.ext.detector.evidence == DET_EV_SERVICE);
     pstNow = 401000; findMyObserve(tag, -60, TRK_SAMSUNG);
-    bool s2 = pstPop(&e) && e.ext.detector.confidence == DET_CONF_HIGH;
+    bool s2 = pstPop(&e) && e.ext.detector.confidence == DET_CONF_HIGH &&
+              e.ext.detector.evidence == (DET_EV_SERVICE | DET_EV_BEHAVIOR);
     pstCheck("tracker_following_high", s2, e.ext.detector.filter_desc);
     pstNow = 470000; findMyObserve(tag, -60, TRK_SAMSUNG);
     pstNow = 710000; findMyObserve(tag, -60, TRK_SAMSUNG);
@@ -2322,7 +2378,8 @@ int detectorPortSelfTest(void) {
     const uint8_t karma[6] = {0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB};
     const char* names[] = {"A1", "B2", "C3", "D4", "E5"};
     for (const char* s : names) { n = pstBeacon(f, karma, s); detectorSigFrameISR(f, n, -50, 6); }
-    bool k = pstPop(&e) && e.method == METHOD_DET_KARMA && e.ext.detector.confidence == DET_CONF_HIGH;
+    bool k = pstPop(&e) && e.method == METHOD_DET_KARMA && e.ext.detector.confidence == DET_CONF_HIGH &&
+             e.ext.detector.evidence == DET_EV_BEHAVIOR;
     pstCheck("karma_five_ssids", k, e.ext.detector.filter_desc);
 
     if (!joinTargets) joinTargets = (JoinTarget*)calloc(JOIN_TARGET_SLOTS, sizeof(JoinTarget));
@@ -2408,13 +2465,16 @@ int detectorPortSelfTest(void) {
     const uint8_t ringOui3[6] = {0x54, 0xE0, 0x19, 0x00, 0x00, 0x03};
     const uint8_t plainMac[6] = {0x02, 0x30, 0x00, 0x00, 0x00, 0x01};
     n = pstBeacon(f, ringOui, "MyNetwork"); detectorSigFrameISR(f, n, -50, 6);
-    bool camTier = pstPop(&e) && e.method == METHOD_DET_CAMERA && e.ext.detector.confidence == DET_CONF_SUSPECTED;
+    bool camTier = pstPop(&e) && e.method == METHOD_DET_CAMERA && e.ext.detector.confidence == DET_CONF_SUSPECTED &&
+                   e.ext.detector.evidence == DET_EV_MAC_PREFIX;
     pstCheck("camera_oui_only_suspected", camTier, e.ext.detector.filter_desc);
     n = pstBeacon(f, plainMac, "Reolink-Yard"); detectorSigFrameISR(f, n, -50, 6);
-    camTier = pstPop(&e) && e.method == METHOD_DET_CAMERA && e.ext.detector.confidence == DET_CONF_HIGH;
+    camTier = pstPop(&e) && e.method == METHOD_DET_CAMERA && e.ext.detector.confidence == DET_CONF_HIGH &&
+              e.ext.detector.evidence == DET_EV_NAME;
     pstCheck("camera_name_only_high", camTier, e.ext.detector.filter_desc);
     n = pstBeacon(f, ringOui2, "Ring Setup"); detectorSigFrameISR(f, n, -50, 6);
-    camTier = pstPop(&e) && e.ext.detector.confidence == DET_CONF_VERIFIED;
+    camTier = pstPop(&e) && e.ext.detector.confidence == DET_CONF_VERIFIED &&
+              e.ext.detector.evidence == (DET_EV_MAC_PREFIX | DET_EV_NAME);
     pstCheck("camera_oui_and_name_verified", camTier, e.ext.detector.filter_desc);
     n = pstBeacon(f, ringOui3, "Reolink-Yard"); detectorSigFrameISR(f, n, -50, 6);
     camTier = pstPop(&e) && e.ext.detector.confidence == DET_CONF_HIGH;

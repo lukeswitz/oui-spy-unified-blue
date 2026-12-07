@@ -6,17 +6,21 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oui_spy/core/ble/ble_manager.dart';
 import 'package:oui_spy/core/ble/ble_protocol.dart';
+import 'package:oui_spy/core/detector_evidence.dart';
 import 'package:oui_spy/core/detector_signatures.dart';
+import 'package:oui_spy/core/models/detection.dart';
+import 'package:oui_spy/features/feed/detection_row.dart' show detectorEvidenceLine;
 import 'package:oui_spy/core/notifications/notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-List<int> _detectorPacket({required int method, required String desc, int? confidence, int isFullMac = 0}) {
+List<int> _detectorPacket(
+    {required int method, required String desc, int? confidence, int? evidence, int isFullMac = 0, int channel = 0x06}) {
   final d = utf8.encode(desc);
   return [
     0x00,
     0x02, 0x00, 0x00, 0x00, 0x00, 0x01,
     0xC4,
-    0x06,
+    channel,
     0, 0, 0, 0,
     method,
     0, 0, 0, 0, 0,
@@ -24,6 +28,7 @@ List<int> _detectorPacket({required int method, required String desc, int? confi
     ...d,
     ...List.filled(32 - d.length, 0),
     ?confidence,
+    ?evidence,
   ];
 }
 
@@ -45,6 +50,24 @@ void main() {
       sessionId: 's', nodeId: 'n', appTimestamp: DateTime(2026),
     );
     expect(legacy.detector?.confidence, 0);
+  });
+
+  test('evidence byte at ext[34] says what matched; 53-byte records read as unknown', () {
+    Detection dec(int? ev) => BleProtocol.decodeDetection(
+          _detectorPacket(method: 18, desc: 'Tesla vehicle', confidence: 2, evidence: ev, channel: 0),
+          sessionId: 's', nodeId: 'n', appTimestamp: DateTime(2026),
+        );
+    final tesla = dec(evName);
+    expect(tesla.detector?.evidence, evName);
+    expect(detectorEvidenceLine(tesla), 'Matched by Bluetooth name · High');
+    expect(dec(null).detector?.evidence, 0);
+    expect(detectorEvidenceLine(dec(null)), isNull);
+    final moto = BleProtocol.decodeDetection(
+      _detectorPacket(method: 8, desc: 'Motorola Solutions', confidence: 1, evidence: evMacPrefix),
+      sessionId: 's', nodeId: 'n', appTimestamp: DateTime(2026),
+    );
+    expect(detectorEvidenceLine(moto), 'Matched by vendor MAC prefix only · Suspected');
+    expect(detectorEvidenceLabel(evMacPrefix | evName, wifi: true), 'Matched by network name + vendor MAC prefix');
   });
 
   test('new detector methods 11..13 decode by name', () {

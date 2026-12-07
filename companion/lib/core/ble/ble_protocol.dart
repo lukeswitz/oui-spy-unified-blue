@@ -945,7 +945,9 @@ class BleProtocol {
       desc = _extractString(ext, 1, 32);
     }
     final confidence = ext.length > 33 ? ext[33] : 0;
-    return DetectorExtension(isFullMac: isFullMac, filterDescription: desc, confidence: confidence);
+    final evidence = ext.length > 34 ? ext[34] : 0;
+    return DetectorExtension(
+        isFullMac: isFullMac, filterDescription: desc, confidence: confidence, evidence: evidence);
   }
 
   static WardriveExtension _decodeWardriveExtension(Uint8List ext) {

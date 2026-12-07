@@ -76,7 +76,9 @@ class DecodeTest(unittest.TestCase):
         d = bd.decode_detection(detection(engine=0, method=8, source=b"C3D4", ext=ext))
         self.assertEqual((d["engine"], d["method"], d["mac"], d["rssi"], d["source"]),
                          ("detector", "axon", "0A:1B:2C:3D:4E:5F", -60, "C3D4"))
-        self.assertEqual((d["desc"], d["confidence"]), ("Axon body cam", 87))
+        self.assertEqual((d["desc"], d["confidence"], d["evidence"]), ("Axon body cam", 87, 0))
+        d = bd.decode_detection(detection(engine=0, method=8, source=b"C3D4", ext=ext + bytes([0x09])))
+        self.assertEqual((d["confidence"], d["evidence"]), (87, 0x09))
 
     def test_wardrive_access_point(self):
         ext = b"MyNetwork".ljust(33, b"\0") + bytes([3]) + b"".ljust(21, b"\0")

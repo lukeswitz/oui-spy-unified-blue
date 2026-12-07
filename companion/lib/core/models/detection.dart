@@ -187,6 +187,7 @@ class DetectorExtension with _$DetectorExtension {
     String? filterDescription,
     @Default(false) bool isFullMac,
     @Default(0) int confidence,
+    @Default(0) int evidence,
   }) = _DetectorExtension;
 
   factory DetectorExtension.fromJson(Map<String, dynamic> json) =>

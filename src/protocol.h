@@ -232,6 +232,14 @@ enum EngineState : uint8_t {
 #define DET_CONF_HIGH      2
 #define DET_CONF_VERIFIED  3
 
+#define DET_EV_MAC_PREFIX  0x01  // vendor MAC prefix (OUI)
+#define DET_EV_COMPANY_ID  0x02  // BLE manufacturer company ID
+#define DET_EV_SERVICE     0x04  // BLE service UUID or service data
+#define DET_EV_NAME        0x08  // BLE device name or Wi-Fi network name
+#define DET_EV_FULL_MAC    0x10  // exact address from the watch list
+#define DET_EV_BEHAVIOR    0x20  // pattern over time (follows you, floods, cloned AP)
+#define DET_EV_PAYLOAD     0x40  // advert payload contents (Find My status, data bytes)
+
 typedef struct __attribute__((packed)) {
     uint8_t  engine_id;          // EngineId
     uint8_t  mac[6];             // Device MAC
@@ -301,6 +309,7 @@ typedef struct __attribute__((packed)) {
             char    filter_desc[32];
             uint8_t is_full_mac;
             uint8_t confidence;
+            uint8_t evidence;
         } detector;
 
         // Foxhunter (RSSI sent separately via dedicated characteristic)

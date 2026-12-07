@@ -48,6 +48,7 @@ import 'package:oui_spy/features/drones/drone_page.dart';
 import 'package:oui_spy/core/cta2063.dart';
 import 'package:oui_spy/core/trusted_networks.dart';
 import 'package:oui_spy/features/trusted/trusted_networks_screen.dart';
+import 'package:oui_spy/core/detector_evidence.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/copied_toast.dart';
 import 'package:oui_spy/widgets/d/d_action_grid.dart';
@@ -196,8 +197,9 @@ class DetectionRow extends ConsumerWidget {
             if (!headlineIsMac && !isZigbee)
               TextSpan(text: macCount > 1 ? '$macCount MACs' : maskMac(shownId, priv), style: monoDim),
             if (match.isNotEmpty) TextSpan(text: match, style: monoDim.copyWith(color: AppTheme.accent)),
-            if (det != null) TextSpan(text: det.isFullMac ? 'FULL' : 'OUI', style: monoDim),
+            if (det != null && det.evidence == 0) TextSpan(text: det.isFullMac ? 'FULL' : 'OUI', style: monoDim),
           ];
+          final evidenceLine = detectorEvidenceLine(detection);
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -303,6 +305,19 @@ class DetectionRow extends ConsumerWidget {
                           ),
                         );
                       }),
+                    ],
+                    if (evidenceLine != null) ...[
+                      const SizedBox(height: 3),
+                      Text(evidenceLine,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: (det?.confidence ?? 0) == NotificationService.confSuspected
+                                ? AppTheme.warning
+                                : AppTheme.success,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          )),
                     ],
                     for (final n in notes) ...[
                       const SizedBox(height: 3),
@@ -439,6 +454,7 @@ class AlertHistoryRow extends ConsumerWidget {
       if (detLine.isNotEmpty && title != detLine && lead != detLine) (detLine, null),
       if (alertOnly && d.method.isNotEmpty) (d.method, null),
       if (flock != null) (flock.confidence(d.method).label(d.method), null),
+      if (detectorEvidenceLine(d) case final ev?) (ev, null),
       if (flock?.isRaven ?? false)
         ((flock!.ravenFirmware?.isNotEmpty ?? false) ? 'Raven ${flock.ravenFirmware}' : 'Raven', AppTheme.warning),
       if (d.engine == Engine.skySpy && kind != null && transports.isNotEmpty)
@@ -1186,6 +1202,12 @@ class _DetailSummary extends ConsumerWidget {
         why,
       ));
     }
+    final det = detection.detector;
+    if (detection.engine == Engine.detector && det != null) {
+      if (detectorEvidenceLabel(det.evidence, wifi: detection.isWifiDetection) case final ev?) {
+        rows.add(_detailRow(context, 'Evidence', ev.replaceFirst('Matched by ', '')));
+      }
+    }
     final isFpv = detection.method == fpvDetectionMethod;
     if (isFpv) {
       rows.add(_detailRow(context, 'Level', '${fpvRssiToLevel(detection.rssi)} (relative, not dBm)'));
@@ -1595,6 +1617,15 @@ List<String> _flockSignalLabels(FlockExtension? flock) {
     if (flock.hasSignal(FlockSignal.gatt)) 'FLOCK-GATT',
     if (flock.hasSignal(FlockSignal.dfu)) 'NORDIC-DFU',
   ];
+}
+
+String? detectorEvidenceLine(Detection d) {
+  final det = d.detector;
+  if (d.engine != Engine.detector || det == null) return null;
+  final ev = detectorEvidenceLabel(det.evidence, wifi: d.isWifiDetection);
+  final tier = NotificationService.confidenceLabel(det.confidence);
+  if (ev == null) return null;
+  return tier == null ? ev : '$ev · $tier';
 }
 
 String detectorTitle(Detection d) {

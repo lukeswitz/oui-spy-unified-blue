@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
 import 'package:oui_spy/core/classify/signature_engine.dart';
+import 'package:oui_spy/core/detector_evidence.dart';
 import 'package:oui_spy/core/detector_signatures.dart';
 import 'package:oui_spy/core/models/detection.dart';
 import 'package:oui_spy/core/models/engine.dart';
@@ -49,6 +50,17 @@ void main() {
 
   test('phone BLE advert named Meshtastic is a mesh detector hit', () {
     expect(detectorHitOf(reg.explain(bleAdv('Meshtastic_1a2b', const [])), sigMesh)?.method, 'mesh');
+  });
+
+  test('phone hit carries what matched: Meshtastic service vs Meshtastic name', () {
+    final bySvc = reg.explain(bleAdv('', [17, 0x07, ...meshtasticSvc]));
+    final byName = reg.explain(bleAdv('Meshtastic_1a2b', const []));
+    final svcHit = detectorHitOf(bySvc, sigMesh, evidenceOf: (s) => reg.evidenceOf(bySvc, s))!;
+    final nameHit = detectorHitOf(byName, sigMesh, evidenceOf: (s) => reg.evidenceOf(byName, s))!;
+    expect(svcHit.evidence & evService, evService);
+    expect(svcHit.evidence & evName, 0);
+    expect(nameHit.evidence, evName);
+    expect(detectorEvidenceLabel(nameHit.evidence, wifi: false), 'Matched by Bluetooth name');
   });
 
   test('mesh hit is dropped when the Mesh detector type is off', () {

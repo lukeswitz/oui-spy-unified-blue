@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../detector_evidence.dart';
 import 'observation.dart';
 
 enum SignatureClass {
@@ -717,6 +718,25 @@ class SignatureEngine {
       if (h.length >= 6 && _wifiProtocolIeOuis.contains(h.substring(0, 6))) return false;
       return h.startsWith(want);
     });
+  }
+
+  int evidenceOf(Signature s, Observation o) {
+    var ev = 0;
+    for (final r in s.rules) {
+      if (!r.enabled || !_ruleHits(o, r)) continue;
+      ev |= switch (r.kind) {
+        RuleKind.oui => MacUtil.matchesPrefix(o.mac, r.text) ? evMacPrefix : evPayload,
+        RuleKind.macPrefix => hexOnly(r.text).length >= 12 ? evFullMac : evMacPrefix,
+        RuleKind.vendorIeOui => evPayload,
+        RuleKind.nameContains || RuleKind.nameGlob => evName,
+        RuleKind.serviceUuid => evService,
+        RuleKind.serviceData => evService | evPayload,
+        RuleKind.manufacturerId => evCompanyId,
+        RuleKind.manufacturerData => evCompanyId | evPayload,
+        RuleKind.radioKind || RuleKind.hiddenSsid => 0,
+      };
+    }
+    return ev;
   }
 
   bool _ruleHits(Observation o, MatchRule r) {

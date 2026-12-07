@@ -620,7 +620,7 @@ class BleManager {
   bool Function()? sessionFlockWifiOn;
   bool Function()? phoneDetectorOn;
   bool Function()? sessionDetectorOn;
-  ({String method, String description})? Function(Detection d)? classifyDetector;
+  ({String method, String description, int evidence})? Function(Detection d)? classifyDetector;
 
   void _addWithPhoneDetector(Detection det) {
     _detections.add(det);
@@ -634,7 +634,7 @@ class BleManager {
       id: '${det.id}_det',
       engine: Engine.detector,
       method: hit.method,
-      detector: DetectorExtension(filterDescription: hit.description),
+      detector: DetectorExtension(filterDescription: hit.description, evidence: hit.evidence),
     ));
   }
 

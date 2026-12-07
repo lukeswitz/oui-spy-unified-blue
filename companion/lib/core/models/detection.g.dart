@@ -217,6 +217,7 @@ _$DetectorExtensionImpl _$$DetectorExtensionImplFromJson(
   filterDescription: json['filterDescription'] as String?,
   isFullMac: json['isFullMac'] as bool? ?? false,
   confidence: (json['confidence'] as num?)?.toInt() ?? 0,
+  evidence: (json['evidence'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$$DetectorExtensionImplToJson(
@@ -225,4 +226,5 @@ Map<String, dynamic> _$$DetectorExtensionImplToJson(
   'filterDescription': instance.filterDescription,
   'isFullMac': instance.isFullMac,
   'confidence': instance.confidence,
+  'evidence': instance.evidence,
 };

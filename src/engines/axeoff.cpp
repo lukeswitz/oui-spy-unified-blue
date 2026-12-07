@@ -44,6 +44,9 @@ static void WIFI_RX_ATTR fillEvent(DetectionEvent* evt, const uint8_t* mac, int8
     evt->method = METHOD_DET_AXON;
     evt->ext.detector.is_full_mac = 1;
     evt->ext.detector.confidence = (axeoffHitCount(hits) >= 2) ? DET_CONF_VERIFIED : DET_CONF_HIGH;
+    evt->ext.detector.evidence = (hits & AXEOFF_HIT_CID ? DET_EV_COMPANY_ID : 0) |
+                                 (hits & AXEOFF_HIT_SVC ? DET_EV_SERVICE : 0) |
+                                 (hits & AXEOFF_HIT_MAC ? DET_EV_MAC_PREFIX : 0);
     char* d = evt->ext.detector.filter_desc;
     if (sig == AXEOFF_BLE_SVC && svc) {
         static const char kPrefix[] = "AXEOFF BLE service ";
@@ -94,7 +97,7 @@ static void WIFI_RX_ATTR axeoffWifiCb(void* buf, wifi_promiscuous_pkt_type_t typ
     if (sig == 0xFF) return;
     if (g_wifiDedup.check(src)) return;
     DetectionEvent evt;
-    fillEvent(&evt, src, (int8_t)pkt->rx_ctrl.rssi, (uint8_t)pkt->rx_ctrl.channel, sig, 0, 0);
+    fillEvent(&evt, src, (int8_t)pkt->rx_ctrl.rssi, (uint8_t)pkt->rx_ctrl.channel, sig, AXEOFF_HIT_MAC, 0);
     pushDetectionFromISR(&evt);
 }
 

@@ -93,8 +93,11 @@ void main() async {
 
   container.read(appStateProvider);
   container.read(wardriveProvider);
-  container.read(bleManagerProvider).classifyDetector = (d) =>
-      detectorHitOf(container.read(deviceRegistryProvider).explain(d), container.read(detectorSigMaskProvider));
+  container.read(bleManagerProvider).classifyDetector = (d) {
+    final reg = container.read(deviceRegistryProvider);
+    final dev = reg.explain(d);
+    return detectorHitOf(dev, container.read(detectorSigMaskProvider), evidenceOf: (s) => reg.evidenceOf(dev, s));
+  };
   container.read(deviceRegistryProvider);
   if (const int.fromEnvironment('BENCH') == 0) container.read(captureRecorderProvider);
   container.read(probeStoreProvider);

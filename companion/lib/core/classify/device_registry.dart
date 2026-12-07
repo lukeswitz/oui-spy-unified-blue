@@ -1064,6 +1064,8 @@ class DeviceRegistry extends ChangeNotifier {
     _rev++;
   }
 
+  int evidenceOf(ClassifiedDevice d, Signature s) => _engine?.evidenceOf(s, d.obs) ?? 0;
+
   /// Classify one detection for the detail view; live entry if present, else on the fly. No state change.
   ClassifiedDevice explain(Detection d) {
     final o = observationFromDetection(d);

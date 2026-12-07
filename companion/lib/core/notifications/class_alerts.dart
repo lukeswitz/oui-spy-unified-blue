@@ -81,11 +81,14 @@ int? detectorBitOf(Signature s) =>
       _ => null,
     };
 
-({String method, String description})? detectorHitOf(ClassifiedDevice d, int sigMask) {
+({String method, String description, int evidence})? detectorHitOf(ClassifiedDevice d, int sigMask,
+    {int Function(Signature s)? evidenceOf}) {
   for (final s in d.signatures) {
     if (isFlockSignature(s)) continue;
     final bit = detectorBitOf(s);
-    if (bit != null && sigMask & bit != 0) return (method: detectorMethodsByBit[bit]!.first, description: s.name);
+    if (bit != null && sigMask & bit != 0) {
+      return (method: detectorMethodsByBit[bit]!.first, description: s.name, evidence: evidenceOf?.call(s) ?? 0);
+    }
   }
   return null;
 }

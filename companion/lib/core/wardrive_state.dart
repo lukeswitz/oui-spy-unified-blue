@@ -36,6 +36,7 @@ import 'package:oui_spy/core/models/session.dart';
 import 'package:oui_spy/core/notifications/live_activity_service.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/core/notifications/notification_service.dart';
+import 'package:oui_spy/core/detector_evidence.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:path_provider/path_provider.dart';
@@ -889,6 +890,7 @@ class WardriveController extends ChangeNotifier {
       detector: DetectorExtension(
         filterDescription: hit.description.isEmpty ? null : hit.description,
         isFullMac: hit.isFullMac,
+        evidence: hit.byName ? evName : (hit.isFullMac ? evFullMac : evMacPrefix),
       ),
     ));
   }

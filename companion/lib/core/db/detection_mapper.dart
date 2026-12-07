@@ -95,6 +95,7 @@ Map<String, Object?> detectionExt(Detection d) {
     if (d.nodeId.isNotEmpty && d.nodeId != 'default') 'boardNodeId': d.nodeId,
     if (detectionClientAp[d] != null) 'clientAp': detectionClientAp[d],
     if (x != null) 'detectorConfidence': x.confidence,
+    if (x != null && x.evidence != 0) 'detectorEvidence': x.evidence,
     if (o != null) ...{
       'odidSelfId': o.selfId,
       'odidAltitudeBaro': o.altitudeBaro,
@@ -220,6 +221,7 @@ Detection detectionFromDbRow(Map<String, dynamic> row) {
             filterDescription: row['filterDescription'] as String?,
             isFullMac: (row['isFullMac'] as bool?) ?? false,
             confidence: (ext['detectorConfidence'] as int?) ?? 0,
+            evidence: (ext['detectorEvidence'] as int?) ?? 0,
           )
         : null,
   );

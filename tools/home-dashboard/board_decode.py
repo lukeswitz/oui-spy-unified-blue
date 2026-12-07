@@ -110,6 +110,7 @@ def decode_detection(data):
     elif engine == "detector":
         d["desc"] = _cstr(ext, 1, 32) if len(ext) > 1 else ""
         d["confidence"] = ext[33] if len(ext) > 33 else 0
+        d["evidence"] = ext[34] if len(ext) > 34 else 0
     elif engine == "wardrive":
         client = d["method"] == "wifi_client" and len(ext) > 55
         e = ext[:55] if client else ext
