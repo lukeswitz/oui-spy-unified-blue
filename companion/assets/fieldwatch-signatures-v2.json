@@ -20511,110 +20511,6 @@
                     "enabled": true
                 },
                 {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR*-???",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR900*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR1100*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR1700*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR600*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR600C*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR650*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR950*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "IBR200*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "R1900*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "R2100*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "R2105*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
-                    "kind": "NAME_GLOB",
-                    "text": "R920*",
-                    "companyId": 0,
-                    "dataPrefixHex": "",
-                    "radio": "WIFI",
-                    "enabled": true
-                },
-                {
                     "kind": "OUI",
                     "text": "00:30:44",
                     "companyId": 0,
@@ -20635,10 +20531,40 @@
             "peerWindowSec": 60,
             "clusterByOui": false,
             "sequentialMac": false,
-            "notes": "Cradlepoint vehicle router (IBR / R-series). Common in police, EMS, utilities, and commercial fleets. Hidden SSIDs still hit on the board vendor.",
-            "attentionNote": "Ericsson Cradlepoint vehicle router (IBR / R-series). Common in US police and public-safety fleets; also utilities, EMS, and commercial fleet. Hidden or renamed SSIDs still hit on the CradlePoint IEEE OUI. Pattern match, not that agency or that car. Look with your eyes.",
+            "notes": "Cradlepoint cellular router by vendor or name. Businesses, kiosks and fleets. In-vehicle model names (IBR / R-series) match Cradlepoint vehicle router instead.",
+            "attentionNote": "Ericsson Cradlepoint cellular router. Used by businesses, utilities, transit and public-safety fleets. Pattern match, not that agency or that car. Look with your eyes.",
             "builtIn": true,
             "kind": "ISP"
+        },
+        {
+            "id": "fleet-cradlepoint-vehicle",
+            "name": "Cradlepoint vehicle router",
+            "enabled": true,
+            "matchAny": true,
+            "colorIndex": 7,
+            "rules": [
+                {"kind": "NAME_GLOB", "text": "IBR*-???", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "IBR900*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "IBR1100*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "IBR1700*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "IBR600*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "IBR600C*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "IBR650*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "IBR950*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "IBR200*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "R1900*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "R2100*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "R2105*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true},
+                {"kind": "NAME_GLOB", "text": "R920*", "companyId": 0, "dataPrefixHex": "", "radio": "WIFI", "enabled": true}
+            ],
+            "minPeers": 0,
+            "peerWindowSec": 60,
+            "clusterByOui": false,
+            "sequentialMac": false,
+            "notes": "Cradlepoint in-vehicle router (IBR / R-series default network name). Common in police, fire and EMS fleets; also transit, school buses, utilities and commercial fleets.",
+            "attentionNote": "Ericsson Cradlepoint in-vehicle router (IBR / R-series). Common in US police, fire and EMS vehicles, also buses and utility trucks. Pattern match, not that agency or that car. Look with your eyes.",
+            "builtIn": true,
+            "kind": "LAW_ENFORCEMENT"
         },
         {
             "id": "fleet-crazyflie",

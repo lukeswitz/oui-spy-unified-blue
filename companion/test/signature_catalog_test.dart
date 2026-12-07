@@ -45,7 +45,7 @@ void main() {
   });
 
   test('catalog parses with expected stock rows', () {
-    expect(sigs.length, 314);
+    expect(sigs.length, 315);
     final ray = byId['fleet-rayneo']!;
     expect(ray.matchAny, isFalse);
     expect(ray.rules.length, 2);

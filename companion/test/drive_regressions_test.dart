@@ -120,5 +120,20 @@ void main() {
       final sig = engine.signatures.firstWhere((s) => s.id == 'fleet-cradlepoint');
       expect(sig.kind, SignatureClass.isp);
     });
+
+    test('Cradlepoint in-vehicle models are public safety; other Cradlepoint stays a router', () {
+      Observation wifi(String ssid) => Observation(
+          key: 'WIFI:00:30:44:00:00:01', kind: RadioKind.wifi, mac: '00:30:44:00:00:01', name: ssid, isAp: true);
+      final vehicle = engine.signatures.firstWhere((s) => s.id == 'fleet-cradlepoint-vehicle');
+      expect(vehicle.kind, SignatureClass.lawEnforcement);
+      for (final ssid in ['R1900-abc', 'R1900-abc-5g', 'IBR900-1a2', 'IBR1700-3c4']) {
+        expect(hits(wifi(ssid)), contains('fleet-cradlepoint-vehicle'), reason: ssid);
+        expect(hits(wifi(ssid)), isNot(contains('fleet-cradlepoint')), reason: ssid);
+      }
+      for (final ssid in ['E110-abc', '', 'Cradlepoint-Office']) {
+        expect(hits(wifi(ssid)), contains('fleet-cradlepoint'), reason: ssid);
+        expect(hits(wifi(ssid)), isNot(contains('fleet-cradlepoint-vehicle')), reason: ssid);
+      }
+    });
   });
 }

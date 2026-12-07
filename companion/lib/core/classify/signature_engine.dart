@@ -467,6 +467,7 @@ class SignatureEngine {
     }
     if (hits.contains('fleet-osmo') || hits.contains('fleet-dji-power')) hits.remove('fleet-dji');
     if (hits.contains('fleet-meraki')) hits.remove('fleet-cisco');
+    if (hits.contains('fleet-cradlepoint-vehicle')) hits.remove('fleet-cradlepoint');
     if (hits.contains('fleet-polar')) hits.remove('fleet-gopro');
     if (hits.contains('fleet-airtag') &&
         !containsWord(_lowerName(o.name), 'airtag') &&
