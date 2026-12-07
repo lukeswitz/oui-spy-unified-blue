@@ -1,8 +1,11 @@
 // Copyright (c) 2026 Luke Switzer
 // SPDX-License-Identifier: MIT
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oui_spy/core/watchlist_state.dart';
@@ -10,6 +13,21 @@ import 'package:oui_spy/features/engines/detection_rules.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:oui_spy/widgets/command_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _realFonts() async {
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  for (final (family, files) in [
+    ('Inter', ['assets/fonts/Inter-Regular.ttf', 'assets/fonts/Inter-Medium.ttf', 'assets/fonts/Inter-SemiBold.ttf']),
+    ('JetBrainsMono', ['assets/fonts/JetBrainsMono-Regular.ttf', 'assets/fonts/JetBrainsMono-Medium.ttf']),
+    ('MaterialIcons', [if (flutterRoot != null) '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']),
+  ]) {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      if (File(f).existsSync()) loader.addFont(Future.value(ByteData.sublistView(File(f).readAsBytesSync())));
+    }
+    await loader.load();
+  }
+}
 
 Widget _host(Widget child, {double width = 360}) => ProviderScope(
       child: MaterialApp(
@@ -53,6 +71,35 @@ void main() {
       final title = find.byKey(const Key('command-header-title'));
       final p = tester.renderObject<RenderParagraph>(find.descendant(of: title, matching: find.byType(RichText)));
       expect(p.didExceedMaxLines, w < 393 ? anything : isFalse);
+    });
+  }
+
+  for (final w in [393.0, 402.0]) {
+    testWidgets('ALERTS title is not cut off with seven actions at $w wide', (tester) async {
+      await _realFonts();
+      await tester.pumpWidget(_host(
+        CommandHeader(
+          title: 'ALERTS',
+          count: '1234',
+          actions: [
+            for (final i in [
+              Icons.done_all,
+              Icons.volume_up_outlined,
+              Icons.filter_alt,
+              Icons.arrow_downward,
+              Icons.sensors,
+              Icons.folder_open,
+              Icons.more_vert,
+            ])
+              CommandBarAction(icon: i, label: '$i', onTap: () {}),
+          ],
+        ),
+        width: w,
+      ));
+      expect(tester.takeException(), isNull);
+      final title = find.byKey(const Key('command-header-title'));
+      final p = tester.renderObject<RenderParagraph>(find.descendant(of: title, matching: find.byType(RichText)));
+      expect(p.didExceedMaxLines, isFalse);
     });
   }
 
