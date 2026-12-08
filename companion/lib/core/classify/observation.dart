@@ -216,6 +216,16 @@ Set<String> uuidAliases(String raw) {
   return out;
 }
 
+String? scanFilterUuid(String raw) {
+  final hex = raw.replaceAll('-', '').toUpperCase();
+  if (!RegExp(r'^[0-9A-F]+$').hasMatch(hex)) return null;
+  if (hex.length == 4 || hex.length == 8) return hex;
+  if (hex.length != 32) return null;
+  if (hex.startsWith('0000') && hex.endsWith('00001000800000805F9B34FB')) return hex.substring(4, 8);
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
+      '${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
 int? uuid16(String uuid) {
   final hex = hexOnly(uuid);
   if (hex.length == 4) return int.tryParse(hex, radix: 16);

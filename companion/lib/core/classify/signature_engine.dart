@@ -327,6 +327,13 @@ class SignatureEngine {
   final _vendorIe = <String, List<int>>{};
   final _longOui = <_LongOui>[];
   late final Map<String, Signature> byId = {for (final s in signatures) s.id: s};
+  late final Set<String> serviceUuidFilter = {
+    for (final s in signatures)
+      if (s.enabled)
+        for (final r in s.rules)
+          if (r.enabled && r.kind == RuleKind.serviceUuid)
+            ?scanFilterUuid(r.text),
+  };
 
   SignatureEngine(this.signatures) {
     for (final sig in signatures) {

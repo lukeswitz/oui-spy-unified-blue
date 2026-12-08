@@ -21,6 +21,7 @@
 		EB4C06072FB49A700021C9C9 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB4C06062FB49A700021C9C9 /* SwiftUI.framework */; };
 		EB4C06182FB49A710021C9C9 /* OuiSpyLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EB4C06032FB49A700021C9C9 /* OuiSpyLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EB4C06282FB49C9E0021C9C9 /* LiveActivityHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB4C06272FB49C9E0021C9C9 /* LiveActivityHandler.swift */; };
+		EB4C062A2FB49C9E0021C9C9 /* PhoneScanChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB4C06292FB49C9E0021C9C9 /* PhoneScanChannel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -93,6 +94,7 @@
 		EB4C06042FB49A700021C9C9 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		EB4C06062FB49A700021C9C9 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		EB4C06272FB49C9E0021C9C9 /* LiveActivityHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityHandler.swift; sourceTree = "<group>"; };
+		EB4C06292FB49C9E0021C9C9 /* PhoneScanChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneScanChannel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -223,6 +225,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				EB4C06272FB49C9E0021C9C9 /* LiveActivityHandler.swift */,
+				EB4C06292FB49C9E0021C9C9 /* PhoneScanChannel.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -507,6 +510,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				EB4C06282FB49C9E0021C9C9 /* LiveActivityHandler.swift in Sources */,
+				EB4C062A2FB49C9E0021C9C9 /* PhoneScanChannel.swift in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

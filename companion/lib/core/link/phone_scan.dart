@@ -21,6 +21,13 @@ class NativePhoneScan {
 
   static Future<void> stop() => _method.invokeMethod<void>('stop');
 
+  static Future<bool> startFiltered(List<String> services) async =>
+      await _method.invokeMethod<bool>('startFiltered', {'services': services}) ?? false;
+
+  static const _lockEvents = EventChannel('ouispy/phone_scan/lock');
+
+  static Stream<bool> get lockState => _lockEvents.receiveBroadcastStream().map((e) => e as bool);
+
   static const _nanEvents = EventChannel('ouispy/phone_scan/nan');
 
   static Stream<({int peer, List<int> ssi})> get nanResults => _nanEvents

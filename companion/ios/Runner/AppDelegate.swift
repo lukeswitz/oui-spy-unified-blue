@@ -8,6 +8,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var liveActivityHandler: AnyObject?
+  private var phoneScanChannel: PhoneScanChannel?
 
   override func application(
     _ application: UIApplication,
@@ -38,6 +39,12 @@ import UIKit
     // Register Live Activity platform channel
     if let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "LiveActivityHandler")?.messenger() {
       registerLiveActivityChannel(messenger: messenger)
+    }
+
+    if let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "PhoneScanChannel")?.messenger() {
+      let handler = PhoneScanChannel()
+      handler.register(with: messenger)
+      phoneScanChannel = handler
     }
   }
 

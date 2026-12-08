@@ -185,6 +185,18 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
         notifyListeners();
       });
     }
+    if (Platform.isIOS) {
+      _nativeSub = NativePhoneScan.results.listen((r) => _onResults([r]), onError: (Object e) {
+        DebugLog.log('CLASSIFY: locked phone scan error: $e');
+        _lockedScanOn = false;
+      });
+      _lockSub = NativePhoneScan.lockState.listen((locked) {
+        if (locked == _locked) return;
+        _locked = locked;
+        DebugLog.log('CLASSIFY: phone ${locked ? 'locked' : 'unlocked'}');
+        unawaited(_syncLockedScan());
+      }, onError: (Object e) => DebugLog.log('CLASSIFY: lock state error: $e'));
+    }
     _adapterSub = FlutterBluePlus.adapterState.listen((s) {
       if (s != BluetoothAdapterState.on) _nativeOn = false;
       if (s == BluetoothAdapterState.on) {
@@ -232,6 +244,32 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
         : Timer(Duration(milliseconds: duty.on), () {
             if (_foxTarget == null) _stopOwn();
           });
+  }
+
+  List<String> Function()? lockedServices;
+  StreamSubscription<bool>? _lockSub;
+  bool _locked = false;
+  bool _lockedScanOn = false;
+
+  Future<void> _syncLockedScan() async {
+    var want = _locked && scanning && _foxTarget == null && !_linkBusy && radioMask & 0x02 != 0;
+    final services = want ? (lockedServices?.call() ?? const <String>[]) : const <String>[];
+    want = want && services.isNotEmpty;
+    if (want == _lockedScanOn) return;
+    _lockedScanOn = want;
+    try {
+      if (want) {
+        final ok = await NativePhoneScan.startFiltered(services);
+        DebugLog.log('CLASSIFY: locked phone scan ${ok ? 'on' : 'refused'}, ${services.length} service UUIDs');
+        if (!ok) _lockedScanOn = false;
+      } else {
+        await NativePhoneScan.stop();
+        DebugLog.log('CLASSIFY: locked phone scan off');
+      }
+    } on Exception catch (e) {
+      _lockedScanOn = false;
+      DebugLog.log('CLASSIFY: locked phone scan failed: $e');
+    }
   }
 
   StreamSubscription<ScanResult>? _nativeSub;
@@ -306,6 +344,7 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
     } else {
       _kick();
     }
+    unawaited(_syncLockedScan());
   }
 
   void setBoardAllows(bool allow) {
@@ -338,6 +377,7 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
     }
     if (_foxTarget != null && canScanWifi) _wifiStart();
     unawaited(_nanSync(scanning && canScanWifi && radioMask & 0x01 != 0 && !rxOnly));
+    unawaited(_syncLockedScan());
     notifyListeners();
   }
 
@@ -613,6 +653,7 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
     });
     if (canScanWifi) _wifiStart();
     _foxScan();
+    unawaited(_syncLockedScan());
   }
 
   bool _foxStarting = false;
@@ -815,6 +856,8 @@ class PhoneBleSource extends ObservationSource with ChangeNotifier {
     _foxLostTimer?.cancel();
     _sub?.cancel();
     _nativeSub?.cancel();
+    _lockSub?.cancel();
+    if (_lockedScanOn) unawaited(NativePhoneScan.stop());
     _adapterSub?.cancel();
     _busySub?.cancel();
     _out.close();
@@ -949,6 +992,11 @@ class DeviceRegistry extends ChangeNotifier {
   int get count => _devices.length;
   int get rev => _rev;
   bool get ready => _engine != null;
+
+  List<String> get lockedScanServices => {
+        ...?_engine?.serviceUuidFilter,
+        for (final id in BtSigRegistry.memberUuids.keys) id.toRadixString(16).padLeft(4, '0').toUpperCase(),
+      }.toList();
   List<GpsSample> get path => List.unmodifiable(_path);
 
   Future<void> loadCatalog() async {
@@ -1172,7 +1220,7 @@ class DeviceRegistry extends ChangeNotifier {
   }
 }
 
-final phoneBleSourceProvider = ChangeNotifierProvider<PhoneBleSource>((ref) {
+final ChangeNotifierProvider<PhoneBleSource> phoneBleSourceProvider = ChangeNotifierProvider<PhoneBleSource>((ref) {
   final gps = ref.read(gpsProvider);
   final src = PhoneBleSource(here: () {
     final p = gps.recentPosition();
@@ -1184,6 +1232,7 @@ final phoneBleSourceProvider = ChangeNotifierProvider<PhoneBleSource>((ref) {
   src.onNanOdid = ref.read(bleManagerProvider).addPhoneNanOdid;
   src.onWifi = ref.read(bleManagerProvider).addPhoneWifiDetection;
   src.onFoxRssi = ref.read(bleManagerProvider).addPhoneFoxRssi;
+  src.lockedServices = () => ref.read(deviceRegistryProvider).lockedScanServices;
   src.setRxOnly(ref.read(rxOnlyProvider));
   ref.listen<bool?>(rxOnlyProvider, (_, on) => src.setRxOnly(on));
   final ble = ref.read(bleManagerProvider);
