@@ -78,6 +78,16 @@ const List<DetectorSignature> detectorSignatures = [
       'Drones broadcasting Remote ID over BLE (service 0xFFFA) and DJI drones, controllers and Osmo cameras (CID 0x08AA). Teal drones by Wi-Fi address prefix (suspected)'),
 ];
 
+IconData? detectorMethodIcon(String method) {
+  for (final e in detectorMethodsByBit.entries) {
+    if (!e.value.contains(method)) continue;
+    for (final s in detectorSignatures) {
+      if (s.bit == e.key) return s.icon;
+    }
+  }
+  return null;
+}
+
 class DetectorSigMaskNotifier extends StateNotifier<int> {
   DetectorSigMaskNotifier() : super(0) {
     _load();

@@ -18,6 +18,7 @@ import 'package:oui_spy/core/db/app_database.dart' hide Detection;
 import 'package:oui_spy/core/db/detection_mapper.dart';
 import 'package:oui_spy/core/classify/signature_engine.dart';
 import 'package:oui_spy/core/classify/class_style.dart';
+import 'package:oui_spy/core/detector_signatures.dart';
 import 'package:oui_spy/core/ble/ble_manager.dart';
 import 'package:oui_spy/core/link/wifi_adapter_controller.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
@@ -2009,7 +2010,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
                   alignment: Alignment.center,
                   child: Icon(
                     isDetector
-                        ? Icons.radar
+                        ? detectorMethodIcon(d.method) ?? Icons.radar
                         : OuiLookupService.isLawEnforcement(d.macAddress)
                             ? Icons.local_police
                             : classPin
