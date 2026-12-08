@@ -291,6 +291,7 @@ Each hit is placed where you heard it. A number is how many hits share that spot
 </ol>
 
 - A drone shows its flight path and pilot.
+- A detector hit's pin shows what was found, such as a car for a vehicle or a police badge for duty gear.
 - Tap a cluster to list its devices.
 - More in [Map and drones](#map-and-drones).
 
@@ -355,6 +356,7 @@ The phone scans with its own radios, with or without a board. Start it with **Us
   - With no board, the **Drone** button reads **BLE DRONE** and shows a Bluetooth mark. An iPhone can't scan Wi-Fi, so it misses drones that send Remote ID only over Wi-Fi, such as DJI. Connect a board to catch those.
   - iOS hides MAC addresses, so iPhone hits are left out of the WiGLE CSV.
   - Nearby Apple devices show as *Possibly Apple, hidden by iOS*. The app briefly connects to read the model (such as `Watch6,1`). It never does this to your boards.
+  - While the phone is locked with the screen off, iOS only reports devices that advertise a Bluetooth service the app asks for, and each one only once. The app asks for every service in its signatures plus the services Bluetooth assigns to member companies. The phone misses other devices until you unlock it.
 
 <sub>[Back to contents](#contents)</sub>
 
@@ -657,6 +659,7 @@ Devices you want the Detector engine to catch. Settings â†’ Detection & Alerts â
 - Other devices don't send a position, so they can't trigger a zone.
 - **Hide it** zone: hides detections and stops scanning there during a session.
 - Tap a zone to rename it, turn it off, pick what it alerts on, or delete it.
+- Zones can overlap. Tapping where they overlap opens the smallest one.
 - The [home dashboard](#home-dashboard) has its own zones: press **Zones** on its map.
 
 <sub>[Back to contents](#contents)</sub>
