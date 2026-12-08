@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,6 +45,7 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
   List<Geofence> _geofences = [];
   bool _loaded = false;
   bool _howTo = false;
+  double? _labelZoom;
 
   @override
   void initState() {
@@ -106,12 +108,11 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
     } else if (_mode == _DrawMode.polygon) {
       setState(() => _polyPoints.add(point));
     } else if (_mode == _DrawMode.none) {
-      for (final g in _geofences) {
-        if (geofenceContains(g, point.latitude, point.longitude)) {
-          _openZone(g);
-          return;
-        }
-      }
+      final hits = [
+        for (final g in _geofences)
+          if (geofenceContains(g, point.latitude, point.longitude)) g,
+      ]..sort((a, b) => zoneAreaM2(a).compareTo(zoneAreaM2(b)));
+      if (hits.isNotEmpty) _openZone(hits.first);
     }
   }
 
@@ -237,6 +238,10 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                 initialZoom: 15,
                 backgroundColor: mapStyle.isDark ? Colors.black : Colors.white,
                 onTap: _onMapTap,
+                onMapReady: () => setState(() => _labelZoom = _mapController.camera.zoom),
+                onPositionChanged: (camera, _) {
+                  if ((camera.zoom - (_labelZoom ?? -1)).abs() > 0.01) setState(() => _labelZoom = camera.zoom);
+                },
               ),
               children: [
                 mapTileLayer(mapStyle),
@@ -371,17 +376,32 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       }
     }
 
+    final labeled = [
+      for (final g in _geofences)
+        if (g.centerLat != null && g.centerLon != null) g,
+    ];
+    final anchors = [for (final g in labeled) LatLng(g.centerLat!, g.centerLon!)];
+    final zoom = _labelZoom;
+    final labelPoints = zoom == null
+        ? anchors
+        : spreadZoneLabels(
+            anchors,
+            project: (p) => _mapController.camera.crs.latLngToPoint(p, zoom),
+            unproject: (p) => _mapController.camera.crs.pointToLatLng(p, zoom),
+          );
+
     return [
       if (circles.isNotEmpty) CircleLayer(circles: circles),
       if (polygons.isNotEmpty) PolygonLayer(polygons: polygons),
       MarkerLayer(markers: [
-        for (final g in _geofences)
-          if (g.centerLat != null && g.centerLon != null)
+        for (final (i, g) in labeled.indexed)
             Marker(
-              point: LatLng(g.centerLat!, g.centerLon!),
-              width: 140,
+              point: labelPoints[i],
+              width: zoneLabelWidth,
               height: 26,
-              child: GestureDetector(
+              child: IgnorePointer(
+               ignoring: _mode != _DrawMode.none,
+               child: GestureDetector(
                 onTap: () => _openZone(g),
                 child: Center(
                   child: Container(
@@ -404,6 +424,7 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                     ),
                   ),
                 ),
+               ),
               ),
             ),
       ]),
@@ -474,6 +495,59 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
 
     return layers;
   }
+}
+
+const zoneLabelWidth = 140.0;
+const zoneLabelStep = 28.0;
+
+List<LatLng> spreadZoneLabels(
+  List<LatLng> anchors, {
+  required Point<double> Function(LatLng) project,
+  required LatLng Function(Point<double>) unproject,
+}) {
+  final placed = <Point<double>>[];
+  final out = <LatLng>[];
+  for (final a in anchors) {
+    final p = project(a);
+    var y = p.y;
+    var moved = true;
+    while (moved) {
+      moved = false;
+      for (final q in placed) {
+        if ((q.x - p.x).abs() < zoneLabelWidth && (q.y - y).abs() < zoneLabelStep) {
+          y = q.y + zoneLabelStep;
+          moved = true;
+        }
+      }
+    }
+    final at = Point(p.x, y);
+    placed.add(at);
+    out.add(y == p.y ? a : unproject(at));
+  }
+  return out;
+}
+
+double zoneAreaM2(Geofence g) {
+  if (g.zoneType == 'polygon' && g.polygonJson != null) {
+    try {
+      final pts = (jsonDecode(g.polygonJson!) as List).cast<Map<String, dynamic>>();
+      if (pts.length < 3) return double.infinity;
+      final lat0 = (pts.first['lat'] as num).toDouble() * pi / 180;
+      double x(Map<String, dynamic> p) => (p['lon'] as num).toDouble() * 111320.0 * cos(lat0);
+      double y(Map<String, dynamic> p) => (p['lat'] as num).toDouble() * 110540.0;
+      var s = 0.0;
+      for (var i = 0; i < pts.length; i++) {
+        final a = pts[i];
+        final b = pts[(i + 1) % pts.length];
+        s += x(a) * y(b) - x(b) * y(a);
+      }
+      return s.abs() / 2;
+    } on FormatException {
+      return double.infinity;
+    }
+  }
+  final r = g.radiusM ?? 0;
+  return pi * r * r;
 }
 
 String zoneSummary(Geofence g) {
@@ -1092,7 +1166,6 @@ class _GeofenceRow extends StatelessWidget {
                     fontSize: 13, fontWeight: FontWeight.w600,
                   )),
                   Text('${hide ? 'Hide' : 'Alert'} · $shape', style: TextStyle(color: t.textSecondary, fontSize: 11)),
-                  Text(zoneSummary(g), style: TextStyle(color: t.textDim, fontSize: 11)),
                 ],
               ),
             ),
