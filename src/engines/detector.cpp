@@ -446,7 +446,7 @@ static void extDesc(const ExtRule& r, char* out, size_t n) {
     }
 }
 
-static uint8_t IRAM_ATTR extEvidence(const ExtRule& r) {
+static uint8_t extEvidence(const ExtRule& r) {
     switch (r.type) {
         case DET_RULE_NAME_CONTAINS:
         case DET_RULE_NAME_PREFIX:
@@ -1291,7 +1291,8 @@ static void WIFI_RX_ATTR detectorRulesWifiISR(const uint8_t* p, int len, int rss
     if (!r || wifiSigDedupISR.check(&p[10])) return;
     char desc[32];
     extDesc(*r, desc, sizeof(desc));
-    pushApSigISR(&p[10], rssi, channel, METHOD_DET_WIFI_WATCH, DET_CONF_HIGH, desc, extEvidence(*r));
+    pushApSigISR(&p[10], rssi, channel, METHOD_DET_WIFI_WATCH, DET_CONF_HIGH, desc,
+                 r->len == 6 ? DET_EV_FULL_MAC : DET_EV_MAC_PREFIX);
 }
 
 static bool IRAM_ATTR detectorSigFrameISR(const uint8_t* p, int len, int rssi, uint8_t channel) {
