@@ -1,7 +1,5 @@
 # OUI-APEX v0.7.0
 
-There's a lot in this one: 502 commits since v0.6.1 came out on October 3. The app and the firmware are both version 0.7.0.
-
 Here's what changed the most:
 
 - Your phone can scan by itself now, with no board. See [Your phone scans on its own](#your-phone-scans-on-its-own).
