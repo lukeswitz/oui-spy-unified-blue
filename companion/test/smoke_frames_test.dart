@@ -96,4 +96,23 @@ void main() {
     expect(ok.vertSpeed, -62);
     expect(ok.locTimestamp, 36000);
   });
+
+  test('demo board engine status decodes and follows engine writes', () async {
+    final c = smokeEngineControl();
+    var st = BleProtocol.decodeEngineStatus(await c.read());
+    expect(st.states.length, Engine.firmwareCount);
+    expect(commandedEngineMask(st.states), 0);
+    expect(st.available, (1 << Engine.firmwareCount) - 1);
+
+    await c.write(BleProtocol.encodeEngineControl(engine: Engine.skySpy, enable: true));
+    await c.write(BleProtocol.encodeEngineControl(engine: Engine.bleSniff, enable: true));
+    st = BleProtocol.decodeEngineStatus(await c.read());
+    expect(commandedEngineMask(st.states), Engine.skySpy.bitmask | Engine.bleSniff.bitmask);
+    expect(st.active, Engine.skySpy.bitmask | Engine.bleSniff.bitmask);
+
+    await c.write(BleProtocol.encodeDisableAll());
+    st = BleProtocol.decodeEngineStatus(await c.read());
+    expect(commandedEngineMask(st.states), 0);
+    expect(st.active, 0);
+  });
 }

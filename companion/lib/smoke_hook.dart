@@ -212,7 +212,7 @@ void _showDemoMesh(ProviderContainer container) {
     deviceInfo: _DemoCharacteristic(GattUuids.deviceInfo, utf8.encode('0.7.0\x00OUISPY-0A0B\x00xiao_s3\x00mgr\x00187392\x0042')),
     wifiConfig: _DemoCharacteristic(GattUuids.wifiConfig, [1, 1, 192, 0, 2, 10, 256 - 58, 9, ...utf8.encode('MyNetwork'), 1]),
     systemControl: _DemoCharacteristic(GattUuids.systemControl, const [], onWrite: (v) => _demoSystemWrite(ble, v)),
-    engineControl: _DemoCharacteristic(GattUuids.engineControl, const []),
+    engineControl: smokeEngineControl(),
     detectorConfig: _DemoCharacteristic(GattUuids.detectorConfig, const []),
     gpsReceive: _DemoCharacteristic(GattUuids.gpsReceive, _demoGpsStatus(here?.latitude ?? 51.4779, here?.longitude ?? -0.0015)),
   );
@@ -359,6 +359,29 @@ class _DemoMeshFwLink implements MeshFwLink {
   Future<void> abortStage() async => _stopped = true;
   @override
   Future<void> status() async {}
+}
+
+LinkCharacteristic smokeEngineControl() {
+  const n = Engine.firmwareCount;
+  final s = List<int>.filled(2 + n + 2, 0);
+  s[0] = 0xff;
+  s[2 + n] = (1 << (n - 8)) - 1;
+  void set(int i, bool on) {
+    s[2 + i] = (on ? EngineState.scanning : EngineState.disabled).index;
+    final (at, bit) = i < 8 ? (1, i) : (3 + n, i - 8);
+    s[at] = on ? s[at] | (1 << bit) : s[at] & ~(1 << bit);
+  }
+
+  return _DemoCharacteristic(GattUuids.engineControl, s, onWrite: (v) {
+    if (v.length < 2) return;
+    if (v[0] == 0x0F) {
+      for (var i = 0; i < n; i++) {
+        set(i, false);
+      }
+    } else if (v[0] <= 1 && v[1] < n) {
+      set(v[1], v[0] == 1);
+    }
+  });
 }
 
 class _DemoCharacteristic implements LinkCharacteristic {
