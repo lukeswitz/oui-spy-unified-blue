@@ -1,5 +1,24 @@
 [
   {
+    "version": "0.7.0",
+    "ref": "3616579da47f91db3f55084b54a252a3df4dbf10",
+    "targets": [
+      "node-xiao_s3",
+      "node-s3_devkitc",
+      "node-xiao_c5",
+      "node-tdongle_s3",
+      "node-tdongle_c5",
+      "node-stickc",
+      "node-stickc_plus",
+      "node-stickc_plus2",
+      "mgr-xiao_s3",
+      "mgr-s3_devkitc",
+      "mgr-xiao_c3",
+      "mgr-wroom",
+      "mgr-xiao_c5"
+    ]
+  },
+  {
     "version": "0.6.1",
     "ref": "d31a53a1e77c5353c09a29db6d72ef073a59de19",
     "targets": [
