@@ -857,23 +857,11 @@ class _WdgwarsSectionState extends ConsumerState<_WdgwarsSection> {
   final _keyController = TextEditingController();
   bool _obscureKey = true;
   bool _testing = false;
-  int? _flockCams;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadFlockCams();
-  }
 
   @override
   void dispose() {
     _keyController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadFlockCams() async {
-    final n = await ref.read(databaseProvider).flockMacCountAll();
-    if (mounted) setState(() => _flockCams = n);
   }
 
   @override
@@ -930,16 +918,13 @@ class _WdgwarsSectionState extends ConsumerState<_WdgwarsSection> {
           const SizedBox(height: 12),
 
           if (w.isLoggedIn) ...[
-            _WdgwarsStatsCard(stats: w.stats, flockCams: _flockCams),
+            _WdgwarsStatsCard(stats: w.stats),
             const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () {
-                      ref.read(wdgwarsProvider).refreshStats();
-                      _loadFlockCams();
-                    },
+                    onPressed: () => ref.read(wdgwarsProvider).refreshStats(),
                     icon: const Icon(Icons.refresh, size: 14),
                     label: const Text('REFRESH', style: TextStyle(fontSize: 10, letterSpacing: 1)),
                     style: OutlinedButton.styleFrom(
@@ -1107,9 +1092,8 @@ class _WdgwarsSectionState extends ConsumerState<_WdgwarsSection> {
 }
 
 class _WdgwarsStatsCard extends StatelessWidget {
-  const _WdgwarsStatsCard({this.stats, this.flockCams});
+  const _WdgwarsStatsCard({this.stats});
   final WdgwarsUserStats? stats;
-  final int? flockCams;
 
   @override
   Widget build(BuildContext context) {
@@ -1279,25 +1263,30 @@ class _WdgwarsStatsCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (flockCams != null) ...[
+              if (s.uploads > 0) ...[
                 const SizedBox(width: 8),
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     decoration: BoxDecoration(
-                      color: AppTheme.flockWifi.withValues(alpha: 0.06),
+                      color: AppTheme.wdgwarsAlt.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(AppRadius.control),
                     ),
                     child: Column(
                       children: [
-                        Text(_fmt(flockCams!), style: TextStyle(
-                          color: AppTheme.flockWifi, fontSize: 18,
+                        Text(_fmt(s.uploads), style: TextStyle(
+                          color: AppTheme.wdgwarsAlt, fontSize: 18,
                           fontWeight: FontWeight.w700, fontFamily: AppTheme.mono,
                         )),
-                        Text('FLOCK CAMS (LOCAL)', style: TextStyle(
-                          color: t.textDim, fontSize: 8,
-                          fontWeight: FontWeight.w600, letterSpacing: 1,
-                        )),
+                        Text(
+                          s.lastUpload == null
+                              ? 'UPLOADS'
+                              : 'UPLOADS · LAST ${AppTime.dateTimeShort(s.lastUpload!)}',
+                          style: TextStyle(
+                            color: t.textDim, fontSize: 8,
+                            fontWeight: FontWeight.w600, letterSpacing: 1,
+                          ),
+                        ),
                       ],
                     ),
                   ),

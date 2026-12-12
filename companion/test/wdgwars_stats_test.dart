@@ -66,6 +66,19 @@ void main() {
     expect(s.dailyCap, 500000);
   });
 
+  test('uploads sum every API key and keep the newest last_upload', () {
+    final s = WdgwarsUserStats.fromJson(me(overrides: {
+      'devices': [
+        {'device_name': 'key-a', 'uploads': 2, 'last_upload': '2026-01-02 03:04:05.000001+00'},
+        {'device_name': 'key-b', 'uploads': 3, 'last_upload': '2026-02-01 00:00:00.5+00'},
+      ],
+    }));
+    expect(s.uploads, 5);
+    expect(s.lastUpload, DateTime.utc(2026, 2, 1, 0, 0, 0, 500).toLocal());
+    expect(WdgwarsUserStats.fromJson(me()).uploads, 0);
+    expect(WdgwarsUserStats.fromJson(me()).lastUpload, isNull);
+  });
+
   test('unranked account yields a null rank so the badge stays hidden', () {
     expect(WdgwarsUserStats.fromJson(me()).rank, isNull);
     expect(

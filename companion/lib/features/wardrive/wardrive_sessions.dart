@@ -805,11 +805,11 @@ class _CompletedSessionBarState extends ConsumerState<_CompletedSessionBar> {
     if (!await _confirmWdgwarsUpload(context)) return;
     if (!context.mounted) return;
     final wdg = wRef.read(wdgwarsProvider);
+    final messenger = ScaffoldMessenger.of(context);
     final result = await wdg.uploadSession(sid, wd);
-    if (!context.mounted) return;
 
     if (result != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           backgroundColor: AppTheme.wdgwars,
           content: Text(result.summary,
@@ -817,7 +817,7 @@ class _CompletedSessionBarState extends ConsumerState<_CompletedSessionBar> {
         ),
       );
     } else if (wdg.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           backgroundColor: AppTheme.error,
           content: Text('Upload failed: ${wdg.error}'),
@@ -1004,7 +1004,8 @@ class _SessionHistorySheetState extends ConsumerState<_SessionHistorySheet> {
                           wigleUploaded: wigle.isUploaded(sid),
                           wigleUploading: wigle.isUploading(sid),
                           onUploadWdgwars: wdg.isLoggedIn && hasUploadRows
-                              ? () => _uploadToWdgwars(context, ref, sid)
+                              ? () => _uploadToWdgwars(context, ref, sid,
+                                  AppTime.dateTime(DateTime.fromMillisecondsSinceEpoch(sessions[i].startedAt)))
                               : null,
                           wdgwarsUploaded: wdg.isUploaded(sid),
                           wdgwarsUploading: wdg.isUploading(sid),
@@ -1237,7 +1238,7 @@ class _SessionHistorySheetState extends ConsumerState<_SessionHistorySheet> {
     }
   }
 
-  Future<void> _uploadToWdgwars(BuildContext context, WidgetRef ref, String sid) async {
+  Future<void> _uploadToWdgwars(BuildContext context, WidgetRef ref, String sid, String label) async {
     final wdg = ref.read(wdgwarsProvider);
     final wd = ref.read(wardriveProvider);
 
@@ -1245,22 +1246,22 @@ class _SessionHistorySheetState extends ConsumerState<_SessionHistorySheet> {
     if (!await _confirmWdgwarsUpload(context)) return;
     if (!context.mounted) return;
 
+    final messenger = ScaffoldMessenger.of(context);
     final result = await wdg.uploadSession(sid, wd);
-    if (!context.mounted) return;
 
     if (result != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           backgroundColor: AppTheme.wdgwars,
-          content: Text(result.summary,
+          content: Text('$label: ${result.summary}',
               style: TextStyle(color: AppTheme.background)),
         ),
       );
     } else if (wdg.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           backgroundColor: AppTheme.error,
-          content: Text('Upload failed: ${wdg.error}'),
+          content: Text('$label upload failed: ${wdg.error}'),
         ),
       );
     }

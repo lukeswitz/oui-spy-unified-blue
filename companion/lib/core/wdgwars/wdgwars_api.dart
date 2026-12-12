@@ -132,10 +132,12 @@ class WdgwarsApi {
   Future<WdgwarsUploadResult> _awaitJob(
       String jobId, Map<String, dynamic> queued, String uploadName) async {
     final pollPath = _pollPath(queued['poll_url']?.toString(), jobId);
-    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    const silence = Duration(seconds: 30);
+    final cap = DateTime.now().add(const Duration(minutes: 10));
+    var deadline = DateTime.now().add(silence);
     var delay = const Duration(seconds: 2);
     var viaHistory = false;
-    while (DateTime.now().isBefore(deadline)) {
+    while (DateTime.now().isBefore(deadline) && DateTime.now().isBefore(cap)) {
       await Future<void>.delayed(delay);
       if (delay < const Duration(seconds: 6)) delay += const Duration(seconds: 1);
       Response<dynamic> r;
@@ -175,7 +177,9 @@ class WdgwarsApi {
             (_resultMap(job['result'])['error'] as String?) ??
             'WDGWars rejected the file');
       }
+      if (state == 'queued' || state == 'processing') deadline = DateTime.now().add(silence);
     }
+    DebugLog.log('WDGWARS: poll $jobId gave up without a result');
     return WdgwarsUploadResult.fromJson(queued);
   }
 
@@ -410,6 +414,8 @@ class WdgwarsUserStats {
     this.credits = 0,
     this.creditsLifetime = 0,
     this.bountiesCompleted = 0,
+    this.uploads = 0,
+    this.lastUpload,
   });
 
   final String username;
@@ -441,6 +447,9 @@ class WdgwarsUserStats {
   final int creditsLifetime;
   final int bountiesCompleted;
 
+  final int uploads;
+  final DateTime? lastUpload;
+
   factory WdgwarsUserStats.fromJson(Map<String, dynamic> json) {
     final rankMap = json['your_rank'];
     final limitMap = json['new_ap_limit'];
@@ -448,6 +457,12 @@ class WdgwarsUserStats {
     int? asInt(dynamic v) => v is num ? v.toInt() : null;
     int credit(String k) =>
         creditMap is Map ? (asInt(creditMap[k]) ?? 0) : 0;
+    final devices = (json['devices'] as List?)?.whereType<Map>() ?? const <Map>[];
+    DateTime? lastUpload;
+    for (final d in devices) {
+      final at = DateTime.tryParse(d['last_upload']?.toString() ?? '');
+      if (at != null && (lastUpload == null || at.isAfter(lastUpload))) lastUpload = at;
+    }
     return WdgwarsUserStats(
       username: (json['username'] as String?) ?? '',
       wifi: asInt(json['wifi']) ?? 0,
@@ -473,6 +488,8 @@ class WdgwarsUserStats {
       credits: credit('balance'),
       creditsLifetime: credit('lifetime_earned'),
       bountiesCompleted: credit('bounties_completed'),
+      uploads: devices.fold(0, (n, d) => n + (asInt(d['uploads']) ?? 0)),
+      lastUpload: lastUpload?.toLocal(),
     );
   }
 }
