@@ -735,6 +735,9 @@ Node targets scan. Manager targets connect the phone to a mesh and don't scan.
 - **Offline scan** (Settings → Node): the board keeps scanning without the phone and uploads on reconnect.
   - With a GPS module fix it also wardrives (one row per device every 5 min, up to 1 MB).
   - **Tag away detections with last GPS** stamps them with the phone's last position.
+  - Start the engines you want before you disconnect. They start again after a power cycle.
+  - Detector, Flock, Sky Spy and UniPwn hits beep the board's buzzer with your **Alert sounds** tune, or the default chime.
+  - With Offline scan off, the board turns its engines off 30 s after the phone disconnects.
 - **JCMK node hub** (Settings → Node): adds Wi-Fi networks from [Piglet](https://github.com/hamspiced/piglet) nodes to your wardrive.
   1. Tap **Start hub**.
   2. Power on a Piglet.
