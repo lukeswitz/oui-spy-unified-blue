@@ -62,7 +62,6 @@ private struct ActivityContentView: View {
         default:
             VStack(alignment: .leading, spacing: 5) {
                 LockScreenView(state: state)
-                AlertKindsRow(state: state, iconSize: 11, textSize: 12)
                 AlertRow(state: state)
             }
             .padding(.horizontal, 12)
@@ -474,7 +473,10 @@ private struct LockScreenView: View {
 
             Spacer()
 
-            lockScreenTrailing(state)
+            VStack(alignment: .trailing, spacing: 3) {
+                lockScreenTrailing(state)
+                AlertKindsRow(state: state, iconSize: 11, textSize: 12)
+            }
         }
     }
 
