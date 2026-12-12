@@ -116,6 +116,6 @@ final watchAlertLogProvider = Provider<WatchAlertLog>((ref) {
         .then((_) => ref.read(alertsFeedProvider).changed())
         .catchError((Object e) => DebugLog.log('WATCH: alert log failed: $e'));
     DebugLog.log('WATCH: $kind $title · $reason');
-    notif.onWatchAlert(kind: kind, title: title, subtitle: reason, body: body ?? reason, mac: subject);
+    notif.onWatchAlert(kind: kind, title: title, subtitle: body == null ? null : reason, body: body ?? reason, mac: subject);
   };
 });

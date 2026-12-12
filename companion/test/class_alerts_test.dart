@@ -92,7 +92,7 @@ void main() {
     expect(a.kind, 'hacking');
     final (title, why, body) = NotificationService.classNotificationText(d, a);
     expect(title, 'Pentest: Pwnagotchi');
-    expect(why, 'Board detector: Pwnagotchi');
+    expect(why, 'Board detector');
     expect(body, '-61 dBm · Bluetooth\n02:00:00:00:00:09\nvia node node2');
   });
 

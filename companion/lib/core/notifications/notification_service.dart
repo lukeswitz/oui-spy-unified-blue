@@ -499,7 +499,7 @@ class NotificationService extends ChangeNotifier {
         : matched.isNotEmpty
             ? 'Signature match'
             : board != null
-                ? 'Board detector: $board'
+                ? (board == what ? 'Board detector' : 'Board detector: $board')
                 : d.vendor != null
                     ? 'Vendor ${d.vendor}'
                     : 'Classifier estimate';
@@ -698,10 +698,24 @@ class NotificationService extends ChangeNotifier {
     final tier = det.engine == Engine.detector ? confidenceLabel(conf) : null;
     return (
       title,
-      '${det.engine.label} · ${methodLabel(det.method)}${tier != null ? ' · $tier' : ''}',
+      withoutTitleWords(title, [det.engine.label, methodLabel(det.method), ?tier]),
       _detectionBody(det, title),
       channel,
     );
+  }
+
+  static String withoutTitleWords(String title, List<String> parts) {
+    String norm(String w) => w.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final said = title.split(RegExp(r'\s+')).map(norm).where((w) => w.isNotEmpty).toList();
+    bool repeats(String w) {
+      final n = norm(w);
+      if (n.isEmpty) return false;
+      return said.any((s) => s == n || (n.length >= 3 && s.length >= 3 && (s.startsWith(n) || n.startsWith(s))));
+    }
+    return parts
+        .map((p) => p.split(' ').where((w) => !repeats(w)).join(' '))
+        .where((p) => p.isNotEmpty)
+        .join(' · ');
   }
 
   static String _detectorHeadline(Detection det) {

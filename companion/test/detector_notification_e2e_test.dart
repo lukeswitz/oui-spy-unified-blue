@@ -33,7 +33,7 @@ void main() {
     );
     final (title, subtitle, body, channel) = NotificationService.detectionNotificationText(det)!;
     expect(title, 'Watchlist: Home router');
-    expect(subtitle, 'Detector · WATCHLIST');
+    expect(subtitle, 'Detector');
     expect(body, '-87 dBm · ch 6\n02:00:00:00:00:01');
     expect(channel, NotifChannel.detector);
   });
@@ -47,7 +47,7 @@ void main() {
     );
     final (title, subtitle, body, _) = NotificationService.detectionNotificationText(det)!;
     expect(title, 'Probe request for "MyNetwork"');
-    expect(subtitle, 'Detector · PROBE');
+    expect(subtitle, 'Detector');
     expect(body, '-89 dBm · ch 6\n02:00:00:00:00:02');
   });
 
@@ -66,14 +66,24 @@ void main() {
       deviceName: 'pwny',
       sourceNodeId: 'node2',
     );
-    final (title, _, body, channel) = NotificationService.detectionNotificationText(det)!;
+    final (title, subtitle, body, channel) = NotificationService.detectionNotificationText(det)!;
     expect(title, 'Deauth Attack');
+    expect(subtitle, 'Detector');
     expect(body, '-61 dBm · ch 6\npwny\nDE:AD:BE:EF:00:01\nvia node node2');
     expect(channel, NotifChannel.detector);
     expect(NotificationService.muteKeyOf(det.copyWith(method: 'pwnagotchi')), 'det:pwnagotchi');
     expect(NotificationService.muteLabel('det:pwnagotchi'), 'Pwnagotchi');
     expect(NotificationService.muteLabel('det:amazon'), 'Security cameras & Amazon');
     expect(NotificationService.muteKeyOf(det.copyWith(method: 'wifi_watchlist')), 'det:watchlist');
+  });
+
+  test('subtitle never repeats a word already in the title', () {
+    expect(NotificationService.withoutTitleWords('Deauth / disassoc attack', ['Detector', 'DEAUTH', 'High']),
+        'Detector · High');
+    expect(NotificationService.withoutTitleWords('Flock camera', ['Flock BLE', 'FLOCK GATT']), 'BLE · GATT');
+    expect(NotificationService.withoutTitleWords('Foxhunt target', ['Foxhunter', 'PROXIMITY']), 'PROXIMITY');
+    expect(NotificationService.withoutTitleWords('Motorola Solutions', ['Detector', 'BLE OUI', 'Suspected']),
+        'Detector · BLE OUI · Suspected');
   });
 
   test('drone notification carries height, speed and operator', () {
