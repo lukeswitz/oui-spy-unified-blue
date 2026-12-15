@@ -92,6 +92,8 @@ typedef MeshStatusData = ({
   MeshChannelStatus? channel,
 });
 
+const bool flockOuiOnlyDefault = true;
+
 /// Binary encode/decode for GATT characteristic payloads.
 class BleProtocol {
   const BleProtocol._();
@@ -350,7 +352,7 @@ class BleProtocol {
     required int buzzerVolume,
     bool extendedOui = false,
     bool offlineScan = false,
-    bool allowOuiOnly = true,
+    bool allowOuiOnly = flockOuiOnlyDefault,
     int? radioPolicy,
   }) {
     return Uint8List.fromList([

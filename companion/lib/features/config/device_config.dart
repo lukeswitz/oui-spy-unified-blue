@@ -133,7 +133,6 @@ class DeviceConfigScreen extends ConsumerStatefulWidget {
 
 class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
   bool _flockExtendedOui = false;
-  bool _flockAllowOuiOnly = true;
   bool _offlineScanEnabled = false;
   int? _radioPolicy;
   bool _offlineGpsTag = false;
@@ -226,7 +225,6 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
                 .setInt('neopixelBrightness', hw[2]);
             _buzzerVolume = hw.length >= 4 ? hw[3] : 100;
             _flockExtendedOui = hw.length >= 5 && hw[4] != 0;
-            _flockAllowOuiOnly = hw.length < 7 || hw[6] != 0;
             _offlineScanEnabled = hw.length > 5 && hw[5] != 0;
             _radioPolicy = hw.length >= 8 ? hw[7] : null;
           });
@@ -979,11 +977,8 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
           label: 'Report OUI-only WiFi hits',
           subtitle: 'Report a WiFi device on a Flock OUI match alone, without a probe or other corroborating signal. More hits, more false positives.',
           color: AppTheme.error,
-          value: _flockAllowOuiOnly,
-          onChanged: (v) {
-            setState(() => _flockAllowOuiOnly = v);
-            _writeHardwareConfig();
-          },
+          value: ref.watch(notificationServiceProvider).flockOuiOnly,
+          onChanged: ref.read(notificationServiceProvider).setFlockOuiOnly,
         ),
         ],
 
@@ -1714,7 +1709,7 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
             neopixelBrightness: _neopixelBrightness,
             buzzerVolume: _buzzerVolume,
             extendedOui: _flockExtendedOui,
-            allowOuiOnly: _flockAllowOuiOnly,
+            allowOuiOnly: ref.read(notificationServiceProvider).flockOuiOnly,
             offlineScan: _offlineScanEnabled,
             radioPolicy: _radioPolicy == null ? null : ref.read(bleManagerProvider).policyFor(_radioPolicy!),
           );

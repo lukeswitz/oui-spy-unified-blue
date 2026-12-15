@@ -131,6 +131,12 @@ class BleManager {
     _flockOuiOnlyGetter = getter;
   }
 
+  bool Function()? _boardOuiOnlyGetter;
+
+  void setBoardOuiOnlyGetter(bool Function() getter) {
+    _boardOuiOnlyGetter = getter;
+  }
+
   final _connectionState = StreamController<NodeConnectionState>.broadcast();
   final _detections = StreamController<Detection>.broadcast();
   final _foxhunterRssiStream = StreamController<({int rssi, int intervalMs})>.broadcast();
@@ -1431,6 +1437,15 @@ class BleManager {
       }
     }
 
+    final ouiGetter = _boardOuiOnlyGetter;
+    if (ouiGetter != null && _detectorConfig != null) {
+      try {
+        await setFlockAllowOuiOnly(ouiGetter());
+      } catch (e) {
+        DebugLog.log('BLE: flock OUI-only sync failed: $e');
+      }
+    }
+
     if (_systemControl != null) {
       await _systemControl!.setNotifyValue(true);
       _systemControlReady.add(null);
@@ -2047,6 +2062,15 @@ class BleManager {
     DebugLog.log('BLE: detector sigmask=0x${(mask & 0xFFFF).toRadixString(16)}');
   }
 
+  Future<void> setFlockAllowOuiOnly(bool on) async {
+    if (_detectorConfig == null) {
+      DebugLog.log('BLE: detectorConfig char missing; skip flock OUI-only');
+      return;
+    }
+    await _detectorConfig!.write(Uint8List.fromList([0x04, on ? 1 : 0]), withoutResponse: false);
+    DebugLog.log('BLE: flock OUI-only=$on');
+  }
+
   static int? _parseUuid16(String s) {
     final clean = s.trim().replaceFirst(RegExp(r'^0x', caseSensitive: false), '');
     if (!RegExp(r'^[0-9a-fA-F]{1,4}$').hasMatch(clean)) return null;
@@ -2241,7 +2265,7 @@ class BleManager {
     required int buzzerVolume,
     bool extendedOui = false,
     bool offlineScan = false,
-    bool allowOuiOnly = true,
+    bool allowOuiOnly = flockOuiOnlyDefault,
     int? radioPolicy,
   }) async {
     if (_hardwareConfig == null) return;
@@ -2857,6 +2881,12 @@ final bleManagerProvider = Provider<BleManager>((ref) {
   manager.setFlockOuiOnlyGetter(() {
     final n = ref.read(notificationServiceProvider);
     return n.flockEnabled && n.flockOuiOnly;
+  });
+  manager.setBoardOuiOnlyGetter(() => ref.read(notificationServiceProvider).flockOuiOnly);
+  ref.listen(notificationServiceProvider.select((n) => n.flockOuiOnly), (prev, next) {
+    if (prev != next && manager.currentConnectionState == NodeConnectionState.ready) {
+      manager.setFlockAllowOuiOnly(next);
+    }
   });
   ref.listen(detectorSigMaskProvider, (prev, next) {
     if (manager.currentConnectionState == NodeConnectionState.ready) {

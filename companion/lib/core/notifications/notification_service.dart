@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:oui_spy/core/ble/ble_protocol.dart' show flockOuiOnlyDefault;
 import 'package:oui_spy/core/debug_log.dart';
 import 'package:oui_spy/core/detector_signatures.dart';
 import 'package:oui_spy/core/models/detection.dart';
@@ -65,7 +66,7 @@ class NotificationService extends ChangeNotifier {
 
   // Per-engine notification toggles
   bool flockEnabled = true;
-  bool flockOuiOnly = false;
+  bool flockOuiOnly = flockOuiOnlyDefault;
   bool detectorEnabled = true;
   bool droneEnabled = true;
   bool foxhuntEnabled = false; // foxhunt is high-frequency, off by default
@@ -902,7 +903,7 @@ class NotificationService extends ChangeNotifier {
   Future<void> _loadPrefs() async {
     final p = await SharedPreferences.getInstance();
     flockEnabled = p.getBool('notif_flock') ?? true;
-    flockOuiOnly = p.getBool('notif_flock_oui_only') ?? false;
+    flockOuiOnly = p.getBool('notif_flock_oui_only') ?? flockOuiOnlyDefault;
     detectorEnabled = p.getBool('notif_detector') ?? true;
     droneEnabled = p.getBool('notif_drone') ?? true;
     foxhuntEnabled = p.getBool('notif_foxhunt') ?? false;

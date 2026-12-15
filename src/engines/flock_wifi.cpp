@@ -140,7 +140,7 @@ static void IRAM_ATTR wifiSnifferCb(void* buf, wifi_promiscuous_pkt_type_t type)
     pushDetectionFromISR(&evt);
 }
 
-bool flockAllowOuiOnly = true;
+bool flockAllowOuiOnly = FLOCK_OUI_ONLY_DEFAULT;
 volatile uint32_t g_flockOuiSuppressed = 0;
 volatile uint32_t g_flockOuiAllowed = 0;
 volatile uint32_t g_flockCorroborated = 0;
@@ -156,10 +156,10 @@ void flockSetAllowOuiOnly(bool on) {
 
 bool flockGetAllowOuiOnly(void) { return flockAllowOuiOnly; }
 
-static void flockLoadPrefs(void) {
+void flockLoadPrefs(void) {
     Preferences p;
     p.begin("ouispy-flock", true);
-    flockAllowOuiOnly = p.getBool("oui_only", true);
+    flockAllowOuiOnly = p.getBool("oui_only", FLOCK_OUI_ONLY_DEFAULT);
     p.end();
 }
 

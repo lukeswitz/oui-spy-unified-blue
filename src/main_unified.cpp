@@ -179,13 +179,7 @@ static void loadHardwareConfig(void) {
     p.end();
     radioPolicyApply(radioPol);
     flockSetExtendedOui(flockExt);
-    {
-        extern bool flockAllowOuiOnly;
-        Preferences f;
-        f.begin("ouispy-flock", true);
-        flockAllowOuiOnly = f.getBool("oui_only", true);
-        f.end();
-    }
+    flockLoadPrefs();
     offlineScanEnabledSetFromPref(offlScan);
     detSpoolInit();
 #ifdef OUISPY_SPOOL_SELFTEST

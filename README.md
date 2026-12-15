@@ -502,7 +502,7 @@ Settings → Detection & Alerts → **What to Watch For**. Each row has a switch
 | Section | Row | What it finds | Default |
 |---|---|---|---|
 | Surveillance | **Flock** | Flock cameras, Raven gunshot sensors, Penguin and Pigvision | On |
-| | **OUI-only matches** (under Flock) | Flock hits on the maker prefix alone, marked Suspected | Off |
+| | **OUI-only matches** (under Flock) | Flock hits on the maker prefix alone, marked Suspected | On |
 | | **Other cameras** | Ring, Nest, Arlo, Hikvision and other security cameras, plus Amazon Sidewalk | Off |
 | | **Police & public safety** | Axon body cams and Tasers, police and fleet vehicle routers | On |
 | | **Drones** | Drones and controllers, including Remote ID | On |
@@ -537,7 +537,7 @@ Each Flock hit gets a tier. Alerts can filter by tier.
 Settings → Node → **Flock Detection** has two options for more hits, both with more false positives:
 
 - **Extended OUI set**: about twice the Flock maker prefixes.
-- **Report OUI-only WiFi hits**: reports a Wi-Fi device on its maker prefix alone. It's on by default, the same as upstream flock-you.
+- **Report OUI-only WiFi hits**: reports a Wi-Fi device on its maker prefix alone. This is the same setting as **OUI-only matches**, and it's on by default like upstream flock-you.
 
 ### Classification
 
