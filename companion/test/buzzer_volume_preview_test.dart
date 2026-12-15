@@ -35,7 +35,7 @@ class _Ble extends BleManager {
     required int buzzerVolume,
     bool extendedOui = false,
     bool offlineScan = false,
-    bool allowOuiOnly = false,
+    bool allowOuiOnly = true,
     int? radioPolicy,
   }) async {
     calls.add('config');

@@ -537,7 +537,7 @@ Each Flock hit gets a tier. Alerts can filter by tier.
 Settings → Node → **Flock Detection** has two options for more hits, both with more false positives:
 
 - **Extended OUI set**: about twice the Flock maker prefixes.
-- **Report OUI-only WiFi hits**: reports a Wi-Fi device on its maker prefix alone.
+- **Report OUI-only WiFi hits**: reports a Wi-Fi device on its maker prefix alone. It's on by default, the same as upstream flock-you.
 
 ### Classification
 

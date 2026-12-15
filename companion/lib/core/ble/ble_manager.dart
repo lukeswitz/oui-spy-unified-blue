@@ -2241,7 +2241,7 @@ class BleManager {
     required int buzzerVolume,
     bool extendedOui = false,
     bool offlineScan = false,
-    bool allowOuiOnly = false,
+    bool allowOuiOnly = true,
     int? radioPolicy,
   }) async {
     if (_hardwareConfig == null) return;

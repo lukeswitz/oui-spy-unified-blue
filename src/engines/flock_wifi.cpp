@@ -113,7 +113,6 @@ static void IRAM_ATTR wifiSnifferCb(void* buf, wifi_promiscuous_pkt_type_t type)
     }
 
     if (method == 0xFF || !matchMac) return;
-    // bare OUI is not a flock on its own; upstream requires corroboration
     if (method == METHOD_OUI_ADDR1 || method == METHOD_OUI_ADDR2 || method == METHOD_OUI_ADDR3 ||
         method == METHOD_WILDCARD_PROBE) {
         if (!flockAllowOuiOnly) { g_flockOuiSuppressed++; return; }
@@ -141,7 +140,7 @@ static void IRAM_ATTR wifiSnifferCb(void* buf, wifi_promiscuous_pkt_type_t type)
     pushDetectionFromISR(&evt);
 }
 
-bool flockAllowOuiOnly = false;
+bool flockAllowOuiOnly = true;
 volatile uint32_t g_flockOuiSuppressed = 0;
 volatile uint32_t g_flockOuiAllowed = 0;
 volatile uint32_t g_flockCorroborated = 0;
@@ -160,7 +159,7 @@ bool flockGetAllowOuiOnly(void) { return flockAllowOuiOnly; }
 static void flockLoadPrefs(void) {
     Preferences p;
     p.begin("ouispy-flock", true);
-    flockAllowOuiOnly = p.getBool("oui_only", false);
+    flockAllowOuiOnly = p.getBool("oui_only", true);
     p.end();
 }
 

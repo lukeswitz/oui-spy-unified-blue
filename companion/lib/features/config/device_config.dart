@@ -133,7 +133,7 @@ class DeviceConfigScreen extends ConsumerStatefulWidget {
 
 class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
   bool _flockExtendedOui = false;
-  bool _flockAllowOuiOnly = false;
+  bool _flockAllowOuiOnly = true;
   bool _offlineScanEnabled = false;
   int? _radioPolicy;
   bool _offlineGpsTag = false;
@@ -226,7 +226,7 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
                 .setInt('neopixelBrightness', hw[2]);
             _buzzerVolume = hw.length >= 4 ? hw[3] : 100;
             _flockExtendedOui = hw.length >= 5 && hw[4] != 0;
-            _flockAllowOuiOnly = hw.length >= 7 && hw[6] != 0;
+            _flockAllowOuiOnly = hw.length < 7 || hw[6] != 0;
             _offlineScanEnabled = hw.length > 5 && hw[5] != 0;
             _radioPolicy = hw.length >= 8 ? hw[7] : null;
           });

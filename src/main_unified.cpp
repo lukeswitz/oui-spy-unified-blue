@@ -183,7 +183,7 @@ static void loadHardwareConfig(void) {
         extern bool flockAllowOuiOnly;
         Preferences f;
         f.begin("ouispy-flock", true);
-        flockAllowOuiOnly = f.getBool("oui_only", false);
+        flockAllowOuiOnly = f.getBool("oui_only", true);
         f.end();
     }
     offlineScanEnabledSetFromPref(offlScan);

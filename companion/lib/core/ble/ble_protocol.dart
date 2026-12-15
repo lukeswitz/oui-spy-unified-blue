@@ -350,7 +350,7 @@ class BleProtocol {
     required int buzzerVolume,
     bool extendedOui = false,
     bool offlineScan = false,
-    bool allowOuiOnly = false,
+    bool allowOuiOnly = true,
     int? radioPolicy,
   }) {
     return Uint8List.fromList([
