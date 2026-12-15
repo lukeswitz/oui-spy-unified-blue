@@ -438,15 +438,15 @@ Future<bool> _startWardriveSession(BuildContext context, WidgetRef ref, {require
   ref.read(gpsProvider).onMessage = (msg) => messenger?.showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: AppTheme.accent, duration: const Duration(seconds: 4)),
       );
-  if (requireLocation && !await primeLocationPermission(context)) {
-    DebugLog.log('WARDRIVE: start aborted — location permission/services');
-    return false;
+  final hasLocation = requireLocation && await primeLocationPermission(context);
+  if (requireLocation && !hasLocation) {
+    DebugLog.log('WARDRIVE: no location permission/services — scanning without map positions');
   }
   if (!context.mounted) {
     DebugLog.log('WARDRIVE: start aborted — screen gone');
     return false;
   }
-  if (requireLocation) await askAlwaysLocation(context);
+  if (hasLocation) await askAlwaysLocation(context);
   if (!context.mounted) {
     DebugLog.log('WARDRIVE: start aborted — screen gone');
     return false;
@@ -500,10 +500,8 @@ Future<bool> _primeLocationPermission(BuildContext context) async {
         status == LocationPermission.deniedForever) {
       await _settingsDialog(
         context,
-        title: 'Location Permission Required',
-        body:
-            'The map and wardrive sessions need location all the time.\n\n'
-            '${Platform.isMacOS ? 'Open System Settings → Privacy & Security → Location Services and turn on OUI-APEX.' : Platform.isIOS ? 'Open Settings → Apps → OUI-APEX → Location and choose Always.' : 'Open Settings → Permissions → Location and choose Allow all the time.'}',
+        title: 'Location Off',
+        body: 'Scanning still runs. Nothing shows on the map.',
         action: 'OPEN SETTINGS',
         onAction: Geolocator.openAppSettings,
       );
@@ -515,8 +513,7 @@ Future<bool> _primeLocationPermission(BuildContext context) async {
       await _settingsDialog(
         context,
         title: 'Location Services Off',
-        body:
-            'Enable Settings → Privacy & Security → Location Services to wardrive.',
+        body: 'Scanning still runs. Nothing shows on the map.',
       );
       return false;
     }

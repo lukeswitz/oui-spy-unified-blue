@@ -18,7 +18,6 @@ import 'package:oui_spy/core/db/app_database.dart' hide Detection;
 import 'package:oui_spy/core/db/detection_mapper.dart';
 import 'package:oui_spy/core/classify/signature_engine.dart';
 import 'package:oui_spy/core/classify/class_style.dart';
-import 'package:oui_spy/core/detector_signatures.dart';
 import 'package:oui_spy/core/ble/ble_manager.dart';
 import 'package:oui_spy/core/link/wifi_adapter_controller.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
@@ -1802,7 +1801,6 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
     ];
     for (final d in priority) {
       final isDrone = d.engine == Engine.skySpy;
-      final isDetector = d.engine == Engine.detector;
       final grp = grpOf[d];
       final anchor = grp == null ? null : grpAnchor[grp.$1];
       if (grp != null &&
@@ -1999,26 +1997,10 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
               width: pinTap,
               height: pinTap,
               child: Center(
-                child: Container(
-                  width: fanHead,
-                  height: fanHead,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: pinColor,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    isDetector
-                        ? detectorMethodIcon(d.method) ?? Icons.radar
-                        : OuiLookupService.isLawEnforcement(d.macAddress)
-                            ? Icons.local_police
-                            : classPin
-                                ? alertKindIcon(alertKind)
-                                : Icons.videocam,
-                    size: fanHead * 0.58,
-                    color: Colors.white,
-                  ),
+                child: DetectionPinHead(
+                  color: pinColor,
+                  size: fanHead,
+                  icon: detectionPinIcon(d, classPin: classPin, alertKind: alertKind),
                 ),
               ),
             ),

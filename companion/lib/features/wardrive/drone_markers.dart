@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:oui_spy/core/classify/class_style.dart';
+import 'package:oui_spy/core/detector_signatures.dart';
 import 'package:oui_spy/core/drone_flights.dart';
 import 'package:oui_spy/core/drone_tags.dart';
 import 'package:oui_spy/core/models/detection.dart';
 import 'package:oui_spy/core/models/engine.dart';
+import 'package:oui_spy/core/oui/oui_lookup_service.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 
 class FanGeometry {
@@ -236,6 +239,42 @@ Color droneColorForMac(String mac) {
   }
   final hue = (hash.abs() % 360).toDouble();
   return HSLColor.fromAHSL(1.0, hue, 0.75, 0.6).toColor();
+}
+
+IconData detectionPinIcon(Detection d, {bool classPin = false, String? alertKind}) =>
+    d.engine == Engine.detector
+        ? detectorMethodIcon(d.method) ?? Icons.radar
+        : OuiLookupService.isLawEnforcement(d.macAddress)
+            ? Icons.local_police
+            : classPin
+                ? alertKindIcon(alertKind)
+                : Icons.videocam;
+
+class DetectionPinHead extends StatelessWidget {
+  const DetectionPinHead({
+    super.key,
+    required this.color,
+    required this.icon,
+    this.size = 24,
+  });
+  final Color color;
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+        border: Border.all(color: Colors.white, width: 2),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: size * 0.58, color: Colors.white),
+    );
+  }
 }
 
 class DronePin extends StatelessWidget {

@@ -1093,38 +1093,37 @@ class _DetectionsTabState extends ConsumerState<_DetectionsTab> with ScrollFreez
     final center = LatLng((minLat + maxLat) / 2, (minLon + maxLon) / 2);
     final bounds = LatLngBounds(LatLng(minLat, minLon), LatLng(maxLat, maxLon));
 
+    final droneTags = ref.watch(droneTagsProvider);
+    const pinHead = 24.0;
     final markers = geoItems.map((d) {
       final lat = d['latitude'] as double;
       final lon = d['longitude'] as double;
-      final color = _colorOf(d);
+      final det = detectionFromDbRow(d);
+      final isDrone = det.engine == Engine.skySpy;
+      final merged = d['mergedClasses'] as List<(String, String)>?;
+      final alertKind = d['alertClass'] as String? ??
+          (merged == null || merged.isEmpty ? null : merged.first.$2);
+      final classPin = (alertKind?.isNotEmpty ?? false) &&
+          det.engine != Engine.detector &&
+          det.engine != Engine.flockBle &&
+          det.engine != Engine.flockWifi;
+      final color = isDrone ? droneMarkerColor(det, droneTags) : _colorOf(d);
 
       return Marker(
         point: LatLng(lat, lon),
-        width: 28,
-        height: 28,
+        width: kMinInteractiveDimension,
+        height: kMinInteractiveDimension,
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => _showMarkerSheet(d),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color.withValues(alpha: 0.25),
-                ),
-              ),
-              Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color.withValues(alpha: 0.8),
-                  border: Border.all(color: color, width: 1.5),
-                ),
-              ),
-            ],
+          child: Center(
+            child: isDrone
+                ? DronePin(color: color, size: pinHead)
+                : DetectionPinHead(
+                    color: color,
+                    size: pinHead,
+                    icon: detectionPinIcon(det, classPin: classPin, alertKind: alertKind),
+                  ),
           ),
         ),
       );
