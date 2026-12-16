@@ -22,6 +22,10 @@
 #include <string.h>
 #include <esp_ota_ops.h>
 #include <Preferences.h>
+#include <math.h>
+#ifndef OUISPY_ROLE_MANAGER
+extern bool hwGpsActive(void);
+#endif
 #ifdef OUISPY_NIMBLE2
 #include <freertos/idf_additions.h>
 #define MESH_QUEUE_CREATE(n, sz) xQueueCreateWithCaps((n), (sz), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
@@ -647,6 +651,46 @@ size_t meshGetNodeDetails(MeshNodeDetail* out, size_t maxOut, uint32_t ttl_ms) {
             continue;
         }
         out[n++] = nodeDetails[i];
+    }
+    xSemaphoreGive(detailMutex);
+    return n;
+}
+
+static MeshNodeGps nodeGps[MESH_LIVE_NODES_MAX] = {};
+
+static void storeNodeGps(const MeshNodeGpsPacket* p) {
+    if (!detailMutex || xSemaphoreTake(detailMutex, pdMS_TO_TICKS(10)) != pdTRUE) return;
+    int slot = -1, oldest = 0;
+    uint32_t oldestMs = 0xFFFFFFFFu;
+    for (int i = 0; i < MESH_LIVE_NODES_MAX; i++) {
+        if (nodeGps[i].id[0] == 0) { if (slot < 0) slot = i; continue; }
+        if (memcmp(nodeGps[i].id, p->source_node_id, MESH_NODE_ID_LEN) == 0) { slot = i; break; }
+        if (nodeGps[i].rx_ms < oldestMs) { oldestMs = nodeGps[i].rx_ms; oldest = i; }
+    }
+    if (slot < 0) slot = oldest;
+    MeshNodeGps& g = nodeGps[slot];
+    memcpy(g.id, p->source_node_id, MESH_NODE_ID_LEN);
+    g.lat_e7 = p->lat_e7;
+    g.lon_e7 = p->lon_e7;
+    g.alt_m = p->alt_m;
+    g.accuracy_dm = p->accuracy_dm;
+    g.satellites = p->satellites;
+    g.rx_ms = millis();
+    xSemaphoreGive(detailMutex);
+}
+
+size_t meshGetNodeGps(MeshNodeGps* out, size_t maxOut, uint32_t ttl_ms) {
+    if (!detailMutex || !out || maxOut == 0) return 0;
+    if (xSemaphoreTake(detailMutex, pdMS_TO_TICKS(20)) != pdTRUE) return 0;
+    uint32_t now = millis();
+    size_t n = 0;
+    for (int i = 0; i < MESH_LIVE_NODES_MAX && n < maxOut; i++) {
+        if (nodeGps[i].id[0] == 0) continue;
+        if ((now - nodeGps[i].rx_ms) > ttl_ms) {
+            memset(&nodeGps[i], 0, sizeof(nodeGps[i]));
+            continue;
+        }
+        out[n++] = nodeGps[i];
     }
     xSemaphoreGive(detailMutex);
     return n;
@@ -1782,6 +1826,21 @@ static void meshProcessRxPacket(const uint8_t* macAddr, const uint8_t* data, int
         if (plainLen > sizeof(ni) && ni.source_node_id[0] &&
             memcmp(ni.source_node_id, localNodeId, MESH_NODE_ID_LEN) != 0)
             storeNeighbors(ni.source_node_id, plainBuf + sizeof(ni), plainLen - sizeof(ni));
+#endif
+        return;
+    }
+
+    if (plainLen == sizeof(MeshNodeGpsPacket) && plainBuf[0] == MESH_PKT_NODE_GPS) {
+#ifdef OUISPY_ROLE_MANAGER
+        MeshNodeGpsPacket gp;
+        memcpy(&gp, plainBuf, sizeof(gp));
+        bool inRange = gp.lat_e7 >= -900000000 && gp.lat_e7 <= 900000000 &&
+                       gp.lon_e7 >= -1800000000 && gp.lon_e7 <= 1800000000 &&
+                       (gp.lat_e7 != 0 || gp.lon_e7 != 0);
+        if (inRange && gp.source_node_id[0] && memcmp(gp.source_node_id, localNodeId, MESH_NODE_ID_LEN) != 0) {
+            storeNodeGps(&gp);
+            Serial.printf("[GPS-RX] id=%.4s sats=%u acc_dm=%u\n", gp.source_node_id, gp.satellites, gp.accuracy_dm);
+        }
 #endif
         return;
     }
@@ -3822,6 +3881,30 @@ void meshSendHeartbeat(uint8_t active_engines_mask) {
         ex.active_ext = ext;
         if (encryptPacket((const uint8_t*)&ex, sizeof(ex), enc, &encLen) && enqueueTx(enc, encLen)) s_lastExt = ext;
     }
+
+#ifndef OUISPY_ROLE_MANAGER
+    static uint8_t s_gpsTick = 0;
+    if ((s_gpsTick++ & 3) == 2 && hwGpsActive()) {
+        GpsData g;
+        memcpy(&g, (const void*)&currentGps, sizeof(g));
+        if (isfinite(g.latitude) && isfinite(g.longitude) &&
+            fabs(g.latitude) <= 90.0 && fabs(g.longitude) <= 180.0 &&
+            (g.latitude != 0.0 || g.longitude != 0.0)) {
+            MeshNodeGpsPacket gp = {};
+            gp.pkt_type = MESH_PKT_NODE_GPS;
+            memcpy(gp.source_node_id, localNodeId, MESH_NODE_ID_LEN);
+            gp.lat_e7 = (int32_t)llround(g.latitude * 1e7);
+            gp.lon_e7 = (int32_t)llround(g.longitude * 1e7);
+            float alt = isfinite(g.altitude) ? g.altitude : 0.0f;
+            gp.alt_m = (int16_t)lroundf(fminf(fmaxf(alt, -32768.0f), 32767.0f));
+            float accDm = (isfinite(g.accuracy) && g.accuracy > 0.0f) ? g.accuracy * 10.0f : 0.0f;
+            gp.accuracy_dm = (uint16_t)lroundf(fminf(accDm, 65535.0f));
+            gp.satellites = g.satellite_count;
+            if (encryptPacket((const uint8_t*)&gp, sizeof(gp), enc, &encLen) && enqueueTx(enc, encLen))
+                Serial.printf("[GPS-TX] id=%.4s sats=%u acc_dm=%u\n", localNodeId, gp.satellites, gp.accuracy_dm);
+        }
+    }
+#endif
 
     static uint8_t s_infoTick = 0;
     if ((s_infoTick++ & 3) != 0) return;

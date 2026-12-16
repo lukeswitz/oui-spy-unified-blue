@@ -125,6 +125,18 @@ struct MeshNodeDetail {
 };
 size_t meshGetNodeDetails(MeshNodeDetail* out, size_t maxOut, uint32_t ttl_ms);
 
+#define MESH_NODE_GPS_TTL_MS 60000
+struct MeshNodeGps {
+    char     id[MESH_NODE_ID_LEN];
+    int32_t  lat_e7;
+    int32_t  lon_e7;
+    int16_t  alt_m;
+    uint16_t accuracy_dm;
+    uint8_t  satellites;
+    uint32_t rx_ms;
+};
+size_t meshGetNodeGps(MeshNodeGps* out, size_t maxOut, uint32_t ttl_ms);
+
 struct MeshFilterAck {
     char    id[MESH_NODE_ID_LEN];
     uint8_t status;

@@ -579,7 +579,22 @@ enum MeshPacketType : uint8_t {
     MESH_PKT_ENGINE_EXT      = 0x1B,
     MESH_PKT_CHAN_SET        = 0x1C,
     MESH_PKT_CHAN_ACK        = 0x1D,
+    MESH_PKT_NODE_GPS        = 0x1E,
 };
+
+typedef struct __attribute__((packed)) {
+    uint8_t  pkt_type;
+    char     source_node_id[MESH_NODE_ID_LEN];
+    int32_t  lat_e7;
+    int32_t  lon_e7;
+    int16_t  alt_m;
+    uint16_t accuracy_dm;
+    uint8_t  satellites;
+} MeshNodeGpsPacket;
+
+#ifdef __cplusplus
+static_assert(sizeof(MeshNodeGpsPacket) == 19, "MeshNodeGpsPacket is a mesh wire format");
+#endif
 
 typedef struct __attribute__((packed)) {
     uint8_t  pkt_type;              // MESH_PKT_ENGINE_EXT (node -> manager, sent after each heartbeat; older firmware ignores it)

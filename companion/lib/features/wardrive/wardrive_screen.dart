@@ -19,6 +19,7 @@ import 'package:oui_spy/core/db/detection_mapper.dart';
 import 'package:oui_spy/core/classify/signature_engine.dart';
 import 'package:oui_spy/core/classify/class_style.dart';
 import 'package:oui_spy/core/ble/ble_manager.dart';
+import 'package:oui_spy/core/mesh_node_info.dart';
 import 'package:oui_spy/core/link/wifi_adapter_controller.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
 import 'package:oui_spy/core/export/wigle_csv_import.dart';
@@ -633,8 +634,8 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
     if (!settings.enabled) return const [];
     final t = AppTheme.of(context);
     final placed = ref.watch(nodePositionsProvider);
-    if (placed.isEmpty) return const [];
     final app = ref.watch(appStateProvider);
+    if (triNodePositions(placed, app).isEmpty) return const [];
     final units = ref.watch(unitSystemProvider);
     final priv = ref.watch(privacyScreenProvider);
     final fixes = ref.watch(triangulationProvider).fixes;
@@ -732,6 +733,101 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
         ...fixMarkers,
       ]),
     ];
+  }
+
+  List<Widget> _nodeGpsLayers() {
+    final app = ref.watch(appStateProvider);
+    final gps = app.nodeGpsPositions;
+    if (gps.isEmpty) return const [];
+    final t = AppTheme.of(context);
+    return [
+      CircleLayer(circles: [
+        for (final g in gps.values)
+          if (g.accuracyM > 0)
+            CircleMarker(
+              point: LatLng(g.latitude, g.longitude),
+              radius: g.accuracyM,
+              useRadiusInMeter: true,
+              color: AppTheme.success.withValues(alpha: 0.12),
+              borderColor: AppTheme.success.withValues(alpha: 0.5),
+              borderStrokeWidth: 1.2,
+            ),
+      ]),
+      MarkerLayer(markers: [
+        for (final e in gps.entries)
+          Marker(
+            point: LatLng(e.value.latitude, e.value.longitude),
+            width: 150,
+            height: 46,
+            alignment: Alignment.topCenter,
+            rotate: true,
+            child: GestureDetector(
+              key: Key('node-gps-${e.key}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _showNodeGps(e.key),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: t.surface.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: AppTheme.success),
+                    ),
+                    child: Text(app.labelForNode(e.key),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.textPrimary, fontSize: 11, fontWeight: FontWeight.w600)),
+                  ),
+                  Icon(Icons.satellite_alt, size: 22, color: AppTheme.success),
+                ],
+              ),
+            ),
+          ),
+      ]),
+    ];
+  }
+
+  void _showNodeGps(String id) {
+    final t = AppTheme.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.surface,
+      builder: (ctx) => Consumer(builder: (c, r, _) {
+        final app = r.watch(appStateProvider);
+        final units = r.watch(unitSystemProvider);
+        final g = app.nodeGps(id);
+        final dim = TextStyle(color: t.textDim, fontSize: 13);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${app.labelForNode(id)} ($id)',
+                    style: TextStyle(color: t.textPrimary, fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                if (g == null)
+                  Text('No GPS fix in the last ${AppState.nodeGpsTtlMs ~/ 1000}s', style: dim)
+                else ...[
+                  Text('${g.latitude.toStringAsFixed(6)}, ${g.longitude.toStringAsFixed(6)}',
+                      style: TextStyle(color: t.textPrimary, fontSize: 13, fontFamily: AppTheme.mono)),
+                  const SizedBox(height: 4),
+                  Text(
+                      'Altitude ${UnitFormatter.altitude(g.altitudeM, units)}'
+                      '  ·  Accuracy ${g.accuracyM > 0 ? '±${UnitFormatter.altitude(g.accuracyM, units)}' : 'unknown'}',
+                      style: dim),
+                  const SizedBox(height: 4),
+                  Text('${g.satellites} satellites  ·  Updated ${formatAge(g.ageS)}', style: dim),
+                ],
+              ],
+            ),
+          ),
+        );
+      }),
+    );
   }
 
   GeoBounds? _visibleGeoBounds() {
@@ -1036,6 +1132,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
                   CircleLayer(circles: detectionLayers.heat),
                 ..._exclusionZoneLayers(),
                 ..._triangulationLayers(),
+                ..._nodeGpsLayers(),
                 ..._pinAndMeasureLayers(),
                 if (wd.routePoints.length >= 2)
                   PolylineLayer(polylines: [

@@ -443,7 +443,7 @@ Updates are in [Firmware updates](#firmware-updates).
 
 Settings → Data → **Triangulation** (off by default). Estimates a device's position from 3 or more placed nodes.
 
-1. Stand next to each node and tap **Place at my position** in its menu (Settings → Node → Mesh → **Nodes**). Needs a GPS fix from the last 60 s.
+1. Stand next to each node and tap **Place at my position** in its menu (Settings → Node → Mesh → **Nodes**). Needs a GPS fix from the last 60 s. For a node with a [GPS module](#optional-gps-module) fix, triangulation uses its live position. A position you placed by hand wins.
 2. Turn on **Triangulation**.
 3. The map shows the estimate with an error ring.
 
@@ -793,6 +793,7 @@ A serial GPS (NEO-6M / NEO-8M, 9600 baud) gives the board its own position.
 
 - Other boards: set `-DPIN_GPS_RX=` / `-DPIN_GPS_TX=`.
 - Turn it on in Settings → Node → **GPS Source** → **On-board GPS module**. It falls back to phone GPS without a fix.
+- On a mesh, a node with a fix sends its position to the manager about every 6 s. With the app connected to the manager, the map shows the node as a green satellite marker. Tap it for position, altitude, accuracy and satellites.
 
 ### Standalone controls
 
@@ -885,6 +886,7 @@ Settings → Node → Mesh, with a manager connected.
 </table>
 
 - **Forget this node** removes an old node. Not the one you're connected to.
+- A node with a GPS module fix shows a **GPS** line with its live position above **Place at my position**.
 - Control buttons show only for live nodes.
 
 ### Node watchlists

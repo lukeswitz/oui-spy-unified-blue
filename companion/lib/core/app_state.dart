@@ -481,6 +481,28 @@ class AppState extends ChangeNotifier {
 
   final Map<String, ({MeshNodeDetail detail, int readAtMs})> _nodeDetail = {};
 
+  static const nodeGpsTtlMs = 60000;
+  final Map<String, ({MeshNodeGps gps, int fixAtMs})> _nodeGps = {};
+
+  Map<String, MeshNodeGps> get nodeGpsPositions {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return {
+      for (final e in _nodeGps.entries)
+        if (now - e.value.fixAtMs <= nodeGpsTtlMs)
+          e.key: (
+            id: e.value.gps.id,
+            latitude: e.value.gps.latitude,
+            longitude: e.value.gps.longitude,
+            altitudeM: e.value.gps.altitudeM,
+            accuracyM: e.value.gps.accuracyM,
+            satellites: e.value.gps.satellites,
+            ageS: max(0, (now - e.value.fixAtMs) ~/ 1000),
+          ),
+    };
+  }
+
+  MeshNodeGps? nodeGps(String id) => nodeGpsPositions[canonicalNodeId(id)];
+
   /// The node's last status answer, with its uptime and age brought up to now; null before a read.
   MeshNodeDetail? nodeDetail(String id) {
     final e = _nodeDetail[canonicalNodeId(id)];
@@ -802,6 +824,7 @@ class AppState extends ChangeNotifier {
         _meshSignal = const [];
         _meshChannel = null;
         _nodeDetail.clear();
+        _nodeGps.clear();
       }
       notifyListeners();
     }));
@@ -912,6 +935,17 @@ class AppState extends ChangeNotifier {
           detail: d,
           readAtMs: prev != null && prev.detail.uptimeS == d.uptimeS && prev.readAtMs < readAt ? prev.readAtMs : readAt,
         );
+      }
+      for (final g in data.nodeGps) {
+        final canon = canonicalNodeId(g.id);
+        if (canon.isEmpty) continue;
+        final fixAt = now - g.ageS * 1000;
+        final prev = _nodeGps[canon];
+        final same = prev != null &&
+            prev.gps.latitude == g.latitude &&
+            prev.gps.longitude == g.longitude &&
+            prev.gps.satellites == g.satellites;
+        _nodeGps[canon] = (gps: g, fixAtMs: same && prev.fixAtMs < fixAt ? prev.fixAtMs : fixAt);
       }
       _meshLiveNodeIds
         ..clear()
