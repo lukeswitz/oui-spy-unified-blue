@@ -25,3 +25,9 @@ clang++ -std=c++17 -Wall -Wextra -Isrc -o "$out/deauthtest" test/host/deauth_tra
 "$out/deauthtest"
 clang++ -std=c++17 -Wall -Wextra -Isrc -o "$out/glassestest" test/host/glasses_match_test.cpp
 "$out/glassestest"
+clang++ -std=c++17 -Wall -Wextra -Isrc -o "$out/gpstest" test/host/mesh_gps_test.cpp
+"$out/gpstest"
+tinygps="$(ls -d .pio/libdeps/*/TinyGPSPlus/src 2>/dev/null | head -n 1)"
+if [ -z "$tinygps" ]; then echo "gps_nmea: TinyGPSPlus not found; run 'pio run -e v3_app_controlled' once" >&2; exit 1; fi
+clang++ -std=c++17 -Wall -Wextra -Isrc -Itest/host/stub_gps -I"$tinygps" -o "$out/nmeatest" test/host/gps_nmea_test.cpp "$tinygps/TinyGPS++.cpp"
+"$out/nmeatest"

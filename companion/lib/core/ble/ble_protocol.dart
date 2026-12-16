@@ -605,7 +605,7 @@ class BleProtocol {
     MeshFilterOp? filterOp;
     var signal = <MeshSignalRow>[];
     MeshChannelStatus? channel;
-    var nodeGps = <MeshNodeGps>[];
+    final nodeGps = <MeshNodeGps>[];
     final bytes = Uint8List.fromList(data);
     final view = ByteData.sublistView(bytes);
     final live = <MeshLiveEntry>[];
@@ -661,7 +661,7 @@ class BleProtocol {
             }
           }
           if (type == meshTlvChannel) channel = _decodeChannel(bytes, body, len);
-          if (type == meshTlvNodeGps) nodeGps = _decodeNodeGps(bytes, view, body, len);
+          if (type == meshTlvNodeGps) nodeGps.addAll(_decodeNodeGps(bytes, view, body, len));
           pos = body + len;
         }
       }

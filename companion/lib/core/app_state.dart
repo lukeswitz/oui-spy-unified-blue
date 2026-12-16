@@ -939,13 +939,7 @@ class AppState extends ChangeNotifier {
       for (final g in data.nodeGps) {
         final canon = canonicalNodeId(g.id);
         if (canon.isEmpty) continue;
-        final fixAt = now - g.ageS * 1000;
-        final prev = _nodeGps[canon];
-        final same = prev != null &&
-            prev.gps.latitude == g.latitude &&
-            prev.gps.longitude == g.longitude &&
-            prev.gps.satellites == g.satellites;
-        _nodeGps[canon] = (gps: g, fixAtMs: same && prev.fixAtMs < fixAt ? prev.fixAtMs : fixAt);
+        _nodeGps[canon] = (gps: g, fixAtMs: now - g.ageS * 1000);
       }
       _meshLiveNodeIds
         ..clear()

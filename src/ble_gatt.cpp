@@ -3869,36 +3869,15 @@ void bleGattNotifyNodeFilters(const char* id, uint8_t seq, uint8_t page, uint8_t
     notifyChrExact(chrSystemControl, frame, 6u + len);
 }
 
-#define MESH_TLV_NODE_GPS 0x07
-#define MESH_TLV_GPS_ENTRY 16
+static MeshGpsFrame s_gpsFrame = {};
 
-static size_t meshAppendNodeGps(uint8_t* buf, size_t off, size_t limit) {
-    static MeshNodeGps g[MESH_LIVE_NODES_MAX];
-    size_t n = meshGetNodeGps(g, MESH_LIVE_NODES_MAX, MESH_NODE_GPS_TTL_MS);
-    size_t start = off;
-    if (n == 0 || off + 2 > limit) return off;
-    buf[off] = MESH_TLV_NODE_GPS;
-    off += 2;
-    uint32_t now = millis();
-    size_t cnt = 0;
-    for (size_t i = 0; i < n; i++) {
-        if (off + MESH_TLV_GPS_ENTRY > limit || off - start - 2 + MESH_TLV_GPS_ENTRY > 255) break;
-        uint8_t b[2];
-        if (!meshIdToBytes(g[i].id, b)) continue;
-        uint32_t age10 = (now - g[i].rx_ms) / 10000u;
-        buf[off++] = b[0];
-        buf[off++] = b[1];
-        memcpy(buf + off, &g[i].lat_e7, 4);      off += 4;
-        memcpy(buf + off, &g[i].lon_e7, 4);      off += 4;
-        memcpy(buf + off, &g[i].alt_m, 2);       off += 2;
-        memcpy(buf + off, &g[i].accuracy_dm, 2); off += 2;
-        buf[off++] = g[i].satellites;
-        buf[off++] = age10 > 255 ? 255 : (uint8_t)age10;
-        cnt++;
-    }
-    if (cnt == 0) return start;
-    buf[start + 1] = (uint8_t)(off - start - 2);
-    return off;
+static size_t meshAppendNodeGpsReserved(uint8_t* buf, size_t off, size_t limit) {
+    s_gpsFrame.count = meshGetNodeGps(s_gpsFrame.rows, MESH_GPS_SLOTS, MESH_GPS_TTL_MS);
+    return meshGpsFrameReserved(&s_gpsFrame, buf, off, limit, millis());
+}
+
+static size_t meshAppendNodeGpsRest(uint8_t* buf, size_t off, size_t limit) {
+    return meshGpsFrameRest(&s_gpsFrame, buf, off, limit, millis());
 }
 
 #define MESH_TLV_NEIGHBORS 0x03
@@ -3964,9 +3943,10 @@ void bleGattNotifyMeshStatus(void) {
         if (off < lim) off = meshAppendFilterPush(buf, off, lim);
         if (off < lim) off = meshAppendFilterOp(buf, off, lim);
         if (off < lim) off = meshAppendNodeDetail(buf, off, lim);
-        if (off < lim) off = meshAppendNeighbors(buf, off, lim);
         if (off < lim) off = meshAppendEngineExt(buf, off, lim);
-        if (off < lim) off = meshAppendNodeGps(buf, off, lim);
+        off = meshAppendNodeGpsReserved(buf, off, lim);
+        if (off < lim) off = meshAppendNeighbors(buf, off, lim);
+        if (off < lim) off = meshAppendNodeGpsRest(buf, off, lim);
     }
 #endif
 

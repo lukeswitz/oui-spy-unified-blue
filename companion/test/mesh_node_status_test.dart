@@ -63,6 +63,44 @@ void main() {
     expect(c.ageS, 30);
   });
 
+  test('node GPS block decodes the exact bytes the firmware encoder produces (test/host/mesh_gps_test.cpp kGolden)', () {
+    const golden = [
+      0x07, 0x20,
+      0xAB, 0x12, 0xD0, 0x67, 0xB3, 0x1E, 0xD0, 0x7F, 0xEC, 0xFF, 0x2A, 0x00, 0x19, 0x00, 0x0B, 0x00,
+      0xCD, 0x34, 0x3B, 0x07, 0xD0, 0xEB, 0x1B, 0xB5, 0x20, 0x5A, 0xFB, 0xFF, 0x00, 0x00, 0x06, 0x03,
+    ];
+    final s = BleProtocol.decodeMeshStatus([..._base(2), ...golden]);
+    expect(s.nodeGps, hasLength(2));
+    final a = s.nodeGps[0];
+    expect(a.id, 'AB12');
+    expect(a.latitude, closeTo(51.5074, 1e-9));
+    expect(a.longitude, closeTo(-0.1278, 1e-9));
+    expect(a.altitudeM, 42);
+    expect(a.accuracyM, closeTo(2.5, 1e-9));
+    expect(a.satellites, 11);
+    expect(a.ageS, 0);
+    final b = s.nodeGps[1];
+    expect(b.id, 'CD34');
+    expect(b.latitude, closeTo(-33.8688197, 1e-9));
+    expect(b.longitude, closeTo(151.2092955, 1e-9));
+    expect(b.altitudeM, -5);
+    expect(b.accuracyM, 0);
+    expect(b.satellites, 6);
+    expect(b.ageS, 30);
+  });
+
+  test('node GPS entries from two GPS blocks in one status are all kept', () {
+    final a = _gps(0xAB, 0x12, 100000000, 200000000, sats: 7);
+    final b = _gps(0xCD, 0x34, 110000000, 210000000, sats: 5);
+    final s = BleProtocol.decodeMeshStatus([
+      ..._base(1),
+      BleProtocol.meshTlvNodeGps, a.length, ...a,
+      BleProtocol.meshTlvEngineExt, 3, 0xAB, 0x12, 0x01,
+      BleProtocol.meshTlvNodeGps, b.length, ...b,
+    ]);
+    expect(s.nodeGps.map((g) => g.id), ['AB12', 'CD34']);
+  });
+
   test('node GPS block drops 0,0 and out-of-range entries and a cut-off tail', () {
     final body = [
       ..._gps(0x01, 0x01, 0, 0),

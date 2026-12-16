@@ -23,7 +23,8 @@ extern volatile uint32_t g_engRawSeen;
 #define MESH_KEY_LEN         32
 #define MESH_NONCE_LEN       12
 #define MESH_TAG_LEN         16
-#define MESH_NODE_ID_LEN     5
+#include "mesh_id.h"
+#include "mesh_gps.h"
 
 // Hardware pins (XIAO ESP32-S3 defaults; per-board override via -DPIN_*)
 #ifndef PIN_BUZZER
@@ -333,16 +334,7 @@ typedef struct __attribute__((packed)) {
 static_assert(sizeof(DetectionEvent) == 163, "DetectionEvent size is part of queue/spool/mesh layout");
 #endif
 
-typedef struct __attribute__((packed)) {
-    double   latitude;
-    double   longitude;
-    float    altitude;
-    float    speed;
-    float    heading;
-    float    accuracy;
-    uint8_t  satellite_count;
-    int64_t  timestamp_ms;
-} GpsData;
+#include "gps_data.h"
 
 typedef struct {
     uint8_t  command;       // 0x01=enable, 0x00=disable, 0x10=config_update, 0x1A=wifi_band
@@ -582,18 +574,8 @@ enum MeshPacketType : uint8_t {
     MESH_PKT_NODE_GPS        = 0x1E,
 };
 
-typedef struct __attribute__((packed)) {
-    uint8_t  pkt_type;
-    char     source_node_id[MESH_NODE_ID_LEN];
-    int32_t  lat_e7;
-    int32_t  lon_e7;
-    int16_t  alt_m;
-    uint16_t accuracy_dm;
-    uint8_t  satellites;
-} MeshNodeGpsPacket;
-
 #ifdef __cplusplus
-static_assert(sizeof(MeshNodeGpsPacket) == 19, "MeshNodeGpsPacket is a mesh wire format");
+static_assert(MESH_PKT_NODE_GPS == MESH_GPS_PKT_TYPE, "mesh_gps.h packet type");
 #endif
 
 typedef struct __attribute__((packed)) {
@@ -697,21 +679,6 @@ typedef struct __attribute__((packed)) {
 #define MESH_NBR_ENTRY 3
 #define MESH_RSSI_UNKNOWN ((int8_t)-128)
 
-static inline bool meshIdToBytes(const char* id, uint8_t out[2]) {
-    for (int i = 0; i < 2; i++) {
-        int v = 0;
-        for (int j = 0; j < 2; j++) {
-            char c = id[i * 2 + j];
-            int d = (c >= '0' && c <= '9') ? c - '0'
-                  : (c >= 'A' && c <= 'F') ? c - 'A' + 10
-                  : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : -1;
-            if (d < 0) return false;
-            v = (v << 4) | d;
-        }
-        out[i] = (uint8_t)v;
-    }
-    return true;
-}
 
 typedef struct __attribute__((packed)) {
     uint8_t  pkt_type;              // MESH_PKT_NODE_STATUS (node -> manager, answers NODE_CTL_STATUS)
