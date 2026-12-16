@@ -3869,15 +3869,16 @@ void bleGattNotifyNodeFilters(const char* id, uint8_t seq, uint8_t page, uint8_t
     notifyChrExact(chrSystemControl, frame, 6u + len);
 }
 
-static MeshGpsFrame s_gpsFrame = {};
-
-static size_t meshAppendNodeGpsReserved(uint8_t* buf, size_t off, size_t limit) {
-    s_gpsFrame.count = meshGetNodeGps(s_gpsFrame.rows, MESH_GPS_SLOTS, MESH_GPS_TTL_MS);
-    return meshGpsFrameReserved(&s_gpsFrame, buf, off, limit, millis());
+static void meshGpsFrameNotify(const uint8_t* frame, size_t len, void*) {
+    notifyChrExact(chrSystemControl, frame, len);
 }
 
-static size_t meshAppendNodeGpsRest(uint8_t* buf, size_t off, size_t limit) {
-    return meshGpsFrameRest(&s_gpsFrame, buf, off, limit, millis());
+static void meshNotifyNodeGps(size_t limit) {
+    static MeshNodeGps rows[MESH_GPS_SLOTS];
+    static MeshGpsPager pager = {};
+    if (chrSystemControl == nullptr) return;
+    size_t n = meshGetNodeGps(rows, MESH_GPS_SLOTS, MESH_GPS_TTL_MS);
+    meshGpsSendPages(&pager, rows, n, limit, millis(), meshGpsFrameNotify, nullptr);
 }
 
 #define MESH_TLV_NEIGHBORS 0x03
@@ -3943,10 +3944,9 @@ void bleGattNotifyMeshStatus(void) {
         if (off < lim) off = meshAppendFilterPush(buf, off, lim);
         if (off < lim) off = meshAppendFilterOp(buf, off, lim);
         if (off < lim) off = meshAppendNodeDetail(buf, off, lim);
-        if (off < lim) off = meshAppendEngineExt(buf, off, lim);
-        off = meshAppendNodeGpsReserved(buf, off, lim);
         if (off < lim) off = meshAppendNeighbors(buf, off, lim);
-        if (off < lim) off = meshAppendNodeGpsRest(buf, off, lim);
+        if (off < lim) off = meshAppendEngineExt(buf, off, lim);
+        meshNotifyNodeGps(meshStatusLimit(MESH_GPS_FRAME_MAX));
     }
 #endif
 

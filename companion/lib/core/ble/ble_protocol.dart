@@ -100,7 +100,6 @@ typedef MeshStatusData = ({
   MeshFilterOp? filterOp,
   List<MeshSignalRow> signal,
   MeshChannelStatus? channel,
-  List<MeshNodeGps> nodeGps,
 });
 
 const bool flockOuiOnlyDefault = true;
@@ -535,7 +534,6 @@ class BleProtocol {
   static const meshTlvFilterOp = 0x04;
   static const meshTlvEngineExt = 0x05;
   static const meshTlvChannel = 0x06;
-  static const meshTlvNodeGps = 0x07;
 
   /// DetectorConfig op that edits one node's filter list: [0x06][op][target:4][data].
   static const detCfgOpNodeFilter = 0x06;
@@ -549,6 +547,8 @@ class BleProtocol {
   static const sysOpNodeFilters = 0x16;
 
   static const sysOpDeviceModel = 0x17;
+
+  static const sysOpNodeGps = 0x18;
 
   static ({String mac, String model})? decodeDeviceModel(List<int> d) {
     if (d.length < 9 || d[0] != sysOpDeviceModel) return null;
@@ -596,7 +596,6 @@ class BleProtocol {
         filterOp: null,
         signal: const [],
         channel: null,
-        nodeGps: const [],
       );
     }
     int? keyFailures;
@@ -605,7 +604,6 @@ class BleProtocol {
     MeshFilterOp? filterOp;
     var signal = <MeshSignalRow>[];
     MeshChannelStatus? channel;
-    final nodeGps = <MeshNodeGps>[];
     final bytes = Uint8List.fromList(data);
     final view = ByteData.sublistView(bytes);
     final live = <MeshLiveEntry>[];
@@ -661,7 +659,6 @@ class BleProtocol {
             }
           }
           if (type == meshTlvChannel) channel = _decodeChannel(bytes, body, len);
-          if (type == meshTlvNodeGps) nodeGps.addAll(_decodeNodeGps(bytes, view, body, len));
           pos = body + len;
         }
       }
@@ -679,14 +676,17 @@ class BleProtocol {
       filterOp: filterOp,
       signal: signal,
       channel: channel,
-      nodeGps: nodeGps,
     );
   }
 
-  static List<MeshNodeGps> _decodeNodeGps(Uint8List b, ByteData v, int at, int len) {
+  static List<MeshNodeGps>? decodeNodeGpsFrame(List<int> d) {
+    const header = 3;
     const entry = 16;
+    if (d.length < header || d[0] != sysOpNodeGps || d[1] >= d[2] || (d.length - header) % entry != 0) return null;
+    final b = Uint8List.fromList(d);
+    final v = ByteData.sublistView(b);
     final out = <MeshNodeGps>[];
-    for (var o = at; o + entry <= at + len; o += entry) {
+    for (var o = header; o + entry <= b.length; o += entry) {
       final lat = v.getInt32(o + 2, Endian.little) / 1e7;
       final lon = v.getInt32(o + 6, Endian.little) / 1e7;
       if (lat.abs() > 90 || lon.abs() > 180 || (lat == 0 && lon == 0)) continue;

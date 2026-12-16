@@ -22,6 +22,7 @@ import 'package:oui_spy/core/triangulation.dart';
 import 'package:oui_spy/core/triangulation_state.dart';
 import 'package:oui_spy/core/wardrive_state.dart';
 import 'package:oui_spy/features/wardrive/wardrive_screen.dart';
+import 'package:oui_spy/smoke_hook.dart';
 import 'package:oui_spy/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -144,24 +145,11 @@ void main() {
   testWidgets('a node GPS fix from the manager shows on the map and fills in unplaced nodes for triangulation',
       (tester) async {
     final container = await _pump(tester);
-    MeshNodeGps fix(String id, double lat, double lon) =>
-        (id: id, latitude: lat, longitude: lon, altitudeM: 12, accuracyM: 4, satellites: 9, ageS: 0);
-    final MeshStatusData status = (
-      enabled: true,
-      peerCount: 2,
-      connectedPeers: 2,
-      rxCount: 0,
-      txCount: 0,
-      liveNodes: const [],
-      keyFailures: 0,
-      details: const [],
-      filterPush: null,
-      filterOp: null,
-      signal: const [],
-      channel: null,
-      nodeGps: [fix('DDDD', 10.0006, 20.0006), fix('AAAA', 10.0001, 20.0001)],
-    );
-    container.read(bleManagerProvider).showDemoMeshStatus(status);
+    container.read(bleManagerProvider).injectSystemNotify([
+      BleProtocol.sysOpNodeGps, 0, 1,
+      ...smokeNodeGpsEntry('DDDD', 10.0006, 20.0006, altM: 12, accDm: 40, sats: 9),
+      ...smokeNodeGpsEntry('AAAA', 10.0001, 20.0001, altM: 12, accDm: 40, sats: 9),
+    ]);
     await tester.pump();
     await tester.pump();
 

@@ -12,14 +12,14 @@ static const char kA[MESH_NODE_ID_LEN] = {'A', 'B', '1', '2', 0};
 static const char kB[MESH_NODE_ID_LEN] = {'C', 'D', '3', '4', 0};
 
 static const uint8_t kGolden[] = {
-    0x07, 0x20,
+    0x18, 0x00, 0x01,
     0xAB, 0x12, 0xD0, 0x67, 0xB3, 0x1E, 0xD0, 0x7F, 0xEC, 0xFF, 0x2A, 0x00, 0x19, 0x00, 0x0B, 0x00,
     0xCD, 0x34, 0x3B, 0x07, 0xD0, 0xEB, 0x1B, 0xB5, 0x20, 0x5A, 0xFB, 0xFF, 0x00, 0x00, 0x06, 0x03,
 };
 
 static void testPack(void) {
     MeshNodeGpsPacket p;
-    CHECK(meshGpsPack(kA, 51.5074, -0.1278, 42.4, 2.5, 11, 0, &p));
+    CHECK(meshGpsPack(kA, 51.5074, -0.1278, 42.4, 2.5, 11, &p));
     CHECK(p.pkt_type == MESH_GPS_PKT_TYPE);
     CHECK(memcmp(p.source_node_id, kA, MESH_NODE_ID_LEN) == 0);
     CHECK(p.lat_e7 == 515074000);
@@ -28,37 +28,37 @@ static void testPack(void) {
     CHECK(p.accuracy_dm == 25);
     CHECK(p.satellites == 11);
 
-    CHECK(meshGpsPack(kA, -33.8688197, 151.2092955, -5.6, 0.0, 6, 0, &p));
+    CHECK(meshGpsPack(kA, -33.8688197, 151.2092955, -5.6, 0.0, 6, &p));
     CHECK(p.lat_e7 == -338688197);
     CHECK(p.lon_e7 == 1512092955);
     CHECK(p.alt_m == -6);
     CHECK(p.accuracy_dm == 0);
 
-    CHECK(meshGpsPack(kA, 90.0, -180.0, 0, 0, 0, 0, &p));
+    CHECK(meshGpsPack(kA, 90.0, -180.0, 0, 0, 0, &p));
     CHECK(p.lat_e7 == 900000000 && p.lon_e7 == -1800000000);
 
-    CHECK(meshGpsPack(kA, 10.0, 20.0, 99999.0, 9999.0, 4, 0, &p));
+    CHECK(meshGpsPack(kA, 10.0, 20.0, 99999.0, 9999.0, 4, &p));
     CHECK(p.alt_m == 32767);
     CHECK(p.accuracy_dm == 65535);
-    CHECK(meshGpsPack(kA, 10.0, 20.0, -99999.0, -3.0, 4, 0, &p));
+    CHECK(meshGpsPack(kA, 10.0, 20.0, -99999.0, -3.0, 4, &p));
     CHECK(p.alt_m == -32768);
     CHECK(p.accuracy_dm == 0);
-    CHECK(meshGpsPack(kA, 10.0, 20.0, NAN, NAN, 4, 0, &p));
+    CHECK(meshGpsPack(kA, 10.0, 20.0, NAN, NAN, 4, &p));
     CHECK(p.alt_m == 0 && p.accuracy_dm == 0);
 
-    CHECK(!meshGpsPack(kA, 0.0, 0.0, 0, 0, 5, 0, &p));
-    CHECK(!meshGpsPack(kA, 90.0001, 0.5, 0, 0, 5, 0, &p));
-    CHECK(!meshGpsPack(kA, 0.5, -180.0001, 0, 0, 5, 0, &p));
-    CHECK(!meshGpsPack(kA, NAN, 1.0, 0, 0, 5, 0, &p));
-    CHECK(!meshGpsPack(kA, 1.0, INFINITY, 0, 0, 5, 0, &p));
+    CHECK(!meshGpsPack(kA, 0.0, 0.0, 0, 0, 5, &p));
+    CHECK(!meshGpsPack(kA, 90.0001, 0.5, 0, 0, 5, &p));
+    CHECK(!meshGpsPack(kA, 0.5, -180.0001, 0, 0, 5, &p));
+    CHECK(!meshGpsPack(kA, NAN, 1.0, 0, 0, 5, &p));
+    CHECK(!meshGpsPack(kA, 1.0, INFINITY, 0, 0, 5, &p));
     const char empty[MESH_NODE_ID_LEN] = {0};
-    CHECK(!meshGpsPack(empty, 1.0, 1.0, 0, 0, 5, 0, &p));
-    CHECK(!meshGpsPack(nullptr, 1.0, 1.0, 0, 0, 5, 0, &p));
+    CHECK(!meshGpsPack(empty, 1.0, 1.0, 0, 0, 5, &p));
+    CHECK(!meshGpsPack(nullptr, 1.0, 1.0, 0, 0, 5, &p));
 }
 
 static void testValid(void) {
     MeshNodeGpsPacket p;
-    meshGpsPack(kA, 10.0, 20.0, 0, 0, 5, 0, &p);
+    meshGpsPack(kA, 10.0, 20.0, 0, 0, 5, &p);
     CHECK(meshGpsValid(&p, kB));
     CHECK(!meshGpsValid(&p, kA));
     CHECK(meshGpsValid(&p, nullptr));
@@ -154,140 +154,118 @@ static void testTable(void) {
     CHECK(aGone);
 }
 
-static void testTlv(void) {
-    uint8_t buf[600];
-    MeshNodeGps g[MESH_GPS_SLOTS + 2];
+struct Captured {
+    uint8_t frame[8][MESH_GPS_FRAME_MAX];
+    size_t len[8];
+    size_t n;
+};
+
+static void capture(const uint8_t* frame, size_t len, void* ctx) {
+    Captured* c = (Captured*)ctx;
+    if (c->n < 8) {
+        memcpy(c->frame[c->n], frame, len);
+        c->len[c->n] = len;
+    }
+    c->n++;
+}
+
+static void testFrames(void) {
+    MeshNodeGps g[2];
     memset(g, 0, sizeof(g));
     memcpy(g[0].id, kA, MESH_NODE_ID_LEN);
-    g[0].lat_e7 = 515074000; g[0].lon_e7 = -1278000; g[0].alt_m = -20; g[0].accuracy_dm = 42;
-    g[0].satellites = 25; g[0].rx_ms = 11000;
+    g[0].lat_e7 = 515074000; g[0].lon_e7 = -1278000; g[0].alt_m = 42; g[0].accuracy_dm = 25;
+    g[0].satellites = 11; g[0].rx_ms = 39999;
     memcpy(g[1].id, kB, MESH_NODE_ID_LEN);
     g[1].lat_e7 = -338688197; g[1].lon_e7 = 1512092955; g[1].alt_m = -5; g[1].accuracy_dm = 0;
     g[1].satellites = 6; g[1].rx_ms = 0;
 
-    CHECK(meshGpsAppendTlv(buf, 7, sizeof(buf), g, 0, 0) == 7);
-
-    size_t end = meshGpsAppendTlv(buf, 0, sizeof(buf), g, 2, 39999);
-    CHECK(end == 2 + 2 * MESH_GPS_TLV_ENTRY);
-    CHECK(buf[0] == MESH_GPS_TLV_TYPE && buf[1] == 2 * MESH_GPS_TLV_ENTRY);
-    CHECK(buf[2] == 0xAB && buf[3] == 0x12);
-    CHECK(buf[17] == 2);
-    CHECK(buf[18] == 0xCD && buf[19] == 0x34);
-    CHECK(buf[33] == 3);
-
-    g[0].alt_m = 42; g[0].accuracy_dm = 25; g[0].satellites = 11; g[0].rx_ms = 39999;
-    g[1].rx_ms = 0;
-    end = meshGpsAppendTlv(buf, 0, sizeof(buf), g, 2, 39999);
-    CHECK(end == sizeof(kGolden));
-    CHECK(memcmp(buf, kGolden, sizeof(kGolden)) == 0);
-    printf("[GPS-TLV]");
-    for (size_t i = 0; i < end; i++) printf(" %02X", buf[i]);
+    MeshGpsPager p = {};
+    Captured c = {};
+    CHECK(meshGpsSendPages(&p, g, 2, 509, 39999, capture, &c) == 1);
+    CHECK(c.n == 1 && c.len[0] == sizeof(kGolden));
+    CHECK(memcmp(c.frame[0], kGolden, sizeof(kGolden)) == 0);
+    printf("[GPS-FRAME]");
+    for (size_t i = 0; i < c.len[0]; i++) printf(" %02X", c.frame[0][i]);
     printf("\n");
 
+    c = {};
     g[1].rx_ms = 0;
-    CHECK(meshGpsAppendTlv(buf, 0, sizeof(buf), &g[1], 1, 3000000u) == 18 && buf[17] == 255);
+    CHECK(meshGpsSendPages(&p, &g[1], 1, 509, 3000000u, capture, &c) == 1);
+    CHECK(c.len[0] == MESH_GPS_FRAME_HEADER + MESH_GPS_ENTRY && c.frame[0][MESH_GPS_FRAME_HEADER + 15] == 255);
 
-    CHECK(meshGpsAppendTlv(buf, 10, 11, g, 2, 0) == 10);
-    CHECK(meshGpsAppendTlv(buf, 10, 12 + MESH_GPS_TLV_ENTRY - 1, g, 2, 0) == 10);
-    end = meshGpsAppendTlv(buf, 10, 12 + MESH_GPS_TLV_ENTRY, g, 2, 0);
-    CHECK(end == 12 + MESH_GPS_TLV_ENTRY && buf[11] == MESH_GPS_TLV_ENTRY);
-    end = meshGpsAppendTlv(buf, 10, 12 + 2 * MESH_GPS_TLV_ENTRY - 1, g, 2, 0);
-    CHECK(end == 12 + MESH_GPS_TLV_ENTRY);
+    c = {};
+    CHECK(meshGpsSendPages(&p, g, 0, 509, 0, capture, &c) == 0 && c.n == 0);
+    CHECK(meshGpsSendPages(&p, g, 2, MESH_GPS_FRAME_HEADER + MESH_GPS_ENTRY - 1, 0, capture, &c) == 0 && c.n == 0);
 
     MeshNodeGps bad = g[0];
     memcpy(bad.id, "ZZ99", MESH_NODE_ID_LEN);
-    CHECK(meshGpsAppendTlv(buf, 4, sizeof(buf), &bad, 1, 0) == 4);
+    c = {};
+    CHECK(meshGpsSendPages(&p, &bad, 1, 509, 0, capture, &c) == 0 && c.n == 0);
     MeshNodeGps mix[2] = {bad, g[1]};
-    end = meshGpsAppendTlv(buf, 0, sizeof(buf), mix, 2, 0);
-    CHECK(end == 2 + MESH_GPS_TLV_ENTRY && buf[2] == 0xCD);
-
-    MeshNodeGps many[MESH_GPS_SLOTS];
-    for (int i = 0; i < MESH_GPS_SLOTS; i++) { many[i] = g[0]; many[i].rx_ms = 0; }
-    end = meshGpsAppendTlv(buf, 0, sizeof(buf), many, MESH_GPS_SLOTS, 0);
-    CHECK(end == 2 + 15 * MESH_GPS_TLV_ENTRY);
-    CHECK(buf[1] == 15 * MESH_GPS_TLV_ENTRY);
+    c = {};
+    CHECK(meshGpsSendPages(&p, mix, 2, 509, 0, capture, &c) == 1);
+    CHECK(c.len[0] == MESH_GPS_FRAME_HEADER + MESH_GPS_ENTRY && c.frame[0][3] == 0xCD && c.frame[0][2] == 1);
 }
 
-static size_t countEntries(const uint8_t* buf, size_t end, uint8_t seen[MESH_GPS_SLOTS]) {
-    size_t total = 0;
-    size_t pos = 0;
-    while (pos + 2 <= end) {
-        uint8_t type = buf[pos], len = buf[pos + 1];
-        if (type == MESH_GPS_TLV_TYPE) {
-            for (size_t o = pos + 2; o + MESH_GPS_TLV_ENTRY <= pos + 2 + len; o += MESH_GPS_TLV_ENTRY) {
-                seen[buf[o + 1]]++;
-                total++;
+static void testMeshSizesAndMtus(void) {
+    const size_t mtus[] = {23, 27, 185, 247, 251, 512};
+    const uint32_t kStatusPeriodMs = 5000;
+    for (size_t mi = 0; mi < sizeof(mtus) / sizeof(mtus[0]); mi++) {
+        size_t limit = mtus[mi] - 3;
+        if (limit > MESH_GPS_FRAME_MAX) limit = MESH_GPS_FRAME_MAX;
+        for (size_t n = 1; n <= MESH_GPS_SLOTS; n++) {
+            MeshNodeGps rows[MESH_GPS_SLOTS];
+            memset(rows, 0, sizeof(rows));
+            for (size_t i = 0; i < n; i++) {
+                snprintf(rows[i].id, MESH_NODE_ID_LEN, "10%02X", (unsigned)i);
+                rows[i].lat_e7 = 100000000 + (int32_t)i;
+                rows[i].lon_e7 = 200000000;
             }
+            MeshGpsPager p = {};
+            unsigned seen[MESH_GPS_SLOTS] = {0};
+            size_t calls = 0;
+            bool allSeen = false;
+            while (!allSeen && calls < 64) {
+                Captured c = {};
+                size_t sent = meshGpsSendPages(&p, rows, n, limit, 0, capture, &c);
+                calls++;
+                CHECK(sent >= 1 && sent <= MESH_GPS_PAGES_PER_CALL && sent == c.n);
+                for (size_t f = 0; f < c.n && f < 8; f++) {
+                    CHECK(c.len[f] <= limit);
+                    CHECK(c.frame[f][0] == MESH_GPS_FRAME_OP);
+                    CHECK(c.frame[f][1] < c.frame[f][2]);
+                    CHECK((c.len[f] - MESH_GPS_FRAME_HEADER) % MESH_GPS_ENTRY == 0);
+                    for (size_t o = MESH_GPS_FRAME_HEADER; o + MESH_GPS_ENTRY <= c.len[f]; o += MESH_GPS_ENTRY)
+                        seen[c.frame[f][o + 1]]++;
+                }
+                allSeen = true;
+                for (size_t i = 0; i < n; i++) if (!seen[i]) allSeen = false;
+            }
+            CHECK(allSeen);
+            CHECK(calls * kStatusPeriodMs < MESH_GPS_TTL_MS);
+            if (!allSeen || calls * kStatusPeriodMs >= MESH_GPS_TTL_MS)
+                printf("  mtu=%zu nodes=%zu calls=%zu\n", mtus[mi], n, calls);
         }
-        pos += 2 + len;
     }
-    return total;
 }
 
-static void testFrameRotation(void) {
-    MeshGpsFrame f;
-    memset(&f, 0, sizeof(f));
-    f.count = 5;
-    for (size_t i = 0; i < f.count; i++) {
-        snprintf(f.rows[i].id, MESH_NODE_ID_LEN, "00%02X", (unsigned)i);
-        f.rows[i].lat_e7 = 1; f.rows[i].lon_e7 = 1; f.rows[i].rx_ms = 0;
-    }
-
-    uint8_t buf[512];
-    uint8_t seen[MESH_GPS_SLOTS] = {0};
-    size_t off = meshGpsFrameReserved(&f, buf, 0, sizeof(buf), 0);
-    CHECK(off == 2 + 2 * MESH_GPS_TLV_ENTRY);
-    buf[off] = 0x05; buf[off + 1] = 3; buf[off + 2] = 0; buf[off + 3] = 0; buf[off + 4] = 0;
-    off += 5;
-    off = meshGpsFrameRest(&f, buf, off, sizeof(buf), 0);
-    CHECK(countEntries(buf, off, seen) == 5);
-    for (int i = 0; i < 5; i++) CHECK(seen[i] == 1);
-
-    memset(seen, 0, sizeof(seen));
-    for (int frame = 0; frame < 5; frame++) {
-        size_t limit = 2 + 2 * MESH_GPS_TLV_ENTRY;
-        size_t e = meshGpsFrameReserved(&f, buf, 0, limit, 0);
-        CHECK(e == limit);
-        CHECK(meshGpsFrameRest(&f, buf, e, limit, 0) == e);
-        countEntries(buf, e, seen);
-    }
-    for (int i = 0; i < 5; i++) CHECK(seen[i] == 2);
-
-    memset(seen, 0, sizeof(seen));
-    for (int frame = 0; frame < 5; frame++) {
-        size_t limit = 2 + MESH_GPS_TLV_ENTRY;
-        size_t e = meshGpsFrameReserved(&f, buf, 0, limit, 0);
-        countEntries(buf, e, seen);
-    }
-    for (int i = 0; i < 5; i++) CHECK(seen[i] == 1);
-
-    memset(seen, 0, sizeof(seen));
-    for (int frame = 0; frame < 3; frame++) {
-        size_t e = meshGpsFrameReserved(&f, buf, 0, 1, 0);
-        CHECK(e == 0);
-        e = meshGpsFrameReserved(&f, buf, 0, 2 + 2 * MESH_GPS_TLV_ENTRY, 0);
-        size_t e2 = meshGpsFrameRest(&f, buf, e, e + 2 + MESH_GPS_TLV_ENTRY, 0);
-        countEntries(buf, e2, seen);
-    }
-    for (int i = 0; i < 5; i++) CHECK(seen[i] >= 1);
-
-    f.count = 0;
-    CHECK(meshGpsFrameReserved(&f, buf, 7, sizeof(buf), 0) == 7);
-    CHECK(meshGpsFrameRest(&f, buf, 7, sizeof(buf), 0) == 7);
-
-    f.count = 2;
-    f.next = 9;
-    size_t e = meshGpsFrameReserved(&f, buf, 0, sizeof(buf), 0);
-    CHECK(e == 2 + 2 * MESH_GPS_TLV_ENTRY);
-    CHECK(meshGpsFrameRest(&f, buf, e, sizeof(buf), 0) == e);
+static void testTxDue(void) {
+    MeshGpsTxState s = {};
+    CHECK(meshGpsTxDue(&s, 0));
+    meshGpsTxDone(&s, 1000);
+    CHECK(!meshGpsTxDue(&s, 1000));
+    CHECK(meshGpsTxDue(&s, 2000));
+    meshGpsTxDone(&s, 2000);
+    CHECK(!meshGpsTxDue(&s, 2000));
 }
 
 int main(void) {
     testPack();
     testValid();
     testTable();
-    testTlv();
-    testFrameRotation();
+    testFrames();
+    testMeshSizesAndMtus();
+    testTxDue();
     if (g_fail) { printf("mesh_gps: %d FAIL\n", g_fail); return 1; }
     printf("mesh_gps: all PASS\n");
     return 0;

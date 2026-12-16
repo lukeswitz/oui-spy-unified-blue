@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:oui_spy/core/app_state.dart';
+import 'package:oui_spy/core/ble/ble_protocol.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
 import 'package:oui_spy/core/db/app_database.dart';
 import 'package:oui_spy/core/node_positions.dart';
@@ -34,7 +35,7 @@ class _FakePhoneSource extends ChangeNotifier implements PhoneBleSource {
 
 void main() {
   test('smoke node GPS dummy data is built from firmware-layout bytes', () {
-    final g = smokeNodeGps(51.4779, -0.0015);
+    final g = BleProtocol.decodeNodeGpsFrame(smokeNodeGpsFrame(51.4779, -0.0015))!;
     expect(g.map((e) => e.id), ['A1B2', 'C3D4']);
     expect(g[0].latitude, closeTo(51.4791, 1e-7));
     expect(g[0].longitude, closeTo(-0.0006, 1e-7));

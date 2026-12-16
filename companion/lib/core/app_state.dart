@@ -898,6 +898,16 @@ class AppState extends ChangeNotifier {
 
     _subs.add(_ble.nodeFilterFrames.listen(ingestNodeFilterFrame));
 
+    _subs.add(_ble.nodeGpsFrames.listen((fixes) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final g in fixes) {
+        final canon = canonicalNodeId(g.id);
+        if (canon.isEmpty) continue;
+        _nodeGps[canon] = (gps: g, fixAtMs: now - g.ageS * 1000);
+      }
+      notifyListeners();
+    }));
+
     _subs.add(_ble.meshStatusUpdates.listen((data) {
       meshEnabled = data.enabled;
       meshPeerCount = data.peerCount;
@@ -935,11 +945,6 @@ class AppState extends ChangeNotifier {
           detail: d,
           readAtMs: prev != null && prev.detail.uptimeS == d.uptimeS && prev.readAtMs < readAt ? prev.readAtMs : readAt,
         );
-      }
-      for (final g in data.nodeGps) {
-        final canon = canonicalNodeId(g.id);
-        if (canon.isEmpty) continue;
-        _nodeGps[canon] = (gps: g, fixAtMs: now - g.ageS * 1000);
       }
       _meshLiveNodeIds
         ..clear()

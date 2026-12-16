@@ -189,6 +189,8 @@ class BleManager {
   Stream<WdLogFrame> get wdLogFrames => _wdLogFrames.stream;
   final _nodeFilterFrames = StreamController<NodeFilterFrame>.broadcast();
   Stream<NodeFilterFrame> get nodeFilterFrames => _nodeFilterFrames.stream;
+  final _nodeGpsFrames = StreamController<List<MeshNodeGps>>.broadcast();
+  Stream<List<MeshNodeGps>> get nodeGpsFrames => _nodeGpsFrames.stream;
   final _deviceModels = StreamController<({String mac, String model})>.broadcast();
   Stream<({String mac, String model})> get deviceModels => _deviceModels.stream;
 
@@ -1492,6 +1494,9 @@ class BleManager {
           } else if (data[0] == BleProtocol.sysOpNodeFilters) {
             final frame = BleProtocol.decodeNodeFilterFrame(data);
             if (frame != null) _nodeFilterFrames.add(frame);
+          } else if (data[0] == BleProtocol.sysOpNodeGps) {
+            final fixes = BleProtocol.decodeNodeGpsFrame(data);
+            if (fixes != null) _nodeGpsFrames.add(fixes);
           } else if (data[0] == BleProtocol.sysOpDeviceModel) {
             final m = BleProtocol.decodeDeviceModel(data);
             if (m != null) {
@@ -2475,6 +2480,7 @@ class BleManager {
     _wifiOtaStream.close();
     _wdLogFrames.close();
     _nodeFilterFrames.close();
+    _nodeGpsFrames.close();
     _deviceModels.close();
     _fleetOtaStream.close();
     _meshFwStream.close();

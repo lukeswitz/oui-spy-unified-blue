@@ -625,6 +625,8 @@ typedef struct __attribute__((packed)) {
 #define MESH_FILTERREPORT_MAX  100
 #define SYS_OP_NODE_FILTERS    0x16  // manager -> phone notify: [0x16][id:2][op seq][page][pages][records]
 #define SYS_OP_DEVICE_MODEL    0x17  // board -> phone notify: [0x17][mac:6][len][model], Device Information model number
+#define SYS_OP_NODE_GPS        0x18
+static_assert(SYS_OP_NODE_GPS == MESH_GPS_FRAME_OP, "mesh_gps.h frame op");
 
 typedef struct __attribute__((packed)) {
     uint8_t  pkt_type;              // MESH_PKT_FILTER_OP (manager -> nodes)

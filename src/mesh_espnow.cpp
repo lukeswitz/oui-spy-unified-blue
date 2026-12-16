@@ -3856,14 +3856,16 @@ void meshSendHeartbeat(uint8_t active_engines_mask) {
 
 #ifndef OUISPY_ROLE_MANAGER
     static uint8_t s_gpsTick = 0;
+    static MeshGpsTxState s_gpsTx = {};
     if ((s_gpsTick++ & 3) == 2 && hwGpsActive()) {
         GpsData g;
         memcpy(&g, (const void*)&currentGps, sizeof(g));
         MeshNodeGpsPacket gp;
-        uint32_t fixAge = (uint32_t)millis() - (uint32_t)g.timestamp_ms;
-        if (meshGpsPack(localNodeId, g.latitude, g.longitude, g.altitude, g.accuracy, g.satellite_count, fixAge, &gp)) {
-            if (encryptPacket((const uint8_t*)&gp, sizeof(gp), enc, &encLen) && enqueueTx(enc, encLen))
-                Serial.printf("[GPS-TX] id=%.4s sats=%u acc_dm=%u\n", localNodeId, gp.satellites, gp.accuracy_dm);
+        if (meshGpsTxDue(&s_gpsTx, g.timestamp_ms) &&
+            meshGpsPack(localNodeId, g.latitude, g.longitude, g.altitude, g.accuracy, g.satellite_count, &gp) &&
+            encryptPacket((const uint8_t*)&gp, sizeof(gp), enc, &encLen) && enqueueTx(enc, encLen)) {
+            meshGpsTxDone(&s_gpsTx, g.timestamp_ms);
+            Serial.printf("[GPS-TX] id=%.4s sats=%u acc_dm=%u\n", localNodeId, gp.satellites, gp.accuracy_dm);
         }
     }
 #endif
