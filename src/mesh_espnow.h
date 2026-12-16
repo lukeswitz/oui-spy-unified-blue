@@ -80,6 +80,7 @@ int meshChanSelfTest(void);
 #define MESH_LIVE_NODES_MAX 16
 #define MESH_MANAGER_TTL_MS 45000
 #define MESH_NODE_TIMEOUT_MS 45000
+#define MESH_NODE_GPS_TIMEOUT_MS 60000
 struct MeshLiveNode {
     char     id[MESH_NODE_ID_LEN];
     uint32_t last_ms;
@@ -93,6 +94,16 @@ struct MeshLiveNode {
     uint32_t rssi_ms;
 };
 size_t meshGetLiveNodes(MeshLiveNode* out, size_t maxOut, uint32_t ttl_ms);
+struct MeshNodeGpsEntry {
+    char     id[MESH_NODE_ID_LEN];
+    int32_t  lat_e7;
+    int32_t  lon_e7;
+    int16_t  alt_m;
+    uint16_t accuracy_dm;
+    uint8_t  sats;
+    uint32_t rx_ms;
+};
+size_t meshGetNodeGps(MeshNodeGpsEntry* out, size_t maxOut, uint32_t ttl_ms);
 int8_t meshChipTempC(void);
 void meshNoteRssi(const uint8_t* mac, int rssi);
 #ifndef OUISPY_NIMBLE2

@@ -77,6 +77,17 @@ typedef MeshChannelStatus = ({int current, int state, int target, int epoch, Lis
 
 enum MeshChannelState { idle, confirming, switching, done, failed }
 
+/// A remote mesh node's live hardware GPS fix.
+typedef MeshNodeGps = ({
+  String id,
+  double latitude,
+  double longitude,
+  double altitude,
+  double accuracy,
+  int satellites,
+  int ageS,
+});
+
 typedef MeshStatusData = ({
   bool enabled,
   int peerCount,
@@ -90,6 +101,7 @@ typedef MeshStatusData = ({
   MeshFilterOp? filterOp,
   List<MeshSignalRow> signal,
   MeshChannelStatus? channel,
+  List<MeshNodeGps> nodeGps,
 });
 
 /// Binary encode/decode for GATT characteristic payloads.
@@ -522,6 +534,7 @@ class BleProtocol {
   static const meshTlvFilterOp = 0x04;
   static const meshTlvEngineExt = 0x05;
   static const meshTlvChannel = 0x06;
+  static const meshTlvNodeGps = 0x07;
 
   /// DetectorConfig op that edits one node's filter list: [0x06][op][target:4][data].
   static const detCfgOpNodeFilter = 0x06;
@@ -582,6 +595,7 @@ class BleProtocol {
         filterOp: null,
         signal: const [],
         channel: null,
+        nodeGps: const [],
       );
     }
     int? keyFailures;
@@ -590,6 +604,7 @@ class BleProtocol {
     MeshFilterOp? filterOp;
     var signal = <MeshSignalRow>[];
     MeshChannelStatus? channel;
+    var nodeGps = <MeshNodeGps>[];
     final bytes = Uint8List.fromList(data);
     final view = ByteData.sublistView(bytes);
     final live = <MeshLiveEntry>[];
@@ -645,6 +660,7 @@ class BleProtocol {
             }
           }
           if (type == meshTlvChannel) channel = _decodeChannel(bytes, body, len);
+          if (type == meshTlvNodeGps) nodeGps = _decodeNodeGps(bytes, view, body, len);
           pos = body + len;
         }
       }
@@ -662,7 +678,28 @@ class BleProtocol {
       filterOp: filterOp,
       signal: signal,
       channel: channel,
+      nodeGps: nodeGps,
     );
+  }
+
+  static List<MeshNodeGps> _decodeNodeGps(Uint8List b, ByteData view, int at, int len) {
+    const entry = 16;
+    final out = <MeshNodeGps>[];
+    for (var o = at; o + entry <= at + len; o += entry) {
+      final lat = view.getInt32(o + 2, Endian.little) / 1e7;
+      final lon = view.getInt32(o + 6, Endian.little) / 1e7;
+      if (lat < -90 || lat > 90 || lon < -180 || lon > 180 || (lat == 0 && lon == 0)) continue;
+      out.add((
+        id: _nodeIdFromBytes(b, o),
+        latitude: lat,
+        longitude: lon,
+        altitude: view.getInt16(o + 10, Endian.little).toDouble(),
+        accuracy: view.getUint16(o + 12, Endian.little) / 10.0,
+        satellites: b[o + 14],
+        ageS: b[o + 15],
+      ));
+    }
+    return out;
   }
 
   static MeshChannelStatus? _decodeChannel(Uint8List b, int at, int len) {

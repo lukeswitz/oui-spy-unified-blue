@@ -105,15 +105,22 @@ Future<void> showNodeRenameDialog(BuildContext context, AppState appState, Strin
             if (ref != null && id != 'LOCAL')
               Consumer(builder: (c, r, _) {
                 final at = r.watch(nodePositionsProvider)[id];
+                final gps = appState.nodeGps(id);
                 final t = AppTheme.of(c);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 8),
+                    if (gps != null)
+                      Text(
+                        'Live GPS: ${gps.latitude.toStringAsFixed(5)}, ${gps.longitude.toStringAsFixed(5)}'
+                        ' (${gps.satellites} sats)',
+                        style: TextStyle(color: AppTheme.success, fontSize: 13),
+                      ),
                     Text(
                       at == null
-                          ? 'Position: not placed'
-                          : 'Position: ${at.latitude.toStringAsFixed(5)}, ${at.longitude.toStringAsFixed(5)}',
+                          ? (gps == null ? 'Position: not placed' : 'Manual position: not set')
+                          : 'Manual position: ${at.latitude.toStringAsFixed(5)}, ${at.longitude.toStringAsFixed(5)}',
                       style: TextStyle(color: t.textDim, fontSize: 13),
                     ),
                     const SizedBox(height: 8),

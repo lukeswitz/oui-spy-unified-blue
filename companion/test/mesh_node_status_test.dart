@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Luke Switzer
 // SPDX-License-Identifier: MIT
 
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oui_spy/core/ble/ble_protocol.dart';
 import 'package:oui_spy/core/mesh_node_info.dart';
@@ -223,5 +225,52 @@ void main() {
     );
     expect(nodeDetailSummary(d), '6 filters  ·  up 1h 1m');
     expect(nodeDetailLines(d, 30)[3], 'Hears 1 peer');
+  });
+
+  List<int> gpsEntry(int idHi, int idLo,
+      {required double lat, required double lon, int altM = 120, int accDm = 35, int sats = 8, int ageS = 4}) {
+    final b = ByteData(16);
+    b.setUint8(0, idHi);
+    b.setUint8(1, idLo);
+    b.setInt32(2, (lat * 1e7).round(), Endian.little);
+    b.setInt32(6, (lon * 1e7).round(), Endian.little);
+    b.setInt16(10, altM, Endian.little);
+    b.setUint16(12, accDm, Endian.little);
+    b.setUint8(14, sats);
+    b.setUint8(15, ageS);
+    return b.buffer.asUint8List();
+  }
+
+  test('node GPS TLV decodes coordinates, altitude, accuracy, satellites and age', () {
+    final body = [
+      ...gpsEntry(0xAB, 0x12, lat: 37.7749295, lon: -122.4194155, altM: 42, accDm: 25, sats: 11, ageS: 3),
+      ...gpsEntry(0xCD, 0x34, lat: -33.8688197, lon: 151.2092955, altM: -5, accDm: 100, sats: 6, ageS: 19),
+    ];
+    final s = BleProtocol.decodeMeshStatus([..._base(2), BleProtocol.meshTlvNodeGps, body.length, ...body]);
+    expect(s.nodeGps.length, 2);
+    expect(s.nodeGps[0].id, 'AB12');
+    expect(s.nodeGps[0].latitude, closeTo(37.7749295, 1e-6));
+    expect(s.nodeGps[0].longitude, closeTo(-122.4194155, 1e-6));
+    expect(s.nodeGps[0].altitude, 42.0);
+    expect(s.nodeGps[0].accuracy, closeTo(2.5, 1e-6));
+    expect(s.nodeGps[0].satellites, 11);
+    expect(s.nodeGps[0].ageS, 3);
+    expect(s.nodeGps[1].id, 'CD34');
+    expect(s.nodeGps[1].latitude, closeTo(-33.8688197, 1e-6));
+    expect(s.nodeGps[1].longitude, closeTo(151.2092955, 1e-6));
+    expect(s.nodeGps[1].altitude, -5.0);
+    expect(s.nodeGps[1].accuracy, closeTo(10.0, 1e-6));
+    expect(s.nodeGps[1].satellites, 6);
+    expect(s.nodeGps[1].ageS, 19);
+  });
+
+  test('node GPS TLV skips invalid coordinates and truncated entries', () {
+    final valid = gpsEntry(0xAB, 0x12, lat: 51.5074, lon: -0.1278);
+    final zero = gpsEntry(0xCD, 0x34, lat: 0.0, lon: 0.0);
+    final outOfRange = gpsEntry(0xEF, 0x56, lat: 95.0, lon: 10.0);
+    final body = [...zero, ...valid, ...outOfRange, 0x11, 0x22, 0x33];
+    final s = BleProtocol.decodeMeshStatus([..._base(1), BleProtocol.meshTlvNodeGps, body.length, ...body]);
+    expect(s.nodeGps.map((g) => g.id).toList(), ['AB12']);
+    expect(BleProtocol.decodeMeshStatus(_base(1)).nodeGps, isEmpty);
   });
 }

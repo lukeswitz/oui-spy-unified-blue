@@ -20,6 +20,8 @@ import 'package:oui_spy/core/classify/signature_engine.dart';
 import 'package:oui_spy/core/classify/class_style.dart';
 import 'package:oui_spy/core/detector_signatures.dart';
 import 'package:oui_spy/core/ble/ble_manager.dart';
+import 'package:oui_spy/core/ble/ble_protocol.dart';
+import 'package:oui_spy/core/mesh_node_info.dart';
 import 'package:oui_spy/core/link/wifi_adapter_controller.dart';
 import 'package:oui_spy/core/classify/device_registry.dart';
 import 'package:oui_spy/core/export/wigle_csv_import.dart';
@@ -629,13 +631,128 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
     ];
   }
 
+  List<Widget> _remoteGpsNodeLayers() {
+    final app = ref.watch(appStateProvider);
+    final gpsNodes = app.nodeGpsPositions;
+    if (gpsNodes.isEmpty) return const [];
+    final t = AppTheme.of(context);
+    final units = ref.watch(unitSystemProvider);
+    final rings = <CircleMarker>[
+      for (final e in gpsNodes.entries)
+        if (e.value.accuracy > 0)
+          CircleMarker(
+            point: LatLng(e.value.latitude, e.value.longitude),
+            radius: max(e.value.accuracy, 2.0),
+            useRadiusInMeter: true,
+            color: AppTheme.success.withValues(alpha: 0.12),
+            borderColor: AppTheme.success.withValues(alpha: 0.5),
+            borderStrokeWidth: 1.2,
+          ),
+    ];
+    return [
+      if (rings.isNotEmpty) CircleLayer(circles: rings),
+      MarkerLayer(markers: [
+        for (final e in gpsNodes.entries)
+          Marker(
+            point: LatLng(e.value.latitude, e.value.longitude),
+            width: 150,
+            height: 48,
+            alignment: Alignment.topCenter,
+            rotate: true,
+            child: GestureDetector(
+              key: Key('remote-node-gps-${e.key}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _showRemoteNodeGpsSheet(e.key, app.labelForNode(e.key), e.value, units),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: t.surface.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: AppTheme.success),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.gps_fixed, size: 11, color: AppTheme.success),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            app.labelForNode(e.key),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: t.textPrimary, fontSize: 11, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.hub, size: 22, color: AppTheme.success),
+                ],
+              ),
+            ),
+          ),
+      ]),
+    ];
+  }
+
+  void _showRemoteNodeGpsSheet(String id, String label, MeshNodeGps gps, UnitSystem units) {
+    final t = AppTheme.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.surface,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.gps_fixed, size: 18, color: AppTheme.success),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '$label ($id)',
+                      style: TextStyle(color: t.textPrimary, fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Position: ${gps.latitude.toStringAsFixed(6)}, ${gps.longitude.toStringAsFixed(6)}',
+                style: TextStyle(color: t.textPrimary, fontSize: 13, fontFamily: AppTheme.mono),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Altitude: ${UnitFormatter.altitude(gps.altitude, units)}'
+                '  ·  Accuracy: ${gps.accuracy > 0 ? '±${UnitFormatter.altitude(gps.accuracy, units)}' : '—'}',
+                style: TextStyle(color: t.textDim, fontSize: 13),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Satellites: ${gps.satellites}  ·  Updated ${formatAge(gps.ageS)}',
+                style: TextStyle(color: t.textDim, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _triangulationLayers() {
     final settings = ref.watch(triSettingsProvider);
     if (!settings.enabled) return const [];
     final t = AppTheme.of(context);
     final placed = ref.watch(nodePositionsProvider);
-    if (placed.isEmpty) return const [];
     final app = ref.watch(appStateProvider);
+    final gpsNodes = app.nodeGpsPositions;
+    if (placed.isEmpty && gpsNodes.isEmpty) return const [];
     final units = ref.watch(unitSystemProvider);
     final priv = ref.watch(privacyScreenProvider);
     final fixes = ref.watch(triangulationProvider).fixes;
@@ -705,31 +822,32 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
       if (lines.isNotEmpty) PolylineLayer(polylines: lines),
       MarkerLayer(markers: [
         for (final e in placed.entries)
-          Marker(
-            point: e.value,
-            width: 140,
-            height: 46,
-            alignment: Alignment.topCenter,
-            rotate: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: t.surface.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(AppRadius.control),
-                    border: Border.all(color: t.border),
+          if (!gpsNodes.containsKey(e.key))
+            Marker(
+              point: e.value,
+              width: 140,
+              height: 46,
+              alignment: Alignment.topCenter,
+              rotate: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: t.surface.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: t.border),
+                    ),
+                    child: Text(app.labelForNode(e.key),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.textPrimary, fontSize: 11, fontWeight: FontWeight.w600)),
                   ),
-                  child: Text(app.labelForNode(e.key),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: t.textPrimary, fontSize: 11, fontWeight: FontWeight.w600)),
-                ),
-                Icon(Icons.hub, size: 22, color: AppTheme.success),
-              ],
+                  Icon(Icons.hub, size: 22, color: AppTheme.success),
+                ],
+              ),
             ),
-          ),
         ...fixMarkers,
       ]),
     ];
@@ -1037,6 +1155,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> with WidgetsBin
                   CircleLayer(circles: detectionLayers.heat),
                 ..._exclusionZoneLayers(),
                 ..._triangulationLayers(),
+                ..._remoteGpsNodeLayers(),
                 ..._pinAndMeasureLayers(),
                 if (wd.routePoints.length >= 2)
                   PolylineLayer(polylines: [

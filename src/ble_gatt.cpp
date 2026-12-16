@@ -3685,10 +3685,6 @@ bool bleGattIsConnected(void) {
 void bleGattDebugForcePhone(bool on) { phoneConnected = on; }
 #endif
 
-#ifdef OUISPY_ROLE_MANAGER
-#define MESH_TLV_NODE_DETAIL 0x01
-#define MESH_TLV_DETAIL_ENTRY 15
-
 static size_t meshStatusLimit(size_t cap) {
     size_t lim = 500;
     if (pServer != nullptr) {
@@ -3700,6 +3696,42 @@ static size_t meshStatusLimit(size_t cap) {
     }
     return lim < cap ? lim : cap;
 }
+
+#define MESH_TLV_NODE_GPS 0x07
+#define MESH_TLV_NODE_GPS_ENTRY 16
+
+static size_t meshAppendNodeGps(uint8_t* buf, size_t off, size_t limit) {
+    static MeshNodeGpsEntry gps[MESH_LIVE_NODES_MAX];
+    size_t n = meshGetNodeGps(gps, MESH_LIVE_NODES_MAX, MESH_NODE_GPS_TIMEOUT_MS);
+    size_t start = off;
+    if (n == 0 || off + 2 > limit) return off;
+    buf[off] = MESH_TLV_NODE_GPS;
+    off += 2;
+    uint32_t now = millis();
+    size_t cnt = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (off + MESH_TLV_NODE_GPS_ENTRY > limit || off - start - 2 + MESH_TLV_NODE_GPS_ENTRY > 255) break;
+        uint8_t b[2];
+        if (!meshIdToBytes(gps[i].id, b)) continue;
+        buf[off++] = b[0];
+        buf[off++] = b[1];
+        memcpy(buf + off, &gps[i].lat_e7, 4);      off += 4;
+        memcpy(buf + off, &gps[i].lon_e7, 4);      off += 4;
+        memcpy(buf + off, &gps[i].alt_m, 2);       off += 2;
+        memcpy(buf + off, &gps[i].accuracy_dm, 2); off += 2;
+        buf[off++] = gps[i].sats;
+        uint32_t ageS = ((now - gps[i].rx_ms) / 10000u) * 10u;
+        buf[off++] = (uint8_t)(ageS > 255u ? 255u : ageS);
+        cnt++;
+    }
+    if (cnt == 0) return start;
+    buf[start + 1] = (uint8_t)(off - start - 2);
+    return off;
+}
+
+#ifdef OUISPY_ROLE_MANAGER
+#define MESH_TLV_NODE_DETAIL 0x01
+#define MESH_TLV_DETAIL_ENTRY 15
 
 static size_t meshAppendNodeDetail(uint8_t* buf, size_t off, size_t limit) {
     MeshNodeDetail d[MESH_LIVE_NODES_MAX];
@@ -3925,17 +3957,18 @@ void bleGattNotifyMeshStatus(void) {
     for (size_t i = 0; i < liveCount; i++) buf[off++] = (uint8_t)live[i].temp_c;
     memcpy(buf + off, &st.key_failures, 4);
     off += 4;
-#ifdef OUISPY_ROLE_MANAGER
     {
         size_t lim = meshStatusLimit(sizeof(buf));
+#ifdef OUISPY_ROLE_MANAGER
         if (off < lim) off = meshAppendChannel(buf, off, lim);
         if (off < lim) off = meshAppendFilterPush(buf, off, lim);
         if (off < lim) off = meshAppendFilterOp(buf, off, lim);
         if (off < lim) off = meshAppendNodeDetail(buf, off, lim);
         if (off < lim) off = meshAppendNeighbors(buf, off, lim);
         if (off < lim) off = meshAppendEngineExt(buf, off, lim);
-    }
 #endif
+        if (off < lim) off = meshAppendNodeGps(buf, off, lim);
+    }
 
     static uint8_t lastBuf[sizeof(buf)] = {};
     static size_t  lastLen = 0;

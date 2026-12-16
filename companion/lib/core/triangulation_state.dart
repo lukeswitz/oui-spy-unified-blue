@@ -132,7 +132,15 @@ class TriangulationController extends ChangeNotifier {
 final triangulationProvider = ChangeNotifierProvider<TriangulationController>((ref) {
   final ble = ref.watch(bleManagerProvider);
   final c = TriangulationController(
-    placed: () => ref.read(nodePositionsProvider),
+    placed: () {
+      final manual = ref.read(nodePositionsProvider);
+      final gps = ref.read(appStateProvider).nodeGpsPositions;
+      if (gps.isEmpty) return manual;
+      return {
+        ...manual,
+        for (final e in gps.entries) e.key: LatLng(e.value.latitude, e.value.longitude),
+      };
+    },
     settings: () => ref.read(triSettingsProvider),
     selfNode: () => ref.read(appStateProvider).nodeId,
   );

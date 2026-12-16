@@ -241,6 +241,7 @@ void _showDemoMesh(ProviderContainer container) {
         (id: 'E5F6', hears: [(id: 'A1B2', rssi: -76), (id: 'C3D4', rssi: -68)]),
       ],
       channel: (current: 1, state: 0, target: 1, epoch: 0, rows: const <MeshChannelRow>[]),
+      nodeGps: const [],
   );
   ble.showDemoMeshStatus(status);
   Timer.periodic(const Duration(seconds: 3), (_) => ble.showDemoMeshStatus(status));

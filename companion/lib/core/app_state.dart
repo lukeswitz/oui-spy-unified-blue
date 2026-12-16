@@ -480,6 +480,42 @@ class AppState extends ChangeNotifier {
   }
 
   final Map<String, ({MeshNodeDetail detail, int readAtMs})> _nodeDetail = {};
+  final Map<String, ({MeshNodeGps gps, int fixAtMs})> _nodeGps = {};
+
+  /// The node's latest hardware GPS fix reported over the mesh, with age brought up to now; null if none.
+  MeshNodeGps? nodeGps(String id) {
+    final e = _nodeGps[canonicalNodeId(id)];
+    if (e == null) return null;
+    final age = (DateTime.now().millisecondsSinceEpoch - e.fixAtMs) ~/ 1000;
+    final g = e.gps;
+    return (
+      id: g.id,
+      latitude: g.latitude,
+      longitude: g.longitude,
+      altitude: g.altitude,
+      accuracy: g.accuracy,
+      satellites: g.satellites,
+      ageS: age < 0 ? 0 : age,
+    );
+  }
+
+  /// All remote mesh nodes currently reporting a live hardware GPS fix, keyed by canonical node ID.
+  Map<String, MeshNodeGps> get nodeGpsPositions {
+    if (_nodeGps.isEmpty) return const {};
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return {
+      for (final e in _nodeGps.entries)
+        e.key: (
+          id: e.value.gps.id,
+          latitude: e.value.gps.latitude,
+          longitude: e.value.gps.longitude,
+          altitude: e.value.gps.altitude,
+          accuracy: e.value.gps.accuracy,
+          satellites: e.value.gps.satellites,
+          ageS: ((now - e.value.fixAtMs) ~/ 1000).clamp(0, 86400),
+        ),
+    };
+  }
 
   /// The node's last status answer, with its uptime and age brought up to now; null before a read.
   MeshNodeDetail? nodeDetail(String id) {
@@ -802,6 +838,7 @@ class AppState extends ChangeNotifier {
         _meshSignal = const [];
         _meshChannel = null;
         _nodeDetail.clear();
+        _nodeGps.clear();
       }
       notifyListeners();
     }));
@@ -912,6 +949,12 @@ class AppState extends ChangeNotifier {
           detail: d,
           readAtMs: prev != null && prev.detail.uptimeS == d.uptimeS && prev.readAtMs < readAt ? prev.readAtMs : readAt,
         );
+      }
+      _nodeGps.clear();
+      for (final g in data.nodeGps) {
+        final canon = canonicalNodeId(g.id);
+        if (canon.isEmpty) continue;
+        _nodeGps[canon] = (gps: g, fixAtMs: now - g.ageS * 1000);
       }
       _meshLiveNodeIds
         ..clear()
