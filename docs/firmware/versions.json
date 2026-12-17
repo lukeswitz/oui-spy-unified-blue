@@ -1,7 +1,7 @@
 [
   {
     "version": "0.7.1",
-    "ref": "5cbd815ca4d0e455ef29e60b5226dc9965d0998e",
+    "ref": "adab24c467e14dd7b3d63cd4d547c5412e361c42",
     "targets": [
       "node-xiao_s3",
       "node-s3_devkitc",
