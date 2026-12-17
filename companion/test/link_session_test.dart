@@ -18,6 +18,8 @@ class _FakeBoard implements LinkTransport {
   final subscribed = <int>{};
   bool closed = false;
   bool silent = false;
+  int dropWriteAcks = 0;
+  final rxAt = <DateTime>[];
 
   @override
   Stream<Uint8List> get input => _out.stream;
@@ -34,11 +36,16 @@ class _FakeBoard implements LinkTransport {
   Future<void> send(Uint8List bytes) async {
     if (silent) return;
     for (final f in _parser.add(bytes)) {
+      rxAt.add(DateTime.now());
       switch (f.type) {
         case LinkFrameType.hello:
           _emit(LinkFrameType.helloAck, 0, [1, 0x00, 0x04, 3, 0x01, 0x00, 0x02, 0x00, 0x10, 0x00]);
         case LinkFrameType.write:
           writes[f.id] = f.payload;
+          if (dropWriteAcks > 0) {
+            dropWriteAcks--;
+            continue;
+          }
           _emit(LinkFrameType.writeAck, f.id, [values.containsKey(f.id) || f.id == 0x02 ? 0 : 1]);
         case LinkFrameType.read:
           final v = values[f.id];
@@ -113,6 +120,26 @@ void main() {
     await expectLater(UsbLinkCharacteristic(s, GattUuids.melody).read(),
         throwsA(isA<FlutterBluePlusException>()));
     await sub.cancel();
+    await s.close();
+  });
+
+  test('a lost reply keeps the board fed with pings and the link usable', () async {
+    const boardLinkTimeout = Duration(milliseconds: 4000);
+    final board = _FakeBoard();
+    final s = LinkSession(board);
+    await s.open();
+    board.dropWriteAcks = 1;
+    final from = DateTime.now();
+    await expectLater(
+        UsbLinkCharacteristic(s, GattUuids.engineControl).write([1], timeout: 6),
+        throwsA(isA<FlutterBluePlusException>()));
+    final seen = [from, ...board.rxAt.where((t) => t.isAfter(from)), DateTime.now()];
+    for (var i = 1; i < seen.length; i++) {
+      expect(seen[i].difference(seen[i - 1]), lessThan(boardLinkTimeout));
+    }
+    expect(s.isOpen, isTrue);
+    await UsbLinkCharacteristic(s, GattUuids.engineControl).write([2]);
+    expect(board.writes[0x02], [2]);
     await s.close();
   });
 

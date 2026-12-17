@@ -39,6 +39,7 @@ class LinkSession {
   StreamSubscription<Uint8List>? _sub;
   Timer? _pingTimer;
   Future<void> _chain = Future.value();
+  Future<void> _sendQueue = Future.value();
   Completer<LinkFrame>? _pending;
   int _pendingType = 0;
   int _pendingId = 0;
@@ -117,17 +118,23 @@ class LinkSession {
     }
   }
 
+  // The board drops the link after 4 s without input, so pings go out even while a reply is awaited.
   void _ping() {
     if (_closed) return;
-    if (DateTime.now().difference(_lastFrameAt) > deadAfter) {
+    final idle = DateTime.now().difference(_lastFrameAt);
+    if (idle > deadAfter || (_pending == null && idle > helloTimeout)) {
       close();
       return;
     }
-    if (_pending != null) return;
-    _request(LinkFrameType.ping, 0, const [], LinkFrameType.pong, helloTimeout)
-        .then((_) {}, onError: (Object _) {
+    _send(encodeLinkFrame(LinkFrameType.ping, 0, const [])).then((_) {}, onError: (Object _) {
       close();
     });
+  }
+
+  Future<void> _send(Uint8List frame) {
+    final f = _sendQueue.then((_) => _transport.send(frame));
+    _sendQueue = f.then((_) {}, onError: (Object _) {});
+    return f;
   }
 
   Future<LinkFrame> _request(int type, int id, List<int> payload, int expect, Duration timeout) {
@@ -139,7 +146,7 @@ class LinkSession {
       _pendingId = id;
       final rxBefore = _parser.bytesIn;
       try {
-        await _transport.send(encodeLinkFrame(type, id, payload));
+        await _send(encodeLinkFrame(type, id, payload));
         return await c.future.timeout(timeout,
             onTimeout: () => throw _linkError('link',
                 'no reply to 0x${type.toRadixString(16)} (rx +${_parser.bytesIn - rxBefore} B, buffered ${_parser.buffered} B [${_parser.head}], crc ${_parser.crcErrors})'));

@@ -90,6 +90,7 @@ class BleManager {
   LinkSession? _usbSession;
   UsbSerialDevice? _usbDevice;
   UsbSerialDevice? _lastUsbDevice;
+  bool _linkHandshook = false;
   LinkCharacteristic? _engineControl;
   LinkCharacteristic? _detectionEvents;
   LinkCharacteristic? _deviceStatus;
@@ -920,6 +921,7 @@ class BleManager {
   }
 
   bool get isUsbLinked => _usbSession?.isOpen ?? false;
+  bool get lastLinkHandshook => _linkHandshook;
   UsbSerialDevice? get usbDevice => _usbDevice;
   UsbSerialDevice? get lastUsbDevice => _lastUsbDevice;
 
@@ -984,6 +986,7 @@ class BleManager {
     required UsbSerialDevice? usb,
     required String sessionId,
   }) async {
+    _linkHandshook = false;
     if (_device != null || _usbSession != null) {
       DebugLog.log('USB: dropping current link before USB connect');
       await disconnectQuiet();
@@ -1013,6 +1016,7 @@ class BleManager {
     _currentState = NodeConnectionState.negotiating;
     _connectionState.add(NodeConnectionState.negotiating);
     await session.open();
+    _linkHandshook = true;
     if (_stops != stops) {
       DebugLog.log('USB: stop requested during link setup — aborting');
       return;

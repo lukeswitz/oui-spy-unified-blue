@@ -78,6 +78,7 @@ class UsbAutoConnect {
       return false;
     }
     _busy = true;
+    final stops = _ble.stopCount;
     try {
       await _ble.connectUsb(device, sessionId: const Uuid().v4());
       if (_ble.isUsbLinked) {
@@ -87,6 +88,11 @@ class UsbAutoConnect {
       return _ble.isUsbLinked;
     } on Exception catch (e) {
       DebugLog.log('USB: connect ${device.vidPid} failed: $e');
+      if (_ble.lastLinkHandshook && _ble.stopCount == stops) {
+        _linked = device;
+        _linkStops = stops;
+        _retry ??= Timer(usbRetryAfter, _retryLink);
+      }
       return false;
     } finally {
       _busy = false;
