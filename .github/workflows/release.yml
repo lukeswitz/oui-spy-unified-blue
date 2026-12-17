@@ -127,7 +127,13 @@ jobs:
         run: pio run -e ${{ matrix.env }}
 
       - name: Package firmware
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
         run: |
+          if [ -z "$OTA_SIGNING_KEY" ]; then
+            echo "::error::repository secret OTA_SIGNING_KEY is not set; boards and the app refuse unsigned firmware"
+            exit 1
+          fi
           VERSION="${GITHUB_REF_NAME:-dev}"
           ROLE="${{ matrix.role }}"
           BOARD="${{ matrix.board }}"
@@ -135,6 +141,11 @@ jobs:
           STEM="oui-spy-${ROLE}-${BOARD}-${VERSION}"
           mkdir -p dist
           cp ".pio/build/${ENV}/firmware.bin"   "dist/${STEM}.bin"
+          KEY="${RUNNER_TEMP}/ota_signing_key.pem"
+          (umask 077 && printf '%s\n' "$OTA_SIGNING_KEY" > "$KEY")
+          python3 sign_ota.py sign --key "$KEY" "dist/${STEM}.bin"
+          rm -f "$KEY"
+          python3 sign_ota.py verify "dist/${STEM}.bin"
           cp ".pio/build/${ENV}/bootloader.bin" "dist/${STEM}-bootloader.bin"
           cp ".pio/build/${ENV}/partitions.bin" "dist/${STEM}-partitions.bin"
           BOOT_APP0=$(find ~/.platformio -name "boot_app0.bin" -path "*/partitions/*" | head -1)
