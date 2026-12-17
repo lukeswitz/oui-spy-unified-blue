@@ -1670,6 +1670,7 @@ void setup() {
         esp_wifi_set_storage(WIFI_STORAGE_RAM);
         esp_wifi_set_mode(WIFI_MODE_STA);
         dongleWifiRc = esp_wifi_start();
+        if (dongleWifiRc == ESP_OK) wifiNoteStartedOutsideArduino();
     }
     Serial.printf("[DONGLE] wifi up rc=0x%x\n", (int)dongleWifiRc);
 #endif

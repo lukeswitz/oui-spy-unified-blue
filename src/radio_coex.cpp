@@ -9,6 +9,10 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include "esp_bt.h"
+
+static bool g_wifiStartedOutsideArduino = false;
+void wifiNoteStartedOutsideArduino(void) { g_wifiStartedOutsideArduino = true; }
+
 #ifdef OUISPY_NIMBLE2
 #include <esp_event.h>
 #include <esp_netif.h>
@@ -60,6 +64,7 @@ void c5WifiUp(void) {
     }
     wifiSnifferApplyPs();
     g_c5WifiUp = true;
+    wifiNoteStartedOutsideArduino();
     Serial.printf("[COEX] C5 WiFi up dma=%u init=0x%x\n", (unsigned)dma, (int)irc);
 }
 static void __attribute__((unused)) c5WifiDown(void) {
@@ -215,13 +220,11 @@ bool wifiCoexActive(void) {
 
 bool wifiStaModeOn(void) {
     bool restarted = false;
-#ifdef OUISPY_NIMBLE2
-    if (g_c5WifiUp && WiFi.getMode() == WIFI_MODE_NULL) {
+    if (g_wifiStartedOutsideArduino && WiFi.getMode() == WIFI_MODE_NULL) {
         esp_err_t rc = esp_wifi_stop();
-        Serial.printf("[COEX] C5 WiFi stopped for Arduino STA rc=0x%x\n", (int)rc);
+        Serial.printf("[COEX] WiFi stopped for Arduino STA rc=0x%x\n", (int)rc);
         restarted = true;
     }
-#endif
     bool ok = WiFi.mode(WIFI_STA);
     if (!ok) Serial.println("[WIFI] STA mode failed");
     if (restarted && g_count > 0 && !g_sniffPaused) {

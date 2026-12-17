@@ -282,7 +282,7 @@ extern "C" void wifiStaDisconnect(void) {
         WiFi.disconnect(true, true);
         WiFi.mode(WIFI_AP_STA);
         esp_wifi_set_channel(meshChannel(), WIFI_SECOND_CHAN_NONE);
-#elif defined(OUISPY_NIMBLE2)
+#elif defined(OUISPY_NIMBLE2) || defined(OUISPY_DONGLE)
         WiFi.disconnect(false, true);
         esp_wifi_set_channel(meshChannel(), WIFI_SECOND_CHAN_NONE);
 #else

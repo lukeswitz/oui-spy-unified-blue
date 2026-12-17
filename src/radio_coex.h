@@ -23,6 +23,7 @@ void c5WifiUp(void);
 void c5PsramInit(void);
 #endif
 #endif
+void wifiNoteStartedOutsideArduino(void);
 bool wifiStaModeOn(void);
 bool wifiCoexActive(void);
 void wifiCoexPause(void);
