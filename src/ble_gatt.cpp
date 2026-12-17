@@ -2446,15 +2446,19 @@ class SystemControlCallbacks : public NimBLECharacteristicCallbacks {
                 if (val.length() < 4) return;
                 std::string url(val.data() + 3, val.length() - 3);
                 Serial.printf("[SYS] WiFi OTA: %s\n", url.c_str());
-#ifdef OUISPY_ROLE_MANAGER
+#if defined(OUISPY_ROLE_MANAGER) || CONFIG_IDF_TARGET_ESP32C5
                 if (wifiOtaSetPending(url.c_str())) {
-                    Serial.println("[SYS] Manager: reboot into WiFi OTA mode (heap-constrained)");
+                    Serial.println("[SYS] Reboot into WiFi OTA mode (TLS needs the heap BLE and mesh hold)");
                     delay(300);
                     esp_restart();
                 }
 #else
                 Serial.println("[SYS] Node: in-place WiFi OTA, BLE stays up for progress");
-                wifiOtaDispatch(url.c_str());
+                if (!wifiOtaDispatch(url.c_str()) && wifiOtaSetPending(url.c_str())) {
+                    Serial.println("[SYS] In-place OTA could not start, reboot into WiFi OTA mode");
+                    delay(300);
+                    esp_restart();
+                }
 #endif
                 break;
             }
@@ -2569,9 +2573,8 @@ class WifiConfigCallbacks : public NimBLECharacteristicCallbacks {
 
         if (data[0] == 0xF1) {
             if (val.length() < 2) return;
-            bool en = data[1] != 0;
-            wifiStaSetEnabled(en);
-            if (en) wifiStaConnectAsync();
+            if (data[1] != 0) Serial.println("[WIFI] STA joins only during a WiFi update; enable ignored");
+            wifiStaSetEnabled(false);
             return;
         }
         if (data[0] == 0xF2) {
@@ -2597,8 +2600,6 @@ class WifiConfigCallbacks : public NimBLECharacteristicCallbacks {
         char pass[65] = {0};
         if (passLen > 0) memcpy(pass, data + 2 + ssidLen, passLen);
         wifiOtaSaveCreds(ssid, pass);
-        wifiStaSetEnabled(true);
-        wifiStaConnectAsync();
     }
 
     void onRead(NimBLECharacteristic* chr) override {

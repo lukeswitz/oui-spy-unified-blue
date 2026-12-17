@@ -34,7 +34,9 @@
 #define JOIN_TIMEOUT_MS 20000
 #define SNTP_WAIT_MS    15000
 #define OP_NOTIFY       0x06
+#ifndef OTA_TASK_STACK
 #define OTA_TASK_STACK  16384
+#endif
 #define OTA_URL_MAX     512
 
 namespace {
@@ -181,7 +183,8 @@ bool runOta(const char* url) {
         notify(WIFI_OTA_ERR_VALIDATE, 0);
         return false;
     }
-    Serial.println("[WIFI-OTA] OK, rebooting into new image");
+    Serial.printf("[WIFI-OTA] OK, rebooting into new image (stack free %u B)\n",
+                  (unsigned)uxTaskGetStackHighWaterMark(NULL));
     notify(WIFI_OTA_REBOOTING, 0);
     delay(500);
     esp_restart();
@@ -198,50 +201,29 @@ void otaTaskLoop(void* arg) {
         url[sizeof(url) - 1] = '\0';
         xSemaphoreGive(g_otaLock);
         if (url[0] == '\0') continue;
-        runOta(url);
+        if (!runOta(url)) {
+            Serial.printf("[WIFI-OTA] update failed, STA off (stack free %u B)\n",
+                          (unsigned)uxTaskGetStackHighWaterMark(NULL));
+            wifiStaDisconnect();
+        }
     }
 }
 
 void ensureOtaTask(void) {
     if (g_otaTask) return;
-    g_otaLock = xSemaphoreCreateMutex();
-    xTaskCreatePinnedToCore(otaTaskLoop, "wifi_ota", OTA_TASK_STACK, NULL, 5, &g_otaTask, 1);
+    if (!g_otaLock) g_otaLock = xSemaphoreCreateMutex();
+    BaseType_t rc = xTaskCreatePinnedToCore(otaTaskLoop, "wifi_ota", OTA_TASK_STACK, NULL, 5, &g_otaTask, 1);
+    Serial.printf("[WIFI-OTA] task create rc=%d stack=%u internalFree=%u largest=%u\n", (int)rc,
+                  (unsigned)OTA_TASK_STACK,
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    if (rc != pdPASS) g_otaTask = nullptr;
 }
 
 } // namespace
 
 extern "C" void wifiOtaSetNotifyCallback(WifiOtaNotifyFn fn) {
     g_notifyFn = fn;
-}
-
-extern "C" void wifiStaConnectAsync(void) {
-#ifdef OUISPY_ROLE_MANAGER
-    Serial.println("[WIFI] manager: creds saved for fleet relay; not associating (mesh owns radio)");
-    return;
-#else
-    if (!wifiStaIsEnabled()) {
-        Serial.println("[WIFI] STA disabled in settings; not connecting");
-        return;
-    }
-    char ssid[33], pass[65];
-    if (!wifiOtaLoadCreds(ssid, sizeof(ssid), pass, sizeof(pass))) {
-        Serial.println("[WIFI] async begin: no creds stored");
-        return;
-    }
-    if (g_staConnected && strcmp(ssid, g_staSsid) == 0) return;
-    Serial.printf("[WIFI] async begin('%s')\n", ssid);
-    registerWifiEventOnce();
-    WiFi.persistent(false);
-    WiFi.setAutoReconnect(true);
-    esp_wifi_set_storage(WIFI_STORAGE_RAM);
-    if (!wifiStaModeOn()) return;
-    g_staWanted = true;
-    strncpy(g_staSsid, ssid, sizeof(g_staSsid) - 1);
-    g_staSsid[sizeof(g_staSsid) - 1] = '\0';
-    if (WiFi.begin(ssid, pass) == WL_CONNECT_FAILED) {
-        Serial.println("[WIFI] async begin failed");
-    }
-#endif
 }
 
 extern "C" bool wifiOtaSaveCreds(const char* ssid, const char* pass) {
@@ -281,9 +263,10 @@ extern "C" bool wifiOtaWipeCreds(void) {
 }
 
 extern "C" void wifiStaDisconnect(void) {
+    bool active = g_staWanted || g_staConnected || WiFi.status() == WL_CONNECTED;
     g_staWanted = false;
     WiFi.setAutoReconnect(false);
-    if (g_staConnected || WiFi.status() == WL_CONNECTED) {
+    if (active) {
         Serial.println("[WIFI] STA disconnect");
 #ifdef OUISPY_ROLE_MANAGER
         WiFi.disconnect(true, true);
@@ -293,8 +276,13 @@ extern "C" void wifiStaDisconnect(void) {
         WiFi.disconnect(false, true);
         esp_wifi_set_channel(meshChannel(), WIFI_SECOND_CHAN_NONE);
 #else
-        WiFi.disconnect(true, true);
-        WiFi.mode(WIFI_OFF);
+        if (meshIsEnabled() || wifiCoexActive() || wifiRadioExternallyOwned()) {
+            WiFi.disconnect(false, true);
+            esp_wifi_set_channel(meshChannel(), WIFI_SECOND_CHAN_NONE);
+        } else {
+            WiFi.disconnect(true, true);
+            WiFi.mode(WIFI_OFF);
+        }
 #endif
         g_staConnected = false;
         g_staIp = 0;
@@ -332,10 +320,6 @@ extern "C" bool wifiStaSetEnabled(bool en) {
 }
 
 extern "C" bool wifiStaConnect(void) {
-    if (!wifiStaIsEnabled()) {
-        Serial.println("[WIFI] STA disabled in settings; not connecting");
-        return false;
-    }
     char ssid[33], pass[65];
     if (!wifiOtaLoadCreds(ssid, sizeof(ssid), pass, sizeof(pass))) return false;
     if (g_staConnected && strcmp(ssid, g_staSsid) == 0) return true;
@@ -391,7 +375,15 @@ extern "C" bool wifiOtaStageToPartition(const char* url, uint32_t* outSize, uint
     if (!https.begin(*client, url)) { Serial.println("[STAGE] begin fail"); goto cleanup; }
     {
         int code = https.GET();
-        if (code != HTTP_CODE_OK) { Serial.printf("[STAGE] HTTP %d\n", code); goto cleanup; }
+        if (code != HTTP_CODE_OK) {
+            char tlsErr[96] = {0};
+            int tlsCode = secure ? sclient.lastError(tlsErr, sizeof(tlsErr)) : 0;
+            Serial.printf("[STAGE] HTTP %d (%s) tls=%d %s internalFree=%u largest=%u\n", code,
+                          HTTPClient::errorToString(code).c_str(), tlsCode, tlsErr,
+                          (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                          (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+            goto cleanup;
+        }
         int total = https.getSize();
         if (total <= 0 || (uint32_t)total > (int)part->size) {
             Serial.printf("[STAGE] bad size %d\n", total); goto cleanup;

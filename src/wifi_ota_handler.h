@@ -35,7 +35,6 @@ void wifiStaDisconnect(void);
 void wifiStaReleaseForScan(void);
 
 bool wifiStaConnect(void);
-void wifiStaConnectAsync(void);
 bool wifiStaIsConnected(void);
 bool wifiStaIsEnabled(void);
 bool wifiStaSetEnabled(bool enabled);
