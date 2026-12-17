@@ -526,7 +526,7 @@ class _AppUpdateSection extends ConsumerWidget {
 class _VersionRow extends StatelessWidget {
   const _VersionRow();
 
-  static const String appVersion = '0.7.0';
+  static const String appVersion = '0.7.1';
 
   @override
   Widget build(BuildContext context) {

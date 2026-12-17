@@ -259,11 +259,9 @@ jobs:
             > [!NOTE]
             > Early beta — file bugs in Issues.
 
-            ### What's new since v0.6.1
+            ### What's new
 
             ${{ steps.notes.outputs.changelog }}
-
-            Flash the manager and every node together; the mesh record format changed.
 
             ### Firmware
 
