@@ -5,7 +5,7 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = oui_spy
+PRODUCT_NAME = OUI-APEX
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = tech.colonelpanic.ouiSpy
