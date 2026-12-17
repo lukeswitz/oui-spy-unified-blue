@@ -4,6 +4,7 @@
 #include "wifi_ota_handler.h"
 #include "ota_handler.h"
 #include "mesh_espnow.h"
+#include "radio_coex.h"
 #include <Arduino.h>
 #include <Preferences.h>
 #include <WiFi.h>
@@ -117,9 +118,12 @@ bool joinStation(const char* ssid, const char* pass) {
     WiFi.persistent(false);
     WiFi.setAutoReconnect(false);
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
-    WiFi.mode(WIFI_STA);
+    if (!wifiStaModeOn()) return false;
     g_staWanted = true;
-    WiFi.begin(ssid, pass);
+    if (WiFi.begin(ssid, pass) == WL_CONNECT_FAILED) {
+        Serial.println("[WIFI] begin failed");
+        return false;
+    }
     uint32_t start = millis();
     while (WiFi.status() != WL_CONNECTED) {
         if (millis() - start > JOIN_TIMEOUT_MS) {
@@ -223,11 +227,13 @@ extern "C" void wifiStaConnectAsync(void) {
     WiFi.persistent(false);
     WiFi.setAutoReconnect(true);
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
-    WiFi.mode(WIFI_STA);
+    if (!wifiStaModeOn()) return;
     g_staWanted = true;
     strncpy(g_staSsid, ssid, sizeof(g_staSsid) - 1);
     g_staSsid[sizeof(g_staSsid) - 1] = '\0';
-    WiFi.begin(ssid, pass);
+    if (WiFi.begin(ssid, pass) == WL_CONNECT_FAILED) {
+        Serial.println("[WIFI] async begin failed");
+    }
 #endif
 }
 
@@ -272,11 +278,15 @@ extern "C" void wifiStaDisconnect(void) {
     WiFi.setAutoReconnect(false);
     if (g_staConnected || WiFi.status() == WL_CONNECTED) {
         Serial.println("[WIFI] STA disconnect");
-        WiFi.disconnect(true, true);
 #ifdef OUISPY_ROLE_MANAGER
+        WiFi.disconnect(true, true);
         WiFi.mode(WIFI_AP_STA);
         esp_wifi_set_channel(meshChannel(), WIFI_SECOND_CHAN_NONE);
+#elif defined(OUISPY_NIMBLE2)
+        WiFi.disconnect(false, true);
+        esp_wifi_set_channel(meshChannel(), WIFI_SECOND_CHAN_NONE);
 #else
+        WiFi.disconnect(true, true);
         WiFi.mode(WIFI_OFF);
 #endif
         g_staConnected = false;

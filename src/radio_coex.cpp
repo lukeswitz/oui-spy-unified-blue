@@ -7,9 +7,9 @@
 #include "wifi_ota_handler.h"
 #include "mesh_espnow.h"
 #include <Arduino.h>
+#include <WiFi.h>
 #include "esp_bt.h"
 #ifdef OUISPY_NIMBLE2
-#include <WiFi.h>
 #include <esp_event.h>
 #include <esp_netif.h>
 #include <nvs_flash.h>
@@ -211,6 +211,25 @@ void wifiCoexUnregister(WifiRxParser parser) {
 
 bool wifiCoexActive(void) {
     return g_count > 0;
+}
+
+bool wifiStaModeOn(void) {
+    bool restarted = false;
+#ifdef OUISPY_NIMBLE2
+    if (g_c5WifiUp && WiFi.getMode() == WIFI_MODE_NULL) {
+        esp_err_t rc = esp_wifi_stop();
+        Serial.printf("[COEX] C5 WiFi stopped for Arduino STA rc=0x%x\n", (int)rc);
+        restarted = true;
+    }
+#endif
+    bool ok = WiFi.mode(WIFI_STA);
+    if (!ok) Serial.println("[WIFI] STA mode failed");
+    if (restarted && g_count > 0 && !g_sniffPaused) {
+        wifiCoexApplyFilter();
+        esp_wifi_set_promiscuous_rx_cb(wifiCoexDispatch);
+        esp_wifi_set_promiscuous(true);
+    }
+    return ok;
 }
 
 void wifiCoexPause(void) {
