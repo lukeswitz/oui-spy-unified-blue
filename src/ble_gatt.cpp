@@ -2435,6 +2435,7 @@ class SystemControlCallbacks : public NimBLECharacteristicCallbacks {
                               err == ESP_OK ? "OK" : esp_err_to_name(err));
                 uint8_t ack = (err == ESP_OK) ? 0x00 : 0x01;
                 notifyChr(chr, &ack, 1);
+                wifiOtaReportStoredResult();
                 break;
             }
 

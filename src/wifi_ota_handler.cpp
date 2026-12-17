@@ -31,6 +31,7 @@
 #define K_RELAY_PEND    "relay_pend"
 #define K_RELAY_SIZE    "relay_sz"
 #define K_RELAY_CRC     "relay_crc"
+#define K_OTA_RESULT    "ota_result"
 #define JOIN_TIMEOUT_MS 20000
 #define SNTP_WAIT_MS    15000
 #define OP_NOTIFY       0x06
@@ -51,8 +52,10 @@ bool            g_sntpStarted = false;
 TaskHandle_t    g_otaTask = nullptr;
 SemaphoreHandle_t g_otaLock = nullptr;
 char            g_otaUrl[OTA_URL_MAX] = {0};
+uint8_t         g_lastOtaErr = 0;
 
 void notify(WifiOtaStatus status, uint32_t progress) {
+    if ((uint8_t)status >= WIFI_OTA_ERR_NO_CREDS) g_lastOtaErr = (uint8_t)status;
     if (!g_notifyFn) return;
     uint8_t buf[6];
     buf[0] = OP_NOTIFY;
@@ -489,6 +492,25 @@ extern "C" bool wifiOtaGetRelayPending(uint32_t* size, uint32_t* crc) {
     return true;
 }
 
+static void saveOtaResult(uint8_t status) {
+    Preferences p;
+    if (!p.begin(NS, false)) return;
+    p.putUChar(K_OTA_RESULT, status);
+    p.end();
+    Serial.printf("[WIFI-OTA] OTA mode failed 0x%02X, reported on next phone connect\n", status);
+}
+
+extern "C" void wifiOtaReportStoredResult(void) {
+    Preferences p;
+    if (!p.begin(NS, false)) return;
+    uint8_t status = p.getUChar(K_OTA_RESULT, 0);
+    if (status) p.remove(K_OTA_RESULT);
+    p.end();
+    if (!status) return;
+    Serial.printf("[WIFI-OTA] reporting OTA mode failure 0x%02X\n", status);
+    notify((WifiOtaStatus)status, 0);
+}
+
 extern "C" bool wifiOtaRunPendingBlocking(void) {
     char url[OTA_URL_MAX] = {0};
     uint8_t mode = 0;
@@ -507,11 +529,13 @@ extern "C" bool wifiOtaRunPendingBlocking(void) {
     char ssid[33], pass[65];
     if (!wifiOtaLoadCreds(ssid, sizeof(ssid), pass, sizeof(pass))) {
         Serial.println("[WIFI-OTA] OTA mode: no WiFi creds saved");
+        saveOtaResult(WIFI_OTA_ERR_NO_CREDS);
         return false;
     }
     Serial.printf("[WIFI-OTA] OTA mode (mode=%u): joining '%s'\n", mode, ssid);
     if (!joinStation(ssid, pass)) {
         Serial.println("[WIFI-OTA] OTA mode: join failed");
+        saveOtaResult(WIFI_OTA_ERR_CONNECT);
         return false;
     }
 
@@ -534,6 +558,8 @@ extern "C" bool wifiOtaRunPendingBlocking(void) {
         return false;
     }
 
+    g_lastOtaErr = 0;
     runOta(url);
+    saveOtaResult(g_lastOtaErr ? g_lastOtaErr : (uint8_t)WIFI_OTA_ERR_HTTP);
     return false;
 }
