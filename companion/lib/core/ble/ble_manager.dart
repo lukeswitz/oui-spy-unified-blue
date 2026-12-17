@@ -1794,14 +1794,6 @@ class BleManager {
     );
   }
 
-  Future<void> setWifiStaEnabled(bool enabled) async {
-    if (_wifiConfig == null) return;
-    await _wifiConfig!.write(
-      Uint8List.fromList([0xF1, enabled ? 1 : 0]),
-      withoutResponse: false,
-    );
-  }
-
   Future<void> wipeWifiCreds() async {
     if (_wifiConfig == null) return;
     await _wifiConfig!.write(

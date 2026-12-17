@@ -11,7 +11,6 @@ class _WifiStatusPanel extends ConsumerStatefulWidget {
 class _WifiStatusPanelState extends ConsumerState<_WifiStatusPanel> {
   bool _hasCreds = false;
   bool _connected = false;
-  bool _enabled = false;
   String _ssid = '';
   String _ip = '';
   int _rssi = 0;
@@ -37,7 +36,6 @@ class _WifiStatusPanelState extends ConsumerState<_WifiStatusPanel> {
       setState(() {
         _hasCreds = r.hasCreds;
         _connected = r.connected;
-        _enabled = r.enabled;
         _ssid = r.ssid;
         _ip = r.ip;
         _rssi = r.rssi;
@@ -58,23 +56,16 @@ class _WifiStatusPanelState extends ConsumerState<_WifiStatusPanel> {
     final IconData icon;
     final String title;
     final String? subtitle;
-    bool connecting = false;
     if (_connected) {
       color = AppTheme.success;
       icon = Icons.wifi;
-      title = 'Connected: $_ssid';
+      title = 'Connected for update: $_ssid';
       subtitle = '$_ip · ${_rssi}dBm';
-    } else if (_enabled && _hasCreds) {
-      color = AppTheme.accent;
-      icon = Icons.wifi_find;
-      connecting = true;
-      title = 'Connecting to $_ssid…';
-      subtitle = 'Joining network — up to 20s';
     } else if (_hasCreds) {
-      color = AppTheme.warning;
+      color = t.textSecondary;
       icon = Icons.wifi_off;
-      title = 'Saved: $_ssid (STA off)';
-      subtitle = 'Enable WiFi STA below to connect';
+      title = 'Saved: $_ssid';
+      subtitle = 'The node joins this network only while a WiFi update installs';
     } else {
       color = t.textDim;
       icon = Icons.signal_wifi_off;
@@ -90,13 +81,7 @@ class _WifiStatusPanelState extends ConsumerState<_WifiStatusPanel> {
       ),
       child: Row(
         children: [
-          connecting
-              ? SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: color),
-                )
-              : Icon(icon, color: color, size: 18),
+          Icon(icon, color: color, size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -107,97 +92,6 @@ class _WifiStatusPanelState extends ConsumerState<_WifiStatusPanel> {
                   Text(subtitle, style: TextStyle(color: t.textSecondary, fontSize: 11)),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WifiEnableToggle extends ConsumerStatefulWidget {
-  @override
-  ConsumerState<_WifiEnableToggle> createState() => _WifiEnableToggleState();
-}
-
-class _WifiEnableToggleState extends ConsumerState<_WifiEnableToggle> {
-  bool _enabled = false;
-  bool _busy = false;
-  Timer? _poll;
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-    _poll = Timer.periodic(const Duration(seconds: 4), (_) => _refresh());
-  }
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _refresh() async {
-    try {
-      final r = await ref.read(bleManagerProvider).readWifiConfig();
-      if (!mounted) return;
-      setState(() => _enabled = r.enabled);
-    } on Exception catch (e) {
-      DebugLog.log('WiFi refresh failed: $e');
-    }
-  }
-
-  Future<void> _toggle(bool v) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await ref.read(bleManagerProvider).setWifiStaEnabled(v);
-      if (mounted) setState(() => _enabled = v);
-    } on Exception catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Toggle failed: $e'), backgroundColor: AppTheme.error),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppTheme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: t.border),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.power_settings_new,
-              color: _enabled ? AppTheme.success : t.textDim, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('WiFi STA',
-                    style: TextStyle(color: t.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
-                Text(
-                  _enabled
-                      ? 'Connects automatically using saved credentials'
-                      : 'Off — node will not join WiFi until you enable it',
-                  style: TextStyle(color: t.textSecondary, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: _enabled,
-            onChanged: _busy ? null : _toggle,
-            activeThumbColor: AppTheme.success,
           ),
         ],
       ),

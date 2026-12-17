@@ -1099,32 +1099,8 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Saved. Connecting to AP (up to 20s)...'),
+          content: const Text('Saved. The node joins this network only while a WiFi update installs.'),
           backgroundColor: AppTheme.success,
-        ),
-      );
-      // Poll the live status — firmware brings up STA on save.
-      for (int i = 0; i < 12; i++) {
-        await Future.delayed(const Duration(seconds: 2));
-        if (!mounted) return;
-        final r = await ble.readWifiConfig();
-        DebugLog.log('CONFIG: WiFi poll ${i+1}: connected=${r.connected} ssid=${r.ssid} ip=${r.ip}');
-        if (r.connected) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Connected: ${r.ssid} · ${r.ip} · ${r.rssi}dBm'),
-              backgroundColor: AppTheme.success,
-            ),
-          );
-          return;
-        }
-      }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Saved, but could not connect — verify creds/range'),
-          backgroundColor: AppTheme.warning,
         ),
       );
     } catch (e) {
@@ -1566,8 +1542,6 @@ class _DeviceConfigScreenState extends ConsumerState<DeviceConfigScreen> {
           ),
         ),
         _WifiStatusPanel(),
-        const SizedBox(height: 12),
-        _WifiEnableToggle(),
         const SizedBox(height: 12),
         ConfigTextField(
           icon: Icons.wifi,
