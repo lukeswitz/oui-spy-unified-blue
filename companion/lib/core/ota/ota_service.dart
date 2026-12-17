@@ -73,9 +73,36 @@ class GithubRateLimited implements Exception {
 }
 
 class OtaService {
-  OtaService(this._ble);
+  OtaService(this._ble) {
+    _ble.wifiOtaUpdates.listen((e) {
+      if (e.status < 0x80) return;
+      DebugLog.log('OTA: board reported WiFi update error 0x${e.status.toRadixString(16)}');
+      lastWifiError = e.status;
+      clearOtaActive();
+      _progress.add(OtaProgress(phase: OtaPhase.error, error: wifiErrorText(e.status)));
+    });
+  }
+
+  static String wifiErrorText(int status) {
+    switch (status) {
+      case 0x80:
+        return 'No WiFi credentials on device';
+      case 0x81:
+        return 'WiFi join failed (wrong password / out of range)';
+      case 0x82:
+        return 'Download failed (HTTP/HTTPS)';
+      case 0x83:
+        return 'Image validation failed';
+      case 0x84:
+        return 'Flash write failed';
+      default:
+        return 'Update error 0x${status.toRadixString(16)}';
+    }
+  }
 
   final BleManager _ble;
+
+  int? lastWifiError;
   final Dio _dio = Dio();
   DateTime? _githubRetryAt;
 
@@ -382,8 +409,9 @@ class OtaService {
   }
 
   Future<bool> performWifiUpdate(OtaRelease release) async {
-    if (_running || otaActive.value) return false;
+    if (_running) return false;
     _running = true;
+    lastWifiError = null;
     markOtaActive(ttl: const Duration(seconds: 150));
     try {
       _progress.add(const OtaProgress(

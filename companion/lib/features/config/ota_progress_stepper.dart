@@ -128,7 +128,7 @@ class OtaStepperModel {
           return OtaStepperModel(
               activeIndex: -1,
               failed: true,
-              failedIndex: status == 0x81 ? 0 : 1,
+              failedIndex: status <= 0x81 ? 0 : (status == 0x83 ? 2 : 1),
               detail: _wifiErr(status),
               transferIsWifi: true);
         }
@@ -145,22 +145,7 @@ class OtaStepperModel {
     return 1;
   }
 
-  static String _wifiErr(int s) {
-    switch (s) {
-      case 0x80:
-        return 'No WiFi credentials on device';
-      case 0x81:
-        return 'WiFi join failed (wrong password / out of range)';
-      case 0x82:
-        return 'Download failed (HTTP/HTTPS)';
-      case 0x83:
-        return 'Image validation failed';
-      case 0x84:
-        return 'Flash write failed';
-      default:
-        return 'Update error 0x${s.toRadixString(16)}';
-    }
-  }
+  static String _wifiErr(int s) => OtaService.wifiErrorText(s);
 
   static String _kb(int b) => '${(b / 1024).toStringAsFixed(0)}KB';
 }

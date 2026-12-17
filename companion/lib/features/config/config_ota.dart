@@ -171,6 +171,7 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
   void initState() {
     super.initState();
     final ota = ref.read(otaServiceProvider);
+    _wifiStatus = ota.lastWifiError;
     _sub = ota.progress.listen((p) {
       if (mounted) setState(() => _progress = p);
     });
@@ -231,9 +232,11 @@ class _OtaSectionState extends ConsumerState<_OtaSection> {
   }
 
   Future<void> _check() async {
+    ref.read(otaServiceProvider).lastWifiError = null;
     setState(() {
       _checkStatus = 'Checking...';
       _availableRelease = null;
+      _wifiStatus = null;
     });
     try {
       final ota = ref.read(otaServiceProvider);
