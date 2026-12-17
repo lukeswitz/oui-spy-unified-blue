@@ -83,6 +83,13 @@ void wifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
     }
 }
 
+void registerWifiEventOnce(void) {
+    static bool registered = false;
+    if (registered) return;
+    WiFi.onEvent(wifiEvent);
+    registered = true;
+}
+
 void startSntpOnce(void) {
     if (g_sntpStarted) return;
     g_sntpStarted = true;
@@ -114,7 +121,7 @@ bool waitForTime(uint32_t timeoutMs) {
 
 bool joinStation(const char* ssid, const char* pass) {
     Serial.printf("[WIFI] begin('%s')\n", ssid);
-    WiFi.onEvent(wifiEvent);
+    registerWifiEventOnce();
     WiFi.persistent(false);
     WiFi.setAutoReconnect(false);
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
@@ -223,7 +230,7 @@ extern "C" void wifiStaConnectAsync(void) {
     }
     if (g_staConnected && strcmp(ssid, g_staSsid) == 0) return;
     Serial.printf("[WIFI] async begin('%s')\n", ssid);
-    WiFi.onEvent(wifiEvent);
+    registerWifiEventOnce();
     WiFi.persistent(false);
     WiFi.setAutoReconnect(true);
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
